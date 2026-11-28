@@ -44,7 +44,7 @@ export function AdminDemoProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => reload(), [reload]);
 
   const updateOrderStatus = useCallback((orderId: string, status: AdminOrderStatus) => {
-    setData(current => ({ ...current, orders: current.orders.map(order => order.id === orderId ? { ...order, status } : order) }));
+    setData(current => ({ ...current, orders: current.orders.map(order => order.id === orderId ? { ...order, status, preparingAt: status === 'preparing' ? Date.now() : order.preparingAt } : order) }));
   }, []);
 
   const addMenuItem = useCallback((draft: MenuItemDraft) => {

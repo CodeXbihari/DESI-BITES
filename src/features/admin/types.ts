@@ -43,6 +43,7 @@ export interface AdminOrder {
   customerName: string;
   customerPhone: string;
   status: AdminOrderStatus;
+  preparingAt?: number;
   items: AdminOrderLine[];
   total: number;
   paymentStatus: 'paid' | 'pending' | 'refunded';
@@ -76,6 +77,8 @@ export interface AdminRestaurantSettings {
   openingHours: string;
   isOpen: boolean;
   acceptingOrders: boolean;
+  rushHourEnabled: boolean;
+  rushHourExtraMinutes: number;
 }
 
 export interface AdminDemoData {

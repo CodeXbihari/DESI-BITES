@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { homeTheme as theme } from '../../../theme/homeTheme';
@@ -22,10 +22,17 @@ const statusFilters = [
 ];
 
 export function AdminOrdersScreen({ onOpenOrder, onNotify }: Props) {
-  const { orders, updateOrderStatus } = useAdminDemo();
+  const { orders, settings, updateOrderStatus } = useAdminDemo();
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState('all');
+  const [clock, setClock] = useState(Date.now());
   const [orderToCancel, setOrderToCancel] = useState<AdminOrder | null>(null);
+  const hasPreparingOrders = orders.some(order => order.status === 'preparing');
+  useEffect(() => {
+    if (!hasPreparingOrders) return;
+    const timer = setInterval(() => setClock(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [hasPreparingOrders]);
   const filtered = useMemo(() => orders.filter(order => {
     const searchMatch = `${order.id} ${order.customerName}`.toLowerCase().includes(query.trim().toLowerCase());
     return searchMatch && (status === 'all' || order.status === status);
@@ -47,7 +54,7 @@ export function AdminOrdersScreen({ onOpenOrder, onNotify }: Props) {
       <AdminFilterRow options={statusFilters} selected={status} onSelect={setStatus} />
       <Text style={styles.count}>{filtered.length} {filtered.length === 1 ? 'order' : 'orders'} shown</Text>
       {filtered.length ? filtered.map(order => (
-        <OrderCard key={order.id} order={order} onOpen={() => onOpenOrder(order.id)} onAdvance={() => advance(order)} onCancel={() => setOrderToCancel(order)} />
+        <OrderCard key={order.id} order={order} now={clock} prepMinutes={20 + (settings.rushHourEnabled ? settings.rushHourExtraMinutes : 0)} onOpen={() => onOpenOrder(order.id)} onAdvance={() => advance(order)} onCancel={() => setOrderToCancel(order)} />
       )) : <AdminPanel><AdminEmptyState title="No matching orders" detail="Try a different customer name or order status." icon="search-outline" /></AdminPanel>}
       <AdminConfirmModal
         visible={Boolean(orderToCancel)}
@@ -66,8 +73,9 @@ export function AdminOrdersScreen({ onOpenOrder, onNotify }: Props) {
   );
 }
 
-function OrderCard({ order, onOpen, onAdvance, onCancel }: { order: AdminOrder; onOpen: () => void; onAdvance: () => void; onCancel: () => void }) {
+function OrderCard({ order, now, prepMinutes, onOpen, onAdvance, onCancel }: { order: AdminOrder; now: number; prepMinutes: number; onOpen: () => void; onAdvance: () => void; onCancel: () => void }) {
   const itemCount = order.items.reduce((sum, line) => sum + line.quantity, 0);
+  const secondsLeft = Math.max(0, prepMinutes * 60 - Math.floor((now - (order.preparingAt ?? now)) / 1000));
   const nextAction: Partial<Record<AdminOrderStatus, string>> = { new: 'Accept', accepted: 'Start prep', preparing: 'Mark ready', ready: 'Complete' };
   return (
     <AdminPanel style={styles.orderCard}>
@@ -76,6 +84,7 @@ function OrderCard({ order, onOpen, onAdvance, onCancel }: { order: AdminOrder; 
         <AdminStatusPill status={order.status} />
       </Pressable>
       <View style={styles.customerLine}><View style={styles.customerIcon}><Ionicons name="person-outline" size={16} color={theme.primary} /></View><View style={styles.customerCopy}><Text style={styles.customerName}>{order.customerName}</Text><Text style={styles.muted}>{maskPhone(order.customerPhone)}</Text></View><Text style={styles.total}>₹{order.total}</Text></View>
+      {order.status === 'preparing' ? <View style={styles.prepTimer}><Ionicons name="time-outline" size={17} color={secondsLeft === 0 ? '#A94C17' : theme.primary} /><View style={styles.prepTimerCopy}><Text style={styles.prepTimerLabel}>ORDER PREPARATION</Text><Text style={[styles.prepTimerValue, secondsLeft === 0 && styles.prepTimerDone]}>{formatTime(secondsLeft)}{secondsLeft === 0 ? ' · time elapsed' : ' remaining'}</Text></View></View> : null}
       <View style={styles.itemsPreview}>{order.items.slice(0, 2).map(item => <Text key={item.itemId} numberOfLines={1} style={styles.itemLine}>{item.quantity} × {item.name}</Text>)}{order.items.length > 2 ? <Text style={styles.muted}>+{order.items.length - 2} more items</Text> : null}</View>
       <View style={styles.cardFooter}><View><Text style={styles.payment}>{order.paymentStatus.toUpperCase()} · {order.paymentMethod}</Text><Text style={styles.muted} numberOfLines={1}>{order.deliveryAddress}</Text></View><View style={styles.actions}>{order.status !== 'completed' && order.status !== 'cancelled' ? <Pressable onPress={onCancel} accessibilityRole="button" accessibilityLabel="Cancel order"><Text style={styles.cancelText}>Cancel</Text></Pressable> : null}{nextAction[order.status] ? <AdminButton label={nextAction[order.status]!} onPress={onAdvance} tone="primary" compact /> : <AdminButton label="Details" onPress={onOpen} compact />}</View></View>
     </AdminPanel>
@@ -84,6 +93,10 @@ function OrderCard({ order, onOpen, onAdvance, onCancel }: { order: AdminOrder; 
 
 function maskPhone(phone: string) {
   return `•••••• ${phone.slice(-4)}`;
+}
+
+function formatTime(seconds: number) {
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 }
 
 const styles = StyleSheet.create({
@@ -102,6 +115,11 @@ const styles = StyleSheet.create({
   customerCopy: { flex: 1 },
   customerName: { color: theme.text, fontSize: 12, fontWeight: '700' },
   total: { color: theme.text, fontSize: 14, fontWeight: '900' },
+  prepTimer: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 11, paddingVertical: 9, marginBottom: 8, borderRadius: 10, backgroundColor: theme.header },
+  prepTimerCopy: { flex: 1 },
+  prepTimerLabel: { color: theme.muted, fontSize: 8, fontWeight: '800', letterSpacing: 0.7 },
+  prepTimerValue: { color: theme.primary, fontSize: 12, fontWeight: '900', marginTop: 2, fontVariant: ['tabular-nums'] },
+  prepTimerDone: { color: '#A94C17' },
   itemsPreview: { paddingVertical: 8, borderTopWidth: 1, borderTopColor: theme.border, gap: 4 },
   itemLine: { color: theme.text, fontSize: 11 },
   cardFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8, paddingTop: 10, borderTopWidth: 1, borderTopColor: theme.border },

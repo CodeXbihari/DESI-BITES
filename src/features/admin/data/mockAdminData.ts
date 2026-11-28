@@ -61,7 +61,12 @@ function makeOrder(
 ): AdminOrder {
   const items = values.lines.map(([name, quantity]) => makeLine(menu, name, quantity));
   const { lines: _lines, ...order } = values;
-  return { ...order, items, total: items.reduce((sum, item) => sum + item.price * item.quantity, 0) };
+  return {
+    ...order,
+    preparingAt: order.status === 'preparing' ? order.preparingAt ?? Date.now() : order.preparingAt,
+    items,
+    total: items.reduce((sum, item) => sum + item.price * item.quantity, 0),
+  };
 }
 
 export function createInitialAdminData(): AdminDemoData {
@@ -88,6 +93,8 @@ export function createInitialAdminData(): AdminDemoData {
       openingHours: '9:00 AM – 11:00 PM',
       isOpen: true,
       acceptingOrders: true,
+      rushHourEnabled: false,
+      rushHourExtraMinutes: 10,
     },
   };
 }

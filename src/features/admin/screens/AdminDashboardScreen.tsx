@@ -1,11 +1,11 @@
-import React, { useMemo } from 'react';
-import { Image, ImageStyle, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { homeTheme as theme } from '../../../theme/homeTheme';
 import { useAdminDemo } from '../state/AdminDemoContext';
 import { getSalesSummary } from '../data/mockAdminData';
 import type { AdminOrder, AdminPage } from '../types';
-import { AdminButton, AdminDemoLabel, AdminEmptyState, AdminMetric, AdminPageTitle, AdminPanel, AdminSalesChart, AdminSectionTitle, AdminStatusPill } from '../components/AdminUI';
+import { AdminButton, AdminDemoLabel, AdminEmptyState, AdminMetric, AdminPageTitle, AdminPanel, AdminSectionTitle, AdminStatusPill } from '../components/AdminUI';
 
 interface Props {
   onNavigate: (page: AdminPage) => void;
@@ -14,20 +14,10 @@ interface Props {
 }
 
 export function AdminDashboardScreen({ onNavigate, onOpenOrder, onAddMenu }: Props) {
-  const { menu, orders, customers, settings, isLoading } = useAdminDemo();
+  const { orders, customers, settings, updateSettings } = useAdminDemo();
   const sales = getSalesSummary('today');
   const pending = orders.filter(order => ['new', 'accepted', 'preparing'].includes(order.status)).length;
   const completed = orders.filter(order => order.status === 'completed').length;
-  const popular = useMemo(() => {
-    const counts = new Map<string, { itemId: string; count: number; revenue: number }>();
-    orders.filter(order => order.status !== 'cancelled').forEach(order => order.items.forEach(line => {
-      const current = counts.get(line.itemId) ?? { itemId: line.itemId, count: 0, revenue: 0 };
-      current.count += line.quantity;
-      current.revenue += line.quantity * line.price;
-      counts.set(line.itemId, current);
-    }));
-    return [...counts.values()].sort((a, b) => b.count - a.count).slice(0, 4).map(entry => ({ ...entry, item: menu.find(item => item.id === entry.itemId) }));
-  }, [menu, orders]);
   const recentOrders = [...orders].sort((a, b) => b.placedAt.localeCompare(a.placedAt)).slice(0, 4);
 
   return (
@@ -52,18 +42,21 @@ export function AdminDashboardScreen({ onNavigate, onOpenOrder, onAddMenu }: Pro
 
       <View style={styles.mainGrid}>
         <AdminPanel style={styles.salesPanel}>
-          <AdminSectionTitle title="Sales overview" trailing={<Text style={styles.chartRange}>Today · INR</Text>} />
-          {isLoading ? <Text style={styles.loadingText}>Preparing demo chart…</Text> : <AdminSalesChart points={sales.points} />}
-        </AdminPanel>
-        <AdminPanel style={styles.popularPanel}>
-          <AdminSectionTitle title="Popular dishes" trailing={<Pressable onPress={() => onNavigate('menu')} accessibilityRole="button"><Text style={styles.linkText}>Full menu ›</Text></Pressable>} />
-          {popular.length ? popular.map(({ item, count, revenue }) => item ? (
-            <View key={item.id} style={styles.popularRow}>
-              <Image source={{ uri: item.image }} style={styles.foodThumb as ImageStyle} />
-              <View style={styles.popularCopy}><Text style={styles.popularName} numberOfLines={1}>{item.name}</Text><Text style={styles.secondary}>{count} sold · {item.category}</Text></View>
-              <Text style={styles.popularRevenue}>₹{revenue.toLocaleString('en-IN')}</Text>
+          <View style={styles.rushToggleRow}>
+            <View style={styles.rushToggleCopy}>
+              <AdminSectionTitle title="Rush-hour mode" trailing={<AdminStatusPill status={settings.rushHourEnabled ? 'active' : 'inactive'} label={settings.rushHourEnabled ? 'ON' : 'OFF'} />} />
+              <Text style={styles.secondary}>Pause or resume peak-hour handling. Demo setting only.</Text>
             </View>
-          ) : null) : <AdminEmptyState title="No sales yet" detail="Popular dishes will appear after demo orders are placed." />}
+            <Pressable accessibilityRole="switch" accessibilityState={{ checked: settings.rushHourEnabled }} accessibilityLabel="Rush-hour mode" onPress={() => updateSettings({ rushHourEnabled: !settings.rushHourEnabled })} style={[styles.rushSwitch, settings.rushHourEnabled && styles.rushSwitchOn]}>
+              <View style={[styles.rushKnob, settings.rushHourEnabled && styles.rushKnobOn]} />
+            </Pressable>
+          </View>
+          {settings.rushHourEnabled ? <View style={styles.extraPrepRow}>
+            <View style={styles.extraPrepCopy}><Text style={styles.extraPrepTitle}>Extra preparation time</Text><Text style={styles.secondary}>Added to customer estimates during rush hour.</Text></View>
+            <Pressable accessibilityRole="button" accessibilityLabel="Decrease rush-hour preparation time" disabled={settings.rushHourExtraMinutes <= 5} onPress={() => updateSettings({ rushHourExtraMinutes: Math.max(5, settings.rushHourExtraMinutes - 5) })} style={[styles.stepButton, settings.rushHourExtraMinutes <= 5 && styles.stepDisabled]}><Ionicons name="remove" size={18} color={theme.primary}/></Pressable>
+            <Text style={styles.extraPrepValue}>{settings.rushHourExtraMinutes} min</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel="Increase rush-hour preparation time" disabled={settings.rushHourExtraMinutes >= 60} onPress={() => updateSettings({ rushHourExtraMinutes: Math.min(60, settings.rushHourExtraMinutes + 5) })} style={[styles.stepButton, settings.rushHourExtraMinutes >= 60 && styles.stepDisabled]}><Ionicons name="add" size={18} color={theme.primary}/></Pressable>
+          </View> : null}
         </AdminPanel>
       </View>
 
@@ -103,15 +96,19 @@ const styles = StyleSheet.create({
   quickButtons: { gap: 8, paddingRight: 12 },
   mainGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   salesPanel: { flexGrow: 1, flexBasis: 300, marginBottom: 0 },
-  popularPanel: { flexGrow: 1, flexBasis: 260, marginBottom: 0 },
-  chartRange: { color: theme.muted, fontSize: 10, fontWeight: '600' },
-  loadingText: { color: theme.muted, fontSize: 12, paddingVertical: 50, textAlign: 'center' },
-  popularRow: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingVertical: 7 },
-  foodThumb: { width: 42, height: 42, borderRadius: 10, backgroundColor: theme.header },
-  popularCopy: { flex: 1, minWidth: 0 },
-  popularName: { color: theme.text, fontSize: 12, fontWeight: '700' },
+  rushToggleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  rushToggleCopy: { flex: 1 },
+  rushSwitch: { width: 48, height: 28, borderRadius: 14, padding: 3, justifyContent: 'center', backgroundColor: theme.border },
+  rushSwitchOn: { backgroundColor: theme.primary },
+  rushKnob: { width: 22, height: 22, borderRadius: 11, backgroundColor: theme.card, alignSelf: 'flex-start' },
+  rushKnobOn: { alignSelf: 'flex-end' },
+  extraPrepRow: { flexDirection: 'row', alignItems: 'center', gap: 7, borderTopWidth: 1, borderTopColor: theme.border, marginTop: 12, paddingTop: 12 },
+  extraPrepCopy: { flex: 1, minWidth: 100 },
+  extraPrepTitle: { color: theme.text, fontSize: 11, fontWeight: '800' },
+  extraPrepValue: { minWidth: 48, textAlign: 'center', color: theme.primary, fontSize: 12, fontWeight: '900' },
+  stepButton: { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.header, borderWidth: 1, borderColor: theme.border },
+  stepDisabled: { opacity: 0.4 },
   secondary: { color: theme.muted, fontSize: 10, marginTop: 3 },
-  popularRevenue: { color: theme.text, fontSize: 11, fontWeight: '800' },
   linkText: { color: theme.primary, fontSize: 11, fontWeight: '800' },
   orderRow: { minHeight: 58, flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, borderTopWidth: 1, borderTopColor: theme.border },
   orderIdBlock: { flex: 1, minWidth: 82 },
