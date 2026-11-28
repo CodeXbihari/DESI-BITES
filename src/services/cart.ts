@@ -22,7 +22,9 @@ export function normalizeCoupon(code: string): string | null {
 export function calculateCartEstimate(cart: CartItem[], coupon: string | null, fulfillment: FulfillmentType) {
   const subtotalPaise = cart.reduce((sum, item) => sum + Math.round(item.product.price * 100) * item.quantity, 0);
   const count = cart.reduce((sum, item) => sum + item.quantity, 0);
-  const deliveryFeePaise = subtotalPaise === 0 || fulfillment === 'pickup' || coupon === 'DESIEXPRESS' || subtotalPaise >= 49900 ? 0 : 3500;
+  // No delivery-fee rule has been approved for the café. Keep checkout at zero
+  // until an owner supplies one; never show the old provisional demo charge.
+  const deliveryFeePaise = 0;
   const percentage = coupon === 'FESTIVE40' ? 40 : coupon === 'SPICE20' ? 20 : 0;
   // Preserve the original whole-rupee discount rounding, expressed in paise.
   const discountPaise = Math.round(subtotalPaise * percentage / 10000) * 100;

@@ -1,31 +1,96 @@
-import React, { useEffect } from 'react';
-import { ScrollView, Text, TouchableOpacity, View, StyleSheet } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { ScrollView, Text, TouchableOpacity, View, StyleSheet, Platform } from 'react-native';
 import { useCustomerOrders } from '../context/CustomerOrdersContext';
+import { ForegroundLocationShare } from '../features/location/ForegroundLocationShare';
+import { LocationMap } from '../features/location/LocationMap';
+import type { LocationMarker } from '../features/location/LocationMap.types';
+import type { GeoLocation } from '../backend/types';
 
 export function CustomerOrderDetailsScreen({ orderId, confirmation = false, onBack, onHistory, onDetails }: {
   orderId: string; confirmation?: boolean; onBack: () => void; onHistory: () => void; onDetails?: () => void;
 }) {
   const orders = useCustomerOrders();
+  const [tracking, setTracking] = useState<{ location: { latitude: number; longitude: number; stale: boolean; updatedAt: { seconds: number; nanoseconds: number } } | null; shopLocation: GeoLocation | null } | null>(null);
   useEffect(() => { void orders.loadOrder(orderId); }, [orderId, orders.loadOrder]);
+  useEffect(() => {
+    if (!orders.enabled) return;
+    const timer = setInterval(() => { void orders.loadOrder(orderId); }, 15_000);
+    return () => clearInterval(timer);
+  }, [orderId, orders.enabled, orders.loadOrder]);
   const order = orders.detailId === orderId ? orders.detail : null;
+  useEffect(() => {
+    let alive = true;
+    if (!order || order.data.fulfillment !== 'delivery' || !['picked_up', 'out_for_delivery'].includes(order.data.delivery?.status ?? '')) { setTracking(null); return () => { alive = false; }; }
+    const refresh = async () => {
+      try {
+        const module = Platform.OS === 'android' ? await import('../features/location/locationApi.native') : await import('../features/location/locationApi.web');
+        const result = await module.createLocationApi(order.data.customerUid).delivery(orderId);
+        if (alive) setTracking({ location: result.location, shopLocation: result.shopLocation });
+      } catch { if (alive) setTracking(null); }
+    };
+    void refresh(); const timer = setInterval(() => { void refresh(); }, 10_000);
+    return () => { alive = false; clearInterval(timer); };
+  }, [order, orderId]);
+  const trackingMarkers: LocationMarker[] = [
+    ...(tracking?.shopLocation ? [{ id: 'shop', ...tracking.shopLocation, title: 'Desi Bites shop' }] : []),
+    ...(tracking?.location ? [{ id: 'delivery-partner', latitude: tracking.location.latitude, longitude: tracking.location.longitude,
+      title: tracking.location.stale ? 'Delivery partner · STALE' : 'Assigned delivery partner', detail: `Updated ${new Date(tracking.location.updatedAt.seconds * 1000).toLocaleString()}` }] : []),
+  ];
+  const steps = ['placed', 'accepted', 'preparing', 'packed', 'food_ready', 'completed'] as const;
+  const activeStep = order && steps.includes(order.data.status as typeof steps[number]) ? steps.indexOf(order.data.status as typeof steps[number]) : -1;
+  const orderDidNotProceed = order?.data.status === 'rejected' || order?.data.status === 'cancelled';
+  const statusLabel = (status: string) => status.replaceAll('_', ' ').replace(/^./, value => value.toUpperCase());
+  const updatedSeconds = order?.data.updatedAt?.seconds;
   return <ScrollView contentContainerStyle={styles.page}>
     <TouchableOpacity accessibilityRole="button" onPress={onBack}><Text>Back</Text></TouchableOpacity>
     <Text style={styles.title}>{confirmation ? 'Order placed' : 'Order details'}</Text>
     <Text selectable>Order ID: {orderId}</Text>
     {!orders.enabled && <Text accessibilityRole="alert">{orders.error}</Text>}
-    {orders.enabled && (orders.detailId !== orderId || orders.detailLoading) && <Text>Loading order…</Text>}
+    {orders.enabled && !order && (orders.detailId !== orderId || orders.detailLoading) && <Text>Loading order…</Text>}
     {!!orders.detailError && <View><Text accessibilityRole="alert">{orders.detailError}</Text>
       <TouchableOpacity accessibilityRole="button" onPress={() => { void orders.loadOrder(orderId); }}><Text>Retry order</Text></TouchableOpacity></View>}
     {order && <View style={styles.card}>
-      <Text>Status: {order.data.status === 'placed' ? 'Placed' : order.data.status.replace('_', ' ')}</Text>
+      <View style={styles.statusHeader}><Text style={styles.statusTitle}>Order status</Text><Text style={styles.statusValue}>{statusLabel(order.data.status)}</Text></View>
+      <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: steps.length - 1, now: Math.max(activeStep, 0) }} style={styles.progressTrack}>
+        {steps.map((step, index) => <View key={step} style={styles.progressStep}>
+          <View style={[styles.progressDot, index <= activeStep && styles.progressDotDone]} />
+          <Text style={[styles.progressLabel, index === activeStep && styles.progressLabelActive]}>{statusLabel(step)}</Text>
+        </View>)}
+      </View>
+      {orderDidNotProceed ? <Text style={styles.stale}>This order did not proceed to completion. Contact the café if you need help.</Text> : null}
+      <View style={styles.refreshRow}><Text style={styles.refreshHint}>{orders.detailLoading ? 'Checking for updates…' : updatedSeconds ? `Updated ${new Date(updatedSeconds * 1000).toLocaleTimeString()}` : 'Status is up to date'}</Text>
+        <TouchableOpacity accessibilityRole="button" onPress={() => { void orders.loadOrder(orderId); }}><Text style={styles.refreshAction}>Refresh status</Text></TouchableOpacity></View>
       <Text>Payment status: Unpaid</Text><Text>No payment has been collected.</Text>
+      {order.data.delivery ? <View style={styles.deliveryCard}><Text style={styles.statusTitle}>Delivery status</Text><Text style={styles.statusValue}>{statusLabel(order.data.delivery.status)}</Text></View> : null}
       <Text>{order.data.fulfillment === 'pickup' ? 'Pickup' : 'Delivery'}</Text>
+      {order.data.fulfillment === 'pickup' ? <Text>{order.data.pickupStatus === 'collected' ? 'Collected' : order.data.pickupStatus === 'cancelled' ? 'Pickup cancelled' : 'Awaiting collection'} · Expected: {order.data.estimatedPickupAt ? new Date(order.data.estimatedPickupAt.seconds * 1000).toLocaleString() : 'Not provided'}</Text> : null}
       {order.data.addressSnapshot && <Text>{order.data.addressSnapshot.addressLine}, {order.data.addressSnapshot.area}, {order.data.addressSnapshot.city} – {order.data.addressSnapshot.pincode}</Text>}
       {order.data.items.map(item => <Text key={item.menuItemId}>{item.quantity} × {item.nameSnapshot} · ₹{(item.lineTotalPaise / 100).toFixed(2)}</Text>)}
       <Text style={styles.title}>Total: ₹{(order.data.totalPaise / 100).toFixed(2)}</Text>
     </View>}
+    {order?.data.fulfillment === 'delivery' && order.data.delivery && ['picked_up', 'out_for_delivery'].includes(order.data.delivery.status) ? <View style={styles.card}>
+      <Text style={styles.statusTitle}>Live delivery tracking</Text>
+      <LocationMap markers={trackingMarkers} height={300} emptyMessage="Shop coordinates and partner GPS are not available yet." />
+      {!tracking?.shopLocation ? <Text style={styles.muted}>The shop has not configured map coordinates.</Text> : null}
+      {tracking?.location ? <Text style={tracking.location.stale ? styles.stale : styles.muted}>{tracking.location.stale ? 'STALE PARTNER LOCATION' : 'Partner location'} · last update {new Date(tracking.location.updatedAt.seconds * 1000).toLocaleString()}</Text> : <Text style={styles.muted}>No current partner location is available. Updates appear only while the assigned partner shares during delivery.</Text>}
+      <Text style={styles.muted}>No route or ETA is available.</Text>
+    </View> : null}
+    {order?.data.fulfillment === 'pickup' && !['collected', 'cancelled'].includes(order.data.pickupStatus ?? 'awaiting_collection') ? <ForegroundLocationShare uid={order.data.customerUid} orderId={orderId} kind="pickup" estimatedPickupAt={order.data.estimatedPickupAt} /> : null}
     {!!onDetails && <TouchableOpacity accessibilityRole="button" onPress={onDetails}><Text>View order details</Text></TouchableOpacity>}
     <TouchableOpacity accessibilityRole="button" onPress={onHistory}><Text>View order history</Text></TouchableOpacity>
   </ScrollView>;
 }
-const styles = StyleSheet.create({ page: { padding: 24, gap: 18 }, title: { fontSize: 22, fontWeight: '700' }, card: { padding: 18, gap: 12, backgroundColor: '#FFF0D7', borderRadius: 12 } });
+const styles = StyleSheet.create({
+  page: { padding: 24, gap: 18 }, title: { fontSize: 22, fontWeight: '700' },
+  card: { padding: 18, gap: 12, backgroundColor: '#FFF0D7', borderRadius: 12 },
+  statusHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  statusTitle: { fontSize: 16, fontWeight: '700' }, statusValue: { fontWeight: '800', color: '#8B451E', textTransform: 'capitalize' },
+  progressTrack: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 },
+  progressStep: { flex: 1, alignItems: 'center', gap: 6 }, progressDot: { width: 12, height: 12, borderRadius: 6, backgroundColor: '#D6C7B4' },
+  progressDotDone: { backgroundColor: '#477444' }, progressLabel: { fontSize: 9, color: '#75685B', textAlign: 'center', textTransform: 'capitalize' },
+  progressLabelActive: { fontWeight: '800', color: '#477444' },
+  refreshRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  deliveryCard: { padding: 10, borderRadius: 8, backgroundColor: '#E6F0E2', gap: 5 },
+  muted: { color: '#75685B', fontSize: 12 }, stale: { color: '#A24724', fontSize: 12, fontWeight: '800' },
+  refreshHint: { color: '#75685B', fontSize: 11 }, refreshAction: { color: '#8B451E', fontSize: 12, fontWeight: '700' },
+});

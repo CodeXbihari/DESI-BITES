@@ -14,7 +14,7 @@ startup, Auth restoration and Firestore runtime behavior remain unverified.
 | Firebase project | Existing `desi-bytes-dbc89` configuration | `demo-desiibites-stage1` |
 | Native root | `main` | `DesiiBitesStage1` |
 | Auth state/storage | Existing sandbox | Separate sandbox |
-| JavaScript | Existing customer App | Repository verification harness |
+| JavaScript | Existing customer App | Verification harness with an explicit customer-app entry |
 
 `config/firebase/stage1.google-services.json` contains intentionally fabricated
 emulator-only identifiers, including a fake API key. They are not Firebase account
@@ -74,9 +74,14 @@ synthetic app's storage. No production session is reused. RN Auth listeners,
 JavaScript observers, sign-in and repository operations start after native setup.
 
 MainActivity requests the distinct `DesiiBitesStage1` root. Missing native module,
-bad identity or failed initialization blocks that root; it cannot choose the
-customer App, mock auth, demo repositories or admin preview as a fallback.
-An incompatible Metro bundle that does not register that root fails to render.
+bad identity or failed initialization blocks that root; it cannot fall back to
+mock auth or redirect to production Firebase. After native readiness, the harness
+offers an explicit customer-app entry. With `EXPO_PUBLIC_CUSTOMER_EMULATOR=1`,
+that entry connects the real customer screens to the Stage 1 emulator repository
+and authenticated local quote/order callables. Without the flag, no persistent
+customer backend is selected. Regular `com.desi.app` remains on its separate
+Firebase configuration. An incompatible Metro bundle that does not register the
+Stage 1 root fails to render.
 
 Not all native failures can render a React error: missing reflected classes,
 registration errors, or duplicate startup invocation can crash before the React
@@ -113,6 +118,7 @@ and forward only that device's ports:
 adb -s SERIAL reverse tcp:8081 tcp:8081
 adb -s SERIAL reverse tcp:9099 tcp:9099
 adb -s SERIAL reverse tcp:8080 tcp:8080
+adb -s SERIAL reverse tcp:5001 tcp:5001
 ```
 
 The Firebase emulators remain bound to the Mac's `127.0.0.1`. Native SDKs on the
@@ -152,9 +158,10 @@ compilation and APK identity inspection do not verify physical-device behavior.
 Start interactive emulators in a separate terminal from the repository root:
 
 ```sh
+FUNCTIONS_EMULATOR_HOST=127.0.0.1:5001 \
 JAVA_HOME="$DESI_JDK21" PATH="$DESI_JDK21/bin:$PATH" \
   node node_modules/firebase-tools/lib/bin/firebase.js emulators:start \
-  --config firebase.emulators.json --project demo-desiibites-stage1 --only auth,firestore
+  --config firebase.emulators.json --project demo-desiibites-stage1 --only auth,firestore,functions
 ```
 
 Seed into an exclusively used emulator session:

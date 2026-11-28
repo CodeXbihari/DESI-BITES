@@ -63,9 +63,9 @@ export function createQuoteHandler(store: QuoteStore, clock: () => Instant) {
       });
       // Explicit review DTO: no UID, submission key, internal consumed state,
       // profile, Admin configuration or administrative order status.
-      const { items, currency, fulfillment, addressSnapshot, subtotalPaise, discountPaise, deliveryFeePaise, totalPaise } = quote.order;
+      const { items, currency, fulfillment, addressSnapshot, estimatedPickupAt, pickupStatus, subtotalPaise, discountPaise, deliveryFeePaise, totalPaise } = quote.order;
       return { quoteId: quote.id, policyId: quote.policyId, expiresAt: quote.expiresAt,
-        items, currency, fulfillment, addressSnapshot, subtotalPaise, discountPaise, deliveryFeePaise, totalPaise };
+        items, currency, fulfillment, addressSnapshot, ...(estimatedPickupAt ? { estimatedPickupAt } : {}), ...(pickupStatus ? { pickupStatus } : {}), subtotalPaise, discountPaise, deliveryFeePaise, totalPaise };
     } catch (error) {
       if (error instanceof HttpsError) throw error;
       throw new HttpsError('unavailable', 'Quote could not be saved. Retry requesting a quote.');

@@ -1,0 +1,62 @@
+import React, { useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useStaff } from './StaffContext';
+import { errorMessage, StaffBrand, StaffButton, StaffNotice, staffColors, staffStyles, StatusBadge } from './StaffUI';
+import type { DeliveryStatus } from '../../backend/types';
+import type { StaffOrder } from './staffApi.web';
+import { ForegroundLocationShare } from '../location/ForegroundLocationShare';
+import { NotificationSettings } from '../../components/NotificationSettings';
+
+const tabs = [
+  { key: 'active', label: 'My Orders' }, { key: 'history', label: 'History' }, { key: 'profile', label: 'Profile' },
+] as const;
+const labels: Record<DeliveryStatus, string> = { assigned: 'Assigned', accepted: 'Accepted', picked_up: 'Picked up', out_for_delivery: 'Out for delivery', delivered: 'Delivered', cancelled: 'Cancelled' };
+const action: Partial<Record<DeliveryStatus, string>> = { assigned: 'Accept Order', accepted: 'Mark Picked Up', picked_up: 'Out for Delivery', out_for_delivery: 'Mark Delivered' };
+
+export function DeliveryDashboardScreen({ onLogout }: { onLogout: () => void }) {
+  const { account, orders, error, reload, advanceOrder } = useStaff();
+  const [tab, setTab] = useState<(typeof tabs)[number]['key']>('active');
+  const [pending, setPending] = useState<string | null>(null);
+  const [notice, setNotice] = useState('');
+  const [failure, setFailure] = useState('');
+  const history = tab === 'history';
+  const visible = orders.filter(order => (['delivered', 'cancelled'].includes(order.data.delivery?.status ?? '')) === history);
+  async function advance(order: StaffOrder) {
+    if (pending) return;
+    setPending(order.id); setFailure(''); setNotice('');
+    try { await advanceOrder(order); setNotice(`Order ${order.id} updated.`); }
+    catch (reason) { setFailure(errorMessage(reason)); }
+    finally { setPending(null); }
+  }
+  return <SafeAreaView style={staffStyles.screen}>
+    <View style={styles.header}><StaffBrand caption="DELIVERY PARTNER" /><StaffButton label="Refresh" icon="refresh" onPress={() => void reload()} /><StaffButton label="Logout" icon="log-out-outline" onPress={onLogout} disabled={pending !== null} /></View>
+    <ScrollView key={tab} contentContainerStyle={staffStyles.content}>
+      {tab === 'profile' ? <View style={staffStyles.card}><Text style={staffStyles.title}>Profile</Text><Text style={staffStyles.sectionTitle}>{account?.name}</Text><Text style={staffStyles.text}>{account?.phone}</Text><StatusBadge label="Active delivery partner" active /><Text style={staffStyles.sectionTitle}>Delivery notifications</Text><NotificationSettings /></View> : <>
+        <Text style={staffStyles.eyebrow}>SERVER VERIFIED DELIVERY ACCESS</Text><Text style={staffStyles.title}>{history ? 'Delivery history' : `Welcome, ${account?.name ?? 'Delivery Partner'}`}</Text>
+        {error || failure ? <StaffNotice message={failure || error || ''} error /> : null}{notice ? <StaffNotice message={notice} /> : null}
+        {visible.length ? visible.map(order => <OrderCard key={order.id} order={order} uid={account?.uid ?? ''} pending={pending} onAdvance={() => void advance(order)} />)
+          : <View style={staffStyles.card}><Text style={staffStyles.sectionTitle}>{history ? 'No completed deliveries yet' : 'No orders assigned right now'}</Text><Text style={staffStyles.muted}>Orders assigned to your account will appear here.</Text></View>}
+      </>}
+    </ScrollView>
+    <View style={styles.navigation}>{tabs.map(item => <Pressable key={item.key} accessibilityRole="tab" accessibilityState={{ selected: tab === item.key }} onPress={() => setTab(item.key)} style={[styles.navItem, tab === item.key && styles.selected]}><Text style={styles.navText}>{item.label}</Text></Pressable>)}</View>
+  </SafeAreaView>;
+}
+function OrderCard({ order, uid, pending, onAdvance }: { order: StaffOrder; uid: string; pending: string | null; onAdvance: () => void }) {
+  const delivery = order.data.delivery;
+  if (!delivery) return null;
+  const place = order.data.addressSnapshot;
+  return <View style={staffStyles.card}>
+    <View style={[staffStyles.row, styles.spread]}><Text style={staffStyles.sectionTitle}>Order #{order.id}</Text><StatusBadge label={labels[delivery.status]} active={delivery.status === 'delivered'} /></View>
+    <View style={styles.block}><Text style={staffStyles.label}>{order.customer?.displayName ?? 'Customer'}</Text><Text style={staffStyles.text}>{order.customer?.phoneNumber ?? 'Phone unavailable'}</Text>
+      <Text style={staffStyles.text}>{place ? `${place.addressLine}, ${place.area}, ${place.city} ${place.pincode}` : 'Delivery address unavailable'}</Text></View>
+    <View style={styles.block}>{order.data.items.map((item, index) => <Text key={`${item.menuItemId}-${index}`} style={staffStyles.text}>{item.quantity} × {item.nameSnapshot}</Text>)}</View>
+    <View style={[staffStyles.row, styles.spread]}><Text style={staffStyles.label}>₹{(order.data.totalPaise / 100).toFixed(2)} · Unpaid</Text>{action[delivery.status] ? <StaffButton primary label={action[delivery.status]!} onPress={onAdvance} busy={pending === order.id} disabled={pending !== null} /> : null}</View>
+    {['picked_up', 'out_for_delivery'].includes(delivery.status) ? <ForegroundLocationShare uid={uid} orderId={order.id} kind="delivery" /> : null}
+  </View>;
+}
+const styles = StyleSheet.create({
+  header: { backgroundColor: staffColors.ivory, borderBottomColor: staffColors.beige, borderBottomWidth: 1, padding: 12, flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8 },
+  block: { gap: 5 }, spread: { justifyContent: 'space-between' }, navigation: { flexDirection: 'row', gap: 5, padding: 8, backgroundColor: staffColors.ivory, borderTopWidth: 1, borderTopColor: staffColors.beige },
+  navItem: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 12 }, selected: { backgroundColor: staffColors.peach }, navText: { color: staffColors.burgundy, fontSize: 13, fontWeight: '700' },
+});

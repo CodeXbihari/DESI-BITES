@@ -4,7 +4,7 @@ import { Platform } from 'react-native';
 import catalog from '../data/restaurantMenu.json';
 import { MENU_IMAGES } from '../data/menuImages';
 import { createRepositories } from '../backend/createRepositories';
-import { catalogMenuSeed, DEMO_MENU_SHOP, loadCustomerMenu, type CustomerMenuRepository } from '../services/customerMenu';
+import { catalogMenuSeed, DEMO_MENU_SHOP, loadCustomerMenu, loadCustomerShopState, type CustomerMenuRepository } from '../services/customerMenu';
 import { startCustomerMenuRequest, type CustomerMenuSnapshot } from '../services/customerMenuRequest';
 
 interface MenuState extends CustomerMenuSnapshot {
@@ -23,13 +23,30 @@ export function CustomerMenuProvider({ children, repository, shopId = DEMO_MENU_
     return startCustomerMenuRequest(async () => {
       if (!__DEV__) throw new Error('Customer menu integration currently supports development demo/emulator mode only.');
       const selected = repository ?? await createRepositories({ authMode: 'mock', platform: Platform.OS === 'android' ? 'android' : 'web', demoMenu: catalogMenuSeed(catalog) });
-      const items = await loadCustomerMenu(selected, shopId, key => {
+      const [items, shopState] = await Promise.all([loadCustomerMenu(selected, shopId, key => {
         if (!Object.hasOwn(MENU_IMAGES, key)) throw new Error(`Unknown bundled menu image: ${key}`);
         return Asset.fromModule(MENU_IMAGES[key]).uri;
-      });
-      return { items, source: selected.kind };
+      }), loadCustomerShopState(selected, shopId)]);
+      return { items, source: selected.kind, ...shopState };
     }, repository?.kind ?? 'demo', setState);
   }, [repository, shopId, attempt]);
+  useEffect(() => {
+    if (!repository) return;
+    let active = true;
+    const refreshShop = async () => {
+      try {
+        const shop = await repository.shop.get(shopId);
+        if (!active) return;
+        if (shop?.data.menuVersion !== undefined && state.menuVersion !== undefined && shop.data.menuVersion !== state.menuVersion) {
+          setAttempt(value => value + 1);
+          return;
+        }
+        setState(current => ({ ...current, deliveryEnabled: shop?.data.deliveryEnabled ?? null }));
+      } catch { /* Keep the last server-confirmed value; checkout still rechecks on the server. */ }
+    };
+    const timer = setInterval(() => { void refreshShop(); }, 10_000);
+    return () => { active = false; clearInterval(timer); };
+  }, [repository, shopId, state.menuVersion]);
   return <Context.Provider value={{ ...state, retry: () => setAttempt(value => value + 1) }}>{children}</Context.Provider>;
 }
 

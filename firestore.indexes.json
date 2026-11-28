@@ -38,10 +38,31 @@
       { "fieldPath": "shopId", "order": "ASCENDING" },
       { "fieldPath": "createdAt", "order": "DESCENDING" },
       { "fieldPath": "__name__", "order": "ASCENDING" }
+    ] },
+    { "collectionGroup": "orders", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "shopId", "order": "ASCENDING" },
+      { "fieldPath": "delivery.partnerUid", "order": "ASCENDING" },
+      { "fieldPath": "createdAt", "order": "DESCENDING" },
+      { "fieldPath": "__name__", "order": "ASCENDING" }
+    ] },
+    { "collectionGroup": "orders", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "shopId", "order": "ASCENDING" },
+      { "fieldPath": "fulfillment", "order": "ASCENDING" },
+      { "fieldPath": "delivery.status", "order": "ASCENDING" }
+    ] },
+    { "collectionGroup": "orders", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "shopId", "order": "ASCENDING" },
+      { "fieldPath": "fulfillment", "order": "ASCENDING" },
+      { "fieldPath": "status", "order": "ASCENDING" }
     ] }
   ],
   "fieldOverrides": [
     { "collectionGroup": "orders", "fieldPath": "items", "indexes": [] },
-    { "collectionGroup": "orders", "fieldPath": "addressSnapshot", "indexes": [] }
+    { "collectionGroup": "orders", "fieldPath": "addressSnapshot", "indexes": [] },
+    { "collectionGroup": "customerOtpChallenges", "fieldPath": "expiresAt", "ttl": true, "indexes": [] },
+    { "collectionGroup": "customerOtpRateLimits", "fieldPath": "expiresAt", "ttl": true, "indexes": [] },
+    { "collectionGroup": "locationShares", "fieldPath": "expiresAt", "ttl": true, "indexes": [] },
+    { "collectionGroup": "notificationOutbox", "fieldPath": "expiresAt", "ttl": true, "indexes": [] },
+    { "collectionGroup": "deliveries", "fieldPath": "expiresAt", "ttl": true, "indexes": [] }
   ]
 }

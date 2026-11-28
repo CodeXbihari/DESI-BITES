@@ -97,9 +97,8 @@ consumes a quote. The confirmation service supplies those transaction guarantees
 `TEST_ONLY_DEMO_POLICY_V1` (`test-only-demo-v1`) mirrors the existing
 `src/services/cart.ts` calculation, not confirmed restaurant policy:
 
-- INR integer paise; delivery fee 3500 paise.
-- Free delivery at subtotal **greater than or equal to** 49900 paise, before discount.
-- Pickup, empty subtotal and `DESIEXPRESS` have no delivery fee.
+- INR integer paise; delivery fee is zero until the café approves a fee rule.
+- No subtotal threshold or coupon may add a delivery charge.
 - `SPICE20` discounts 20%; existing `FESTIVE40` discounts 40%.
 - Discounts round to a whole rupee, including upward half ties, matching
   `Math.round(subtotalPaise * percentage / 10000) * 100`.

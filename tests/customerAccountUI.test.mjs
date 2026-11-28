@@ -25,6 +25,7 @@ function load(file) {
     if (id === '../context/CustomerAccountContext') return { useCustomerAccount: () => account };
     if (id === '../context/AppContext') return { useApp: () => app };
     if (id === '../context/CustomerOrdersContext') return { useCustomerOrders: () => ({ enabled: true, restoring: false, phase: 'idle', attempt: null, success: null, updateDraft() {} }) };
+    if (id === '../context/CustomerMenuContext') return { useCustomerMenu: () => ({ deliveryEnabled: true }) };
     if (id === '../context/AuthContext') return { useAuth: () => ({ user: { uid: account.uid, displayName: 'Auth name', phoneNumber: '+919000000000' } }) };
     if (id === '../services/customerAccount') return service;
     if (id === '@expo/vector-icons') return { Ionicons: () => null };

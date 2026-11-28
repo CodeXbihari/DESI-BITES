@@ -16,11 +16,14 @@ test('Admin API sends only supported status and existing-record patch operations
   const calls = [];
   const api = createAdminApiForSession('owner-1', () => 'owner-1', async input => { calls.push(input); return {}; });
   await api.status('order_1', 3, 'food_ready');
+  await api.menuCreate({ name: 'Owner supplied dish', description: '', pricePaise: 2000, availabilityNote: '', isVeg: true, available: false, categoryId: 'category_1' });
   await api.menu({ id: 'menu_1', data: { revision: 4 } }, { available: false });
   await api.category({ id: 'cat_1', data: { updatedAt: { seconds: 5, nanoseconds: 0 } } }, { isActive: false });
-  assert.deepEqual(calls.map(({ op }) => op), ['status', 'menu', 'category']);
+  await api.shop({ id: 'shop_1', data: { updatedAt: { seconds: 6, nanoseconds: 0 } } }, { deliveryEnabled: false });
+  assert.deepEqual(calls.map(({ op }) => op), ['status', 'menuCreate', 'menu', 'category', 'shop']);
   assert.equal(calls[0].expectedVersion, 3);
-  assert.deepEqual(calls[1].patch, { available: false });
-  assert.deepEqual(calls[2].expectedUpdatedAt, { seconds: 5, nanoseconds: 0 });
+  assert.deepEqual(calls[2].patch, { available: false });
+  assert.deepEqual(calls[3].expectedUpdatedAt, { seconds: 5, nanoseconds: 0 });
+  assert.deepEqual(calls[4].patch, { deliveryEnabled: false });
   assert.ok(calls.every(call => call.shopId === DEMO_ADMIN_SHOP_ID));
 });

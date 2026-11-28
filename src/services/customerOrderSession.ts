@@ -86,9 +86,20 @@ export function createCustomerOrderSession(uid: string, getUid: () => string | n
     } finally { confirming = false; }
   }
   async function loadOrder(orderId: string) {
-    const ticket = ++detailVersion; publish({ detailId: orderId, detail: null, detailLoading: true, detailError: null });
-    try { const detail = await api.get(orderId); if (ticket === detailVersion) publish({ detail, detailLoading: false }); }
-    catch { if (ticket === detailVersion) publish({ detailLoading: false, detailError: 'Order is unavailable or could not be loaded. Retry.' }); }
+    const ticket = ++detailVersion;
+    const previous = state.detailId === orderId ? state.detail : null;
+    publish({ detailId: orderId, detail: previous, detailLoading: true, detailError: null });
+    try {
+      const detail = await api.get(orderId);
+      if (current() && ticket === detailVersion) {
+        publish({ detail, detailLoading: false, detailError: null,
+          orders: state.orders.map(item => item.id === detail.id ? detail : item),
+          success: state.success?.id === detail.id ? detail : state.success });
+      }
+    } catch {
+      if (current() && ticket === detailVersion) publish({ detailLoading: false,
+        detailError: previous ? 'Status refresh failed. Showing the last saved update.' : 'Order is unavailable or could not be loaded. Retry.' });
+    }
   }
   return { getSnapshot: () => state, subscribe(fn: () => void) { listeners.add(fn); return () => { listeners.delete(fn); }; },
     start, dispose() { active = false; historyVersion++; quoteVersion++; detailVersion++; listeners.clear(); },

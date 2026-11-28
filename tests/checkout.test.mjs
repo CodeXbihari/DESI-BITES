@@ -10,7 +10,7 @@ import * as accountService from '../src/services/customerAccount.ts';
 const require = createRequire(import.meta.url);
 const babel = require('@babel/core');
 const root = path.resolve(import.meta.dirname, '..');
-let app, account, orders, buttons;
+let app, account, orders, buttons, deliveryEnabled = true;
 const cache = new Map();
 
 // Render the real checkout through React Native Web without a browser, native
@@ -31,6 +31,9 @@ function load(file) {
     if (id === '@expo/vector-icons') return { Ionicons: () => null };
     if (id === '../context/AppContext') return { useApp: () => app };
     if (id === '../context/CustomerOrdersContext') return { useCustomerOrders: () => orders };
+    if (id === '../context/CustomerMenuContext') return { useCustomerMenu: () => ({ deliveryEnabled }) };
+    if (id === '../features/location/ForegroundLocationShare') return { ForegroundLocationShare: () => null };
+    if (id === '../features/location/LocationMap') return { LocationMap: () => null };
     if (id === '../context/CustomerAccountContext') return { useCustomerAccount: () => account };
     if (id === '../context/AuthContext') return { useAuth: () => ({ user: { uid: 'customer-a', displayName: 'Customer' } }) };
     if (id === '../services/customerAccount') return accountService;
@@ -52,6 +55,7 @@ const { CustomerOrderDetailsScreen } = load(path.join(root, 'src/screens/Custome
 const fixture = { product: { id: 'fixture', name: 'Synthetic checkout fixture', price: 120, image: '' }, quantity: 2 };
 function render(overrides = {}, accountOverrides = {}, orderOverrides = {}) {
   buttons = [];
+  deliveryEnabled = overrides.deliveryEnabled ?? true;
   orders = { enabled: true, restoring: false, phase: 'idle', attempt: null, success: null, updateDraft() {}, quote() {}, confirm() {}, ...orderOverrides };
   account = { uid: 'customer-a', source: 'demo', profile: null, addresses: [], selectedAddressId: null,
     loading: false, busy: false, error: null, retry() {}, saveAddress() {}, selectAddress() {}, ...accountOverrides };
@@ -93,6 +97,14 @@ test('pickup renders shared cart and estimate without an address field', () => {
   assert.doesNotMatch(html, /aria-label="Delivery address"/);
   assert.doesNotMatch(reviewButton(html), /aria-disabled="true"/);
   assert.doesNotMatch(html, /Payment Successful|paid successfully|Track Order/);
+});
+
+test('delivery off blocks delivery checkout while pickup remains reviewable', () => {
+  const delivery = render({ cart: [fixture], cartSubtotal: 240, finalTotal: 275, fulfillment: 'delivery', deliveryAddressDraft: 'Home', deliveryEnabled: false }, { selectedAddressId: 'home', addresses: [saved] });
+  assert.match(delivery, /Delivery is currently unavailable\. Pickup remains available\./);
+  assert.match(reviewButton(delivery), /aria-disabled="true"/);
+  const pickup = render({ cart: [fixture], cartSubtotal: 240, finalTotal: 240, fulfillment: 'pickup', deliveryEnabled: false });
+  assert.doesNotMatch(reviewButton(pickup), /aria-disabled="true"/);
 });
 
 test('delivery requires a valid selected saved address rather than an independent text draft', () => {
@@ -137,7 +149,7 @@ test('uncertain checkout offers same-submission retry and blocks requesting anot
   assert.match(reviewButton(html), /aria-disabled="true"/); assert.match(html, /Retry same submission/);
 });
 test('stored order history and confirmation render trusted totals with unpaid labels and details navigation', () => {
-  const order = { id: 'stored-order', data: { createdAt: { seconds: 1000 }, status: 'placed', payment: { status: 'unpaid' }, fulfillment: 'pickup', addressSnapshot: null,
+  const order = { id: 'stored-order', data: { createdAt: { seconds: 1000 }, updatedAt: { seconds: 1000 }, status: 'placed', payment: { status: 'unpaid' }, fulfillment: 'pickup', addressSnapshot: null,
     totalPaise: 30000, items: [{ menuItemId: 'dish', quantity: 2, nameSnapshot: 'Stored dish', lineTotalPaise: 30000 }] } };
   buttons = []; let opened;
   orders = { enabled: true, loading: false, error: null, orders: [order], more: false, history() {}, detailId: order.id, detail: order, detailLoading: false, detailError: null, loadOrder() {} };
@@ -145,8 +157,17 @@ test('stored order history and confirmation render trusted totals with unpaid la
   assert.match(history, /Stored dish/); assert.match(history, /Payment: Unpaid/); assert.doesNotMatch(history, /Total Paid|In 14 mins/);
   buttons.find(button => button.children?.props?.children === 'View order details').onPress(); assert.equal(opened, order.id);
   const confirmation = renderToStaticMarkup(React.createElement(CustomerOrderDetailsScreen, { orderId: order.id, confirmation: true, onBack() {}, onHistory() {} }));
-  assert.match(confirmation, /Order placed/); assert.match(confirmation, /Status: Placed/); assert.match(confirmation, /Payment status: Unpaid/);
+  assert.match(confirmation, /Order placed/); assert.match(confirmation, /Order status/); assert.match(confirmation, /Placed/); assert.match(confirmation, /Payment status: Unpaid/);
   assert.match(confirmation, /No payment has been collected/); assert.match(confirmation, /300.00/);
+});
+test('customer order details show delivery assignment progress from the server order snapshot', () => {
+  buttons = [];
+  const order = { id: 'delivery-order', data: { createdAt: { seconds: 1000 }, updatedAt: { seconds: 2000 }, status: 'food_ready', statusVersion: 4,
+    payment: { status: 'unpaid' }, fulfillment: 'delivery', addressSnapshot: saved.data, delivery: { partnerUid: 'partner-a', status: 'out_for_delivery', statusVersion: 3 },
+    totalPaise: 16500, items: [{ menuItemId: 'dish', quantity: 1, nameSnapshot: 'Delivery dish', lineTotalPaise: 16500 }] } };
+  orders = { enabled: true, detailId: order.id, detail: order, detailLoading: false, detailError: null, loadOrder() {} };
+  const html = renderToStaticMarkup(React.createElement(CustomerOrderDetailsScreen, { orderId: order.id, onBack() {}, onHistory() {} }));
+  assert.match(html, /Food ready/); assert.match(html, /Delivery status/); assert.match(html, /Out for delivery/);
 });
 test('history distinguishes loading, error, empty and pagination states', () => {
   for (const [state, expected] of [[{ loading: true }, /Loading orders/], [{ error: 'History unavailable' }, /History unavailable/], [{}, /No orders yet/], [{ more: true }, /Load more orders/]]) {

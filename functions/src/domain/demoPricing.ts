@@ -6,7 +6,7 @@ import { validateFulfillment } from './submission.ts';
 // Limits are provisional test safeguards, not existing restaurant rules.
 export const TEST_ONLY_DEMO_POLICY_V1 = Object.freeze({
   id: 'test-only-demo-v1', currency: 'INR' as const,
-  deliveryFeePaise: 3500, freeDeliveryAtSubtotalPaise: 49900,
+  deliveryFeePaise: 0,
   maxQuantityPerItem: 99, maxTotalQuantity: 500,
   couponPercentages: Object.freeze({ FESTIVE40: 40, SPICE20: 20 }),
   freeDeliveryCoupon: 'DESIEXPRESS',
@@ -28,8 +28,8 @@ export function calculateDemoTotals(subtotalPaise: number, fulfillment: Fulfillm
   // round discount to a whole rupee, with exact integer intermediate math.
   const discountPaise = safePaise(((BigInt(subtotalPaise) * BigInt(percentage) + 5000n) / 10000n) * 100n);
   if (discountPaise > subtotalPaise) throw new Error('Demo rounding exceeds subtotal.');
-  const deliveryFeePaise = subtotalPaise === 0 || fulfillment === 'pickup'
-    || couponCode === p.freeDeliveryCoupon || subtotalPaise >= p.freeDeliveryAtSubtotalPaise ? 0 : p.deliveryFeePaise;
+  // No café delivery-fee rule is approved. Do not invent a test charge.
+  const deliveryFeePaise = p.deliveryFeePaise;
   const totalPaise = safePaise(BigInt(subtotalPaise) - BigInt(discountPaise) + BigInt(deliveryFeePaise));
   return { subtotalPaise, discountPaise, deliveryFeePaise, totalPaise };
 }

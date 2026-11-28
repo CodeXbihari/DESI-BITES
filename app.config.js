@@ -11,6 +11,7 @@ module.exports = ({ config }) => {
   const iosConfig = process.env.GOOGLE_SERVICE_INFO_PLIST || './GoogleService-Info.plist';
   const hasAndroid = fs.existsSync(androidConfig);
   const hasIos = fs.existsSync(iosConfig);
+  const androidApiKey = process.env.EXPO_PUBLIC_GOOGLE_MAPS_ANDROID_API_KEY;
   return {
     ...config,
     ios: {
@@ -23,19 +24,31 @@ module.exports = ({ config }) => {
         },
       } : {}),
     },
-    // Native Stage 1 identity is supplied by its build type, not Metro metadata.
-    android: { ...config.android, ...(hasAndroid ? { googleServicesFile: androidConfig } : {}) },
+    android: {
+      ...config.android,
+      ...(hasAndroid ? { permissions: [...new Set([...(config.android?.permissions || []), 'POST_NOTIFICATIONS'])] } : {}),
+      ...(hasAndroid ? { googleServicesFile: androidConfig } : {}),
+      ...(androidApiKey ? { config: { ...config.android?.config, googleMaps: { ...config.android?.config?.googleMaps, apiKey: androidApiKey } } } : {}),
+    },
     plugins: [
       ...(config.plugins || []),
       ...((hasAndroid || hasIos) ? [
         '@react-native-firebase/app',
         '@react-native-firebase/auth',
+        '@react-native-firebase/app-check',
+        '@react-native-firebase/messaging',
       ] : []),
       ['expo-build-properties', {
         android: { kotlinVersion: '2.4.20' },
         ios: { useFrameworks: 'dynamic' },
       }],
       './plugins/withStage1Android.cjs',
+      ['expo-location', {
+        locationWhenInUsePermission: 'Share your location with the shop or delivery customer only during an active order.',
+        isAndroidBackgroundLocationEnabled: false,
+        isAndroidForegroundServiceEnabled: false,
+        isIosBackgroundLocationEnabled: false,
+      }],
     ],
   };
 };

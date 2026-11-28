@@ -1,4 +1,5 @@
 import type { AuthUser, OtpConfirmation } from './authTypes';
+import { invokeCustomerOtpCallable } from './nativeCustomerCallable';
 
 // Load only on use so missing native modules produce a setup error, not an app crash.
 function nativeAuth() {
@@ -23,6 +24,20 @@ export function observeAuth(callback: (user: AuthUser | null) => void, onError: 
 export async function requestPhoneOtp(phone: string): Promise<OtpConfirmation> {
   const { sdk, auth } = nativeAuth();
   return sdk.signInWithPhoneNumber(auth, phone);
+}
+
+export async function requestCustomerOtp(phone: string, options: { allowSignup: boolean; displayName: string }): Promise<OtpConfirmation> {
+  const { sdk, auth } = nativeAuth();
+  const sent = await invokeCustomerOtpCallable<{ challengeId?: string }>('customerOtpSend', { phoneNumber: phone, allowSignup: options.allowSignup, displayName: options.displayName });
+  if (!sent.challengeId) throw new Error('The SMS service returned an invalid session. Please try again.');
+  return {
+    resend: async () => { await invokeCustomerOtpCallable('customerOtpResend', { challengeId: sent.challengeId! }); },
+    confirm: async code => {
+      const result = await invokeCustomerOtpCallable<{ customToken?: string }>('customerOtpVerify', { challengeId: sent.challengeId!, code });
+      if (!result.customToken) throw new Error('The verification service did not issue a sign-in token.');
+      return sdk.signInWithCustomToken(auth, result.customToken);
+    },
+  };
 }
 
 export async function signOutUser(): Promise<void> {

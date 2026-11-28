@@ -26,19 +26,19 @@ test('cart operations synchronize matching IDs without merging similarly named i
   assert.equal(calculateCartEstimate(cart, null, 'delivery').subtotalPaise, 57900);
   cart = setCartQuantity(cart, food.id, 0);
   assert.deepEqual(cart, [{ product: grocery, quantity: 1 }]);
-  assert.equal(calculateCartEstimate(cart, null, 'delivery').totalPaise, 13400);
+  assert.equal(calculateCartEstimate(cart, null, 'delivery').totalPaise, 9900);
   assert.equal(setCartQuantity(cart, grocery.id, NaN), cart);
   assert.equal(setCartQuantity(cart, grocery.id, 1.5), cart);
 });
 
-test('delivery threshold uses subtotal and pickup never adds a delivery fee', () => {
-  for (const [price, expected] of [[498, 3500], [499, 0], [500, 0]]) {
+test('pickup and delivery estimates add no unapproved delivery fee', () => {
+  for (const price of [1, 498, 499, 500]) {
     const cart = addCartItem([], { ...grocery, price });
-    assert.equal(calculateCartEstimate(cart, null, 'delivery').deliveryFeePaise, expected);
+    assert.equal(calculateCartEstimate(cart, null, 'delivery').deliveryFeePaise, 0);
     assert.equal(calculateCartEstimate(cart, null, 'pickup').deliveryFeePaise, 0);
   }
   const cart = addCartItem([], grocery);
-  assert.equal(calculateCartEstimate(cart, 'DESIEXPRESS', 'delivery').totalPaise, 9900);
+  assert.equal(calculateCartEstimate(cart, null, 'delivery').totalPaise, 9900);
 });
 
 test('shared coupon policy preserves whole-rupee discount rounding and removal', () => {
@@ -48,8 +48,7 @@ test('shared coupon policy preserves whole-rupee discount rounding and removal',
   assert.equal(calculateCartEstimate(cart, 'FESTIVE40', 'delivery').discountPaise, 4000);
   assert.equal(calculateCartEstimate(cart, 'SPICE20', 'delivery').discountPaise, 2000);
   assert.equal(calculateCartEstimate(cart, null, 'delivery').discountPaise, 0);
-  const freeDelivery = addCartItem([], { ...grocery, price: 499 });
-  assert.equal(calculateCartEstimate(freeDelivery, 'FESTIVE40', 'delivery').deliveryFeePaise, 0);
+  assert.equal(calculateCartEstimate(cart, 'FESTIVE40', 'delivery').deliveryFeePaise, 0);
 });
 
 test('fractional rupee item prices are accumulated in integer paise', () => {

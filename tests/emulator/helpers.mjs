@@ -7,14 +7,24 @@ import { createWebAdapter } from '../../src/backend/firestore/adapter.web.ts';
 import { createRepositories } from '../../src/backend/createRepositories.ts';
 import { fixtureDocuments } from './fixtures.mjs';
 
-export const projectId = 'demo-desiibites-stage1';
-export const target = Object.freeze({ mode: 'emulator', development: true, projectId, host: '127.0.0.1', authPort: 9099, firestorePort: 8080 });
+const stage5 = process.env.DESII_STAGE5_ISOLATED_TEST === '1';
+export const projectId = stage5 ? 'demo-desi-bites-stage5-test' : 'demo-desiibites-stage1';
+export const functionsPort = stage5 ? 5101 : 5001;
+const authPort = stage5 ? 9199 : 9099;
+const firestorePort = stage5 ? 8180 : 8080;
+export const target = Object.freeze({ mode: 'emulator', development: true, projectId, host: '127.0.0.1', authPort, firestorePort });
 
 export function requireLocalEmulators() {
-  if (process.env.FIRESTORE_EMULATOR_HOST !== '127.0.0.1:8080'
-    || process.env.FIREBASE_AUTH_EMULATOR_HOST !== '127.0.0.1:9099'
-    || (process.env.GCLOUD_PROJECT && process.env.GCLOUD_PROJECT !== projectId)) {
-    throw new Error('Tests require both loopback Emulators and the synthetic demo project. No cloud fallback.');
+  const functionsHost = `127.0.0.1:${functionsPort}`;
+  let configuredProject = null;
+  try { configuredProject = JSON.parse(process.env.FIREBASE_CONFIG ?? '{}').projectId ?? null; } catch { /* fail closed below */ }
+  if (process.env.FIRESTORE_EMULATOR_HOST !== `127.0.0.1:${firestorePort}`
+    || process.env.FIREBASE_AUTH_EMULATOR_HOST !== `127.0.0.1:${authPort}`
+    || process.env.FUNCTIONS_EMULATOR_HOST !== functionsHost
+    || process.env.GCLOUD_PROJECT !== projectId
+    || (stage5 && (configuredProject !== projectId || process.env.FUNCTIONS_EMULATOR !== 'true'))
+    || (!stage5 && process.env.DESII_STAGE5_ISOLATED_TEST === '1')) {
+    throw new Error('Tests require the exact loopback emulator suite and synthetic project. No cloud or other emulator fallback.');
   }
 }
 export async function environment() {
@@ -22,6 +32,7 @@ export async function environment() {
   return initializeTestEnvironment({ projectId, firestore: { host: target.host, port: target.firestorePort, rules: readFileSync(new URL('../../firestore.rules', import.meta.url), 'utf8') } });
 }
 export async function seed(env, extra = []) {
+  requireLocalEmulators();
   await env.clearFirestore();
   await env.withSecurityRulesDisabled(async context => {
     for (const [path, data] of [...fixtureDocuments(), ...extra]) await setDoc(doc(context.firestore(), path), data);

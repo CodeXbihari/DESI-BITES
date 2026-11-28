@@ -3,7 +3,10 @@ export interface Instant { seconds: number; nanoseconds: number }
 export interface AuditFields { createdAt: Instant; updatedAt: Instant }
 export interface Entity<T> { id: string; data: T }
 export type Fulfillment = 'pickup' | 'delivery';
-export type OrderStatus = 'placed' | 'preparing' | 'packed' | 'food_ready';
+export type OrderStatus = 'placed' | 'accepted' | 'rejected' | 'preparing' | 'packed' | 'food_ready' | 'completed' | 'cancelled';
+export type DeliveryStatus = 'assigned' | 'accepted' | 'picked_up' | 'out_for_delivery' | 'delivered' | 'cancelled';
+export type PickupStatus = 'awaiting_collection' | 'collected' | 'cancelled';
+export interface GeoLocation { latitude: number; longitude: number }
 
 export interface Shop extends AuditFields {
   name: string;
@@ -11,6 +14,8 @@ export interface Shop extends AuditFields {
   currency: 'INR';
   timezone: 'Asia/Kolkata';
   acceptsOrders: boolean;
+  deliveryEnabled: boolean;
+  shopLocation?: GeoLocation | null;
   fulfillmentOptions: Fulfillment[];
   menuVersion: number;
 }
@@ -68,6 +73,9 @@ interface OrderBase extends AuditFields {
   status: OrderStatus;
   statusVersion: number;
   payment: { status: 'unpaid' };
+  delivery?: DeliveryAssignment | null;
+  estimatedPickupAt?: Instant;
+  pickupStatus?: PickupStatus;
 }
 export type Order = OrderBase & (
   { fulfillment: 'pickup'; addressSnapshot: null }
@@ -77,15 +85,22 @@ export interface OrderStatusHistory {
   fromStatus: OrderStatus | null;
   toStatus: OrderStatus;
   actorUid: string;
-  actorRole: 'customer' | 'owner' | 'system';
+  actorRole: 'customer' | 'owner' | 'delivery' | 'system';
   statusVersion: number;
   createdAt: Instant;
 }
+export interface DeliveryAssignment {
+  partnerUid: string;
+  status: DeliveryStatus;
+  statusVersion: number;
+}
 export interface ShopMembership {
-  role: 'owner';
+  role: 'owner' | 'delivery';
   active: boolean;
   grantedBy: string;
   grantedAt: Instant;
+  displayName?: string;
+  phoneNumber?: string;
 }
 export type ProfileInput = Pick<CustomerProfile, 'displayName' | 'defaultAddressId'>;
 export type AddressInput = AddressSnapshot;

@@ -21,7 +21,7 @@ export const history = { fromStatus: null, toStatus: 'placed', actorUid: 'custom
 export const membership = { role: 'owner', active: true, grantedBy: 'synthetic-administrator', grantedAt: time };
 export function fixtureDocuments() {
   return [
-    ['shops/shop-a', { name: 'Synthetic shop A', contactEmail: 'fixture@example.invalid', currency: 'INR', timezone: 'Asia/Kolkata', acceptsOrders: false, fulfillmentOptions: ['pickup', 'delivery'], menuVersion: 1, createdAt: time, updatedAt: time }],
+    ['shops/shop-a', { name: 'Synthetic shop A', contactEmail: 'fixture@example.invalid', currency: 'INR', timezone: 'Asia/Kolkata', acceptsOrders: false, deliveryEnabled: true, fulfillmentOptions: ['pickup', 'delivery'], menuVersion: 1, createdAt: time, updatedAt: time }],
     ['shops/shop-b', { name: 'Synthetic shop B' }],
     ['shops/shop-a/members/owner-a', membership],
     ['shops/shop-a/members/inactive-owner', { ...membership, active: false }],

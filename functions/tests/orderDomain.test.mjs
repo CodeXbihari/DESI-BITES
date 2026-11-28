@@ -12,7 +12,7 @@ const request = () => ({ shopId: 'shop-a', fulfillment: 'pickup', items: [{ menu
 function context() {
   return {
     customerUid: 'customer-a',
-    shop: { id: 'shop-a', data: { name: 'Synthetic test shop', contactEmail: 'test@example.invalid', currency: 'INR', timezone: 'Asia/Kolkata', acceptsOrders: true, fulfillmentOptions: ['pickup', 'delivery'], menuVersion: 1, ...audit } },
+    shop: { id: 'shop-a', data: { name: 'Synthetic test shop', contactEmail: 'test@example.invalid', currency: 'INR', timezone: 'Asia/Kolkata', acceptsOrders: true, deliveryEnabled: true, fulfillmentOptions: ['pickup', 'delivery'], menuVersion: 1, ...audit } },
     categories: [{ id: 'category-a', data: { name: 'Synthetic category', sortOrder: 0, isActive: true, imageAssetKey: 'test.jpg', ...audit } }],
     menuItems: [{ id: 'dish-a', data: { name: 'Synthetic dish', categoryId: 'category-a', pricePaise: 13000, currency: 'INR', imageAssetKey: 'test.jpg', description: '', availabilityNote: '', isVeg: true, available: true, published: true, sortOrder: 0, revision: 7, ...audit } }],
     savedAddress: { customerUid: 'customer-a', address: { id: 'address-a', data: { label: 'Home', addressLine: 'Synthetic street', area: 'Test area', city: 'Test city', pincode: '560001', deliveryInstructions: '', ...audit } } },
@@ -68,7 +68,7 @@ test('demo delivery snapshots an owned saved address and trusted menu fields', (
   assert.deepEqual(q.order.items[0], { menuItemId: 'dish-a', nameSnapshot: 'Synthetic dish', imageAssetKey: 'test.jpg', unitPricePaise: 13000, quantity: 2, lineTotalPaise: 26000, menuRevision: 7 });
   c.savedAddress.address.data.addressLine = 'Changed'; c.menuItems[0].data.name = 'Changed';
   assert.equal(q.order.addressSnapshot.addressLine, 'Synthetic street'); assert.equal(q.order.items[0].nameSnapshot, 'Synthetic dish');
-  assert.equal(q.order.totalPaise, 29500);
+  assert.equal(q.order.totalPaise, 26000);
 });
 test('missing, mismatched, foreign or invalid saved addresses are rejected', () => {
   const delivery = { ...request(), fulfillment: 'delivery', addressId: 'address-a' };
@@ -86,6 +86,11 @@ test('closed, mismatched and unsupported-fulfillment shops are rejected', () => 
     const c = context(); change(c); assert.throws(() => buildDemoQuote(request(), c, now, 'quote-a'));
   }
 });
+test('delivery availability blocks only new delivery quotes while pickup stays open', () => {
+  const c = context(); c.shop.data.deliveryEnabled = false;
+  assert.throws(() => buildDemoQuote({ ...request(), fulfillment: 'delivery', addressId: 'address-a' }, c, now, 'quote-delivery'), /Delivery is temporarily unavailable/);
+  assert.equal(buildDemoQuote(request(), c, now, 'quote-pickup').order.fulfillment, 'pickup');
+});
 test('quote enforces explicitly provisional demo quantity limits', () => {
   assert.equal(policy.maxQuantityPerItem, 99);
   assert.throws(() => buildDemoQuote({ ...request(), items: [{ menuItemId: 'dish-a', quantity: 100 }] }, context(), now, 'quote-a'), /limit/);
@@ -101,15 +106,15 @@ test('integer-paise line arithmetic preserves fractional rupees and rejects over
   assert.throws(() => safePaise(BigInt(Number.MAX_SAFE_INTEGER) + 1n), /safe integer/);
   assert.throws(() => calculateDemoTotals(1.5, 'pickup', null));
 });
-test('test-only delivery policy preserves the inclusive 499-rupee threshold', () => {
-  assert.equal(calculateDemoTotals(49899, 'delivery', null).deliveryFeePaise, 3500);
+test('delivery has no charge until the café approves a delivery-fee rule', () => {
+  assert.equal(calculateDemoTotals(49899, 'delivery', null).deliveryFeePaise, 0);
   assert.equal(calculateDemoTotals(49900, 'delivery', null).deliveryFeePaise, 0);
   assert.equal(calculateDemoTotals(49901, 'delivery', null).deliveryFeePaise, 0);
   assert.equal(calculateDemoTotals(13000, 'pickup', null).deliveryFeePaise, 0);
   assert.equal(calculateDemoTotals(0, 'delivery', null).deliveryFeePaise, 0);
 });
-test('test-only coupons preserve whole-rupee rounding and free delivery', () => {
-  assert.deepEqual(calculateDemoTotals(13250, 'delivery', 'SPICE20'), { subtotalPaise: 13250, discountPaise: 2700, deliveryFeePaise: 3500, totalPaise: 14050 });
+test('test-only coupons preserve whole-rupee rounding without a delivery charge', () => {
+  assert.deepEqual(calculateDemoTotals(13250, 'delivery', 'SPICE20'), { subtotalPaise: 13250, discountPaise: 2700, deliveryFeePaise: 0, totalPaise: 10550 });
   assert.equal(calculateDemoTotals(13249, 'pickup', 'SPICE20').discountPaise, 2600);
   assert.equal(calculateDemoTotals(13000, 'pickup', 'FESTIVE40').discountPaise, 5200);
   assert.equal(calculateDemoTotals(13000, 'delivery', 'DESIEXPRESS').deliveryFeePaise, 0);

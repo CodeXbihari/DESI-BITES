@@ -35,7 +35,7 @@ export const OtpScreen: React.FC<OtpScreenProps> = ({
   phoneNumber,
   onBack,
 }) => {
-  const { verifyOtp, sendOtp, busy, phoneNumber: requestedPhone, resendAt, isMockAuth } = useAuth();
+  const { verifyOtp, resendOtp, busy, phoneNumber: requestedPhone, resendAt, isMockAuth } = useAuth();
   const [otp, setOtp] = useState<string[]>(Array(OTP_LENGTH).fill(''));
   const [focusedIndex, setFocusedIndex] = useState<number | null>(0);
   const [errorMessage, setErrorMessage] = useState('');
@@ -73,9 +73,9 @@ export const OtpScreen: React.FC<OtpScreenProps> = ({
     setErrorMessage('');
     setNotice('');
     try {
-      await sendOtp(requestedPhone ?? phoneNumber ?? '');
+      await resendOtp();
       setOtp(Array(OTP_LENGTH).fill(''));
-      setNotice(isMockAuth ? 'Demo verification is ready.' : 'A new six-digit code has been sent.');
+      setNotice(isMockAuth ? 'Demo verification is ready.' : 'A six-digit code has been sent.');
       inputRefs.current[0]?.focus();
     } catch (error) { setErrorMessage(authErrorMessage(error)); }
   };

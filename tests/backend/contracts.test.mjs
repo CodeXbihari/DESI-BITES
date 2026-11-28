@@ -15,9 +15,9 @@ const order = () => ({
   fulfillment: 'pickup', addressSnapshot: null, createdAt: time, updatedAt: time,
 });
 
-test('only the agreed initial order statuses are accepted', () => {
-  for (const status of ['placed', 'preparing', 'packed', 'food_ready']) assert.doesNotThrow(() => validateOrder({ ...order(), status }));
-  for (const status of ['paid', 'accepted', 'ready', 'completed', 'cancelled', 'out_for_delivery', '', null]) assert.throws(() => validateOrderStatus(status));
+test('order decision, kitchen and terminal statuses are validated', () => {
+  for (const status of ['placed', 'accepted', 'rejected', 'preparing', 'packed', 'food_ready', 'completed', 'cancelled']) assert.doesNotThrow(() => validateOrder({ ...order(), status }));
+  for (const status of ['paid', 'ready', 'out_for_delivery', '', null]) assert.throws(() => validateOrderStatus(status));
 });
 test('order contracts require exactly unpaid and reject every payment method', () => {
   assert.doesNotThrow(() => validateOrder(order()));
@@ -30,6 +30,16 @@ test('pickup and delivery have distinct address contracts', () => {
   assert.throws(() => validateOrder({ ...order(), fulfillment: 'delivery' }));
   assert.throws(() => validateOrder({ ...order(), addressSnapshot: address }));
   assert.throws(() => validateOrder({ ...order(), deliveryFeePaise: 1, totalPaise: 26001 }));
+});
+test('delivery assignment data accepts only a scoped partner and supported handoff state', () => {
+  const base = { ...order(), fulfillment: 'delivery', deliveryFeePaise: 3500, totalPaise: 29500, addressSnapshot: address };
+  assert.doesNotThrow(() => validateOrder({ ...base, delivery: { partnerUid: 'partner-a', status: 'out_for_delivery', statusVersion: 4 } }));
+  for (const delivery of [{ partnerUid: '../other', status: 'assigned', statusVersion: 1 },
+    { partnerUid: 'partner-a', status: 'paid', statusVersion: 1 }, { partnerUid: 'partner-a', status: 'assigned', statusVersion: 0 },
+    { partnerUid: 'partner-a', status: 'assigned', statusVersion: 1, phone: 'forged' }]) {
+    assert.throws(() => validateOrder({ ...base, delivery }));
+  }
+  assert.throws(() => validateOrder({ ...order(), delivery: { partnerUid: 'partner-a', status: 'assigned', statusVersion: 1 } }));
 });
 test('order validation rejects unsafe quantities, duplicate items and tampered totals', () => {
   for (const quantity of [0, -1, 1.5, NaN, Infinity, Number.MAX_SAFE_INTEGER]) assert.throws(() => validateOrder({ ...order(), items: [{ ...order().items[0], quantity }] }));
@@ -64,11 +74,14 @@ test('the original 122-item source catalog remains byte-identical to the approve
   assert.equal(items.length, 122); assert.equal(new Set(items.map(x => x.id)).size, 122);
 });
 test('Firestore document contracts reject malformed shop/category/profile/address/membership records', () => {
-  assert.doesNotThrow(() => validateShop({ name: 'Synthetic shop', contactEmail: 'fixture@example.invalid', currency: 'INR', timezone: 'Asia/Kolkata', acceptsOrders: false, fulfillmentOptions: ['pickup', 'delivery'], menuVersion: 1, createdAt: time, updatedAt: time }));
+  assert.doesNotThrow(() => validateShop({ name: 'Synthetic shop', contactEmail: 'fixture@example.invalid', currency: 'INR', timezone: 'Asia/Kolkata', acceptsOrders: false, deliveryEnabled: true, fulfillmentOptions: ['pickup', 'delivery'], menuVersion: 1, createdAt: time, updatedAt: time }));
+  assert.throws(() => validateShop({ name: 'Missing delivery setting', contactEmail: 'fixture@example.invalid', currency: 'INR', timezone: 'Asia/Kolkata', acceptsOrders: true, fulfillmentOptions: ['pickup', 'delivery'], menuVersion: 1, createdAt: time, updatedAt: time }));
   assert.throws(() => validateShop({ name: 'Missing configuration' }));
   assert.throws(() => validateCategory({ name: 'Fixture', isActive: 'true', sortOrder: 0, imageAssetKey: 'fixture.jpg', createdAt: time, updatedAt: time }));
   assert.throws(() => validateProfileDocument({ displayName: 'Customer', defaultAddressId: null, role: 'owner', createdAt: time, updatedAt: time }));
   assert.throws(() => validateAddressDocument({ ...address, createdAt: time, updatedAt: null }));
   assert.doesNotThrow(() => validateMembership({ role: 'owner', active: false, grantedBy: 'synthetic-admin', grantedAt: time }));
+  assert.doesNotThrow(() => validateMembership({ role: 'delivery', active: true, grantedBy: 'synthetic-admin', grantedAt: time, displayName: 'Delivery Agent', phoneNumber: '+15550000000' }));
+  assert.throws(() => validateMembership({ role: 'delivery', active: true, grantedBy: 'synthetic-admin', grantedAt: time, displayName: 'D', phoneNumber: '+15550000000' }));
   assert.throws(() => validateMembership({ role: 'admin', active: true, grantedBy: 'synthetic-admin', grantedAt: time }));
 });

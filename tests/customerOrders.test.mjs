@@ -15,7 +15,7 @@ function fixture() {
   let currentCart = { uid, version: 1, instance: 'runtime-1' }, confirmGate = null, quoteGate = null, historyResult = [];
   const receipts = new Map();
   const quoteResult = input => ({ quoteId: 'quote-a', policyId: 'test-only-demo-v1', expiresAt: { seconds: 9999999999, nanoseconds: 0 }, items: [line], currency: 'INR', fulfillment: input.fulfillment,
-    addressSnapshot: input.fulfillment === 'pickup' ? null : address, subtotalPaise: 26000, discountPaise: 0, deliveryFeePaise: input.fulfillment === 'pickup' ? 0 : 3500, totalPaise: input.fulfillment === 'pickup' ? 26000 : 29500 });
+    addressSnapshot: input.fulfillment === 'pickup' ? null : address, subtotalPaise: 26000, discountPaise: 0, deliveryFeePaise: 0, totalPaise: 26000 });
   let quoted;
   const repository = { kind: 'emulator', orders: { mine: async (_shop, page) => typeof historyResult === 'function' ? historyResult(page) : historyResult } };
   const api = createCustomerOrderApi('customer-a', () => uid, repository, async (name, input) => {
@@ -50,7 +50,7 @@ test('pickup and delivery use actual typed API contracts and clear only after co
     await f.session.confirm();
     assert.equal(f.session.getSnapshot().phase, 'success'); assert.equal(f.cleared, 1);
     assert.deepEqual(f.session.getSnapshot().success.data.payment, { status: 'unpaid' });
-    assert.equal(f.session.getSnapshot().success.data.totalPaise, fulfillment === 'pickup' ? 26000 : 29500);
+    assert.equal(f.session.getSnapshot().success.data.totalPaise, 26000);
     assert.deepEqual(Object.keys(f.calls.find(c => c.name === 'confirmCustomerOrder').input).sort(), ['quoteId', 'submissionKey']);
     assert.equal(f.pending, null);
   }
@@ -110,6 +110,12 @@ test('out-of-order history responses cannot overwrite the latest refresh and pag
 test('order details use ownership validation and support unavailable results', async () => {
   const f = fixture(); await f.session.start(); await f.session.quote(draft()); await f.session.confirm();
   await f.session.loadOrder('order-a'); assert.equal(f.session.getSnapshot().detail.id, 'order-a');
+  const receipt = [...f.receipts.values()][0]; receipt.data.status = 'preparing'; receipt.data.statusVersion = 2;
+  receipt.data.updatedAt = { seconds: 2000, nanoseconds: 0 };
+  await f.session.loadOrder('order-a');
+  assert.equal(f.session.getSnapshot().detail.data.status, 'preparing');
+  assert.equal(f.session.getSnapshot().orders[0].data.status, 'preparing');
+  assert.equal(f.session.getSnapshot().success.data.status, 'preparing');
   await f.session.loadOrder('missing'); assert.equal(f.session.getSnapshot().detail, null); assert.match(f.session.getSnapshot().detailError, /unavailable/);
   const foreign = structuredClone(f.session.getSnapshot().success); foreign.data.customerUid = 'foreign'; f.history([foreign]);
   await f.session.history(); assert.match(f.session.getSnapshot().error, /could not be loaded/);

@@ -10,7 +10,7 @@ const input = () => ({ quoteId: 'quote-a', submissionKey: 'a'.repeat(32) });
 function harness() {
   const context = {
     customerUid: uid,
-    shop: { id: 'shop-a', data: { name: 'Test shop', contactEmail: 'test@example.invalid', currency: 'INR', timezone: 'Asia/Kolkata', acceptsOrders: true, fulfillmentOptions: ['pickup'], menuVersion: 1, ...audit } },
+    shop: { id: 'shop-a', data: { name: 'Test shop', contactEmail: 'test@example.invalid', currency: 'INR', timezone: 'Asia/Kolkata', acceptsOrders: true, deliveryEnabled: true, fulfillmentOptions: ['pickup'], menuVersion: 1, ...audit } },
     categories: [{ id: 'category-a', data: { name: 'Test category', sortOrder: 0, isActive: true, imageAssetKey: 'test.jpg', ...audit } }],
     menuItems: [{ id: 'dish-a', data: { name: 'Test dish', categoryId: 'category-a', pricePaise: 13000, currency: 'INR', imageAssetKey: 'test.jpg', description: '', availabilityNote: '', isVeg: true, available: true, published: true, sortOrder: 0, revision: 1, ...audit } }],
   };
@@ -93,7 +93,7 @@ test('real confirmation and lookup wrappers fail closed outside emulators', asyn
   try {
     for (const endpoint of [confirmCustomerOrder, getCustomerOrder]) {
       await assert.rejects(endpoint.run({ data: {} }), code('unauthenticated'));
-      await assert.rejects(endpoint.run(request({})), code('failed-precondition'));
+      await assert.rejects(endpoint.run({ ...request({}), app: { appId: 'test-verified-app' } }), code('failed-precondition'));
     }
   } finally { if (previous !== undefined) process.env.FUNCTIONS_EMULATOR = previous; }
 });

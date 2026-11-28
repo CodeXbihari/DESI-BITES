@@ -125,6 +125,26 @@ test('customer and owner order queries are scoped; foreign order/history reads a
   await assertSucceeds(getDocs(query(collection(customer, 'orders'), where('customerUid', '==', 'customer-a'), where('shopId', '==', 'shop-a'))));
   await assertSucceeds(getDocs(query(collection(owner, 'orders'), where('shopId', '==', 'shop-a'))));
 });
+test('live location records are never readable or writable directly from Firestore clients', async () => {
+  for (const uid of ['customer-a', 'owner-a']) {
+    const ref = doc(client(uid), 'shops/shop-a/locationShares/pickup-order-a');
+    await assertFails(setDoc(ref, { latitude: 10, longitude: 20, active: true }));
+    await assertFails(getDoc(ref));
+  }
+});
+test('notification tokens, preferences, event outbox and delivery receipts are server-only', async () => {
+  for (const uid of ['customer-a', 'owner-a']) {
+    const db = client(uid);
+    await assertFails(setDoc(doc(db, 'notificationTokens/fcm-token-hash'), { uid, token: 'fake-token' }));
+    await assertFails(getDoc(doc(db, 'notificationTokens/fcm-token-hash')));
+    await assertFails(getDocs(collection(db, 'notificationTokens')));
+    await assertFails(setDoc(doc(db, `users/${uid}/notificationPreferences/current`), { customerOrderUpdates: true, staffDeliveryAssignments: true }));
+    await assertFails(getDoc(doc(db, `users/${uid}/notificationPreferences/current`)));
+    await assertFails(setDoc(doc(db, 'notificationOutbox/forged-event'), { recipientUid: uid, type: 'order_completed' }));
+    await assertFails(getDoc(doc(db, 'notificationOutbox/forged-event')));
+    await assertFails(setDoc(doc(db, 'notificationOutbox/forged-event/deliveries/fake-device'), { status: 'sent' }));
+  }
+});
 test('no customer or owner can create orders or write totals, payment, statuses or history', async () => {
   for (const uid of ['customer-a', 'owner-a']) {
     const db = client(uid), ref = doc(db, 'orders/fixture-order'), event = doc(db, 'orders/fixture-order/statusHistory/initial');

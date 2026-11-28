@@ -49,6 +49,11 @@ service cloud.firestore {
         allow get: if self(uid);
         allow list, create, update, delete: if false;
       }
+      // Live coordinates are exposed only through locationManage, which checks
+      // order ownership, active assignment, consent, and session expiry.
+      match /locationShares/{shareId} {
+        allow read, write: if false;
+      }
       match /menuCategories/{categoryId} {
         allow read: if owner(shopId) || (signedIn() && resource.data.isActive == true);
         allow write: if false;
@@ -97,6 +102,12 @@ service cloud.firestore {
         allow create, update, delete: if false;
       }
     }
+    // Device tokens, preferences, and the notification outbox are mediated by
+    // authenticated Functions. Direct client access can forge recipients or
+    // bypass trusted event generation, so all paths stay server-only.
+    match /notificationTokens/{tokenId} { allow read, write: if false; }
+    match /notificationOutbox/{eventId} { allow read, write: if false; }
+    match /users/{uid}/notificationPreferences/{preferenceId} { allow read, write: if false; }
     match /{document=**} { allow read, write: if false; }
   }
 }

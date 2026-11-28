@@ -5,14 +5,14 @@ import { getFirestore, Timestamp } from 'firebase-admin/firestore';
 import { createQuoteHandler } from '../src/quoteService.ts';
 import { adminQuoteStore, getEmulatorQuoteStore } from '../src/adminQuoteStore.ts';
 import { createCustomerQuote } from '../src/index.ts';
-import { EMULATOR_PROJECT, requireQuoteEmulators } from '../src/emulatorOnly.ts';
+import { EMULATOR_PROJECT, STAGE5_EMULATOR_PROJECT, requireQuoteEmulators } from '../src/emulatorOnly.ts';
 
 const now = { seconds: 1000, nanoseconds: 0 };
 const audit = { createdAt: now, updatedAt: now };
 const input = () => ({ shopId: 'shop-a', items: [{ menuItemId: 'dish-a', quantity: 2 }], fulfillment: 'pickup' });
 function fixture() {
   return new Map([
-    ['shops/shop-a', { name: 'Synthetic shop', contactEmail: 'test@example.invalid', currency: 'INR', timezone: 'Asia/Kolkata', acceptsOrders: true, fulfillmentOptions: ['pickup', 'delivery'], menuVersion: 1, ...audit }],
+    ['shops/shop-a', { name: 'Synthetic shop', contactEmail: 'test@example.invalid', currency: 'INR', timezone: 'Asia/Kolkata', acceptsOrders: true, deliveryEnabled: true, fulfillmentOptions: ['pickup', 'delivery'], menuVersion: 1, ...audit }],
     ['shops/shop-a/menuItems/dish-a', { name: 'Synthetic dish', categoryId: 'category-a', pricePaise: 13250, currency: 'INR', imageAssetKey: 'test.jpg', description: '', availabilityNote: '', isVeg: true, available: true, published: true, sortOrder: 0, revision: 3, ...audit }],
     ['shops/shop-a/menuCategories/category-a', { name: 'Synthetic category', sortOrder: 0, isActive: true, imageAssetKey: 'test.jpg', ...audit }],
     ['users/customer-a/addresses/home', { label: 'Home', addressLine: 'Synthetic street', area: 'Test area', city: 'Test city', pincode: '560001', deliveryInstructions: '', ...audit }],
@@ -63,12 +63,12 @@ test('pickup writes only a server-owned quote and returns a limited review DTO',
   assert.deepEqual(stored.order.payment, { status: 'unpaid' });
   assert.equal(review.policyId, 'test-only-demo-v1'); assert.equal(review.totalPaise, 21200);
   assert.equal(review.deliveryFeePaise, 0); assert.equal(review.addressSnapshot, null);
-  assert.deepEqual(Object.keys(review).sort(), ['quoteId', 'policyId', 'expiresAt', 'items', 'currency', 'fulfillment', 'addressSnapshot', 'subtotalPaise', 'discountPaise', 'deliveryFeePaise', 'totalPaise'].sort());
+  assert.deepEqual(Object.keys(review).sort(), ['quoteId', 'policyId', 'expiresAt', 'items', 'currency', 'fulfillment', 'addressSnapshot', 'pickupStatus', 'subtotalPaise', 'discountPaise', 'deliveryFeePaise', 'totalPaise'].sort());
 });
 test('delivery reads only the authenticated owner address and snapshots it', async () => {
   const h = harness(); const review = await h.handler(request({ ...input(), fulfillment: 'delivery', addressId: 'home' }));
   assert.equal(h.reads.at(-1), 'users/customer-a/addresses/home'); assert.equal(review.addressSnapshot.addressLine, 'Synthetic street');
-  assert.equal(review.deliveryFeePaise, 3500); assert.equal(review.totalPaise, 30000);
+  assert.equal(review.deliveryFeePaise, 0); assert.equal(review.totalPaise, 26500);
 });
 test('missing and foreign addresses fail identically without reading foreign paths', async () => {
   for (const addressId of ['missing', 'foreign']) {
@@ -105,13 +105,21 @@ test('emulator guard requires every exact project and endpoint, including Functi
   for (const key of Object.keys(env)) { const bad = { ...env }; delete bad[key]; assert.throws(() => requireQuoteEmulators(bad)); }
   for (const override of [{ GCLOUD_PROJECT: 'production-project' }, { FIRESTORE_EMULATOR_HOST: 'example.com:8080' }, { FIREBASE_CONFIG: '{}' }, { FIREBASE_CONFIG: 'broken' }]) assert.throws(() => requireQuoteEmulators({ ...env, ...override }));
 });
+test('Stage5 emulator guard is opt-in and requires only its dedicated project, loopback hosts and Functions port', () => {
+  const env = { DESII_STAGE5_ISOLATED_TEST: '1', FUNCTIONS_EMULATOR: 'true', FUNCTIONS_EMULATOR_HOST: '127.0.0.1:5101', GCLOUD_PROJECT: STAGE5_EMULATOR_PROJECT,
+    FIREBASE_CONFIG: JSON.stringify({ projectId: STAGE5_EMULATOR_PROJECT }), FIRESTORE_EMULATOR_HOST: '127.0.0.1:8180', FIREBASE_AUTH_EMULATOR_HOST: '127.0.0.1:9199' };
+  assert.doesNotThrow(() => requireQuoteEmulators(env));
+  for (const override of [{ GCLOUD_PROJECT: EMULATOR_PROJECT }, { FUNCTIONS_EMULATOR_HOST: '127.0.0.1:5001' }, { FIRESTORE_EMULATOR_HOST: '127.0.0.1:8080' }, { FIREBASE_AUTH_EMULATOR_HOST: '127.0.0.1:9099' }]) assert.throws(() => requireQuoteEmulators({ ...env, ...override }));
+  const implicit = { ...env }; delete implicit.DESII_STAGE5_ISOLATED_TEST;
+  assert.throws(() => requireQuoteEmulators(implicit));
+});
 test('actual callable wrapper rejects unauthenticated and non-emulator direct invocations without Admin initialization', async () => {
   // .run bypasses HTTP token verification: this is a guard test, not a JWT test.
   const before = getApps().length;
   await assert.rejects(createCustomerQuote.run({ data: input() }), code('unauthenticated'));
   const previous = process.env.FUNCTIONS_EMULATOR;
   delete process.env.FUNCTIONS_EMULATOR;
-  try { await assert.rejects(createCustomerQuote.run(request(input())), code('failed-precondition')); }
+  try { await assert.rejects(createCustomerQuote.run({ ...request(input()), app: { appId: 'test-verified-app' } }), code('failed-precondition')); }
   finally { if (previous !== undefined) process.env.FUNCTIONS_EMULATOR = previous; }
   assert.equal(getApps().length, before);
 });

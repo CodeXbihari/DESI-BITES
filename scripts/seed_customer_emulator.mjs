@@ -17,7 +17,7 @@ try {
   const seed = catalogMenuSeed(catalog), batch = db.batch(), now = Timestamp.now();
   const shop = db.doc(`shops/${seed.shopId}`);
   batch.create(shop, { name: 'Desi Bytes local test shop', contactEmail: 'test@example.invalid', currency: 'INR', timezone: 'Asia/Kolkata',
-    acceptsOrders: true, fulfillmentOptions: ['pickup', 'delivery'], menuVersion: 1, createdAt: now, updatedAt: now });
+    acceptsOrders: true, deliveryEnabled: true, fulfillmentOptions: ['pickup', 'delivery'], menuVersion: 1, createdAt: now, updatedAt: now });
   for (const [collection, items] of [['menuItems', seed.items], ['menuCategories', seed.categories]]) {
     for (const item of items) batch.create(shop.collection(collection).doc(item.id), { ...item.data, createdAt: now, updatedAt: now });
   }

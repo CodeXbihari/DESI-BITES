@@ -7,22 +7,22 @@ import { readFileSync } from 'node:fs';
 import { connectFunctionsEmulator, getFunctions, httpsCallable } from 'firebase/functions';
 import { signOut } from 'firebase/auth';
 import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
-import { environment, webClient } from '../../../tests/emulator/helpers.mjs';
+import { environment, functionsPort, webClient } from '../../../tests/emulator/helpers.mjs';
 import { fixtureDocuments, address } from '../../../tests/emulator/fixtures.mjs';
 import { createCustomerOrderApi } from '../../../src/services/customerOrders.ts';
 import { createCustomerOrderSession } from '../../../src/services/customerOrderSession.ts';
 let env;
-before(async () => { assert.equal(process.env.FUNCTIONS_EMULATOR_HOST, '127.0.0.1:5001'); env = await environment(); });
+before(async () => { assert.equal(process.env.FUNCTIONS_EMULATOR_HOST, `127.0.0.1:${functionsPort}`); env = await environment(); });
 after(async () => { await env?.cleanup(); });
 beforeEach(async () => {
   await env.clearFirestore();
   await env.withSecurityRulesDisabled(async c => {
-    for (const [path, data] of fixtureDocuments().filter(([p]) => p.startsWith('shops/') || p.startsWith('users/'))) await setDoc(doc(c.firestore(), path), path === 'shops/shop-a' ? { ...data, acceptsOrders: true } : data);
+    for (const [path, data] of fixtureDocuments().filter(([p]) => p.startsWith('shops/') || p.startsWith('users/'))) await setDoc(doc(c.firestore(), path), path === 'shops/shop-a' ? { ...data, acceptsOrders: true, deliveryEnabled: true } : data);
   });
 });
 async function setup(intercept = async (_name, value) => value) {
   const c = await webClient(), uid = c.auth.currentUser.uid;
-  const functions = getFunctions(c.app, 'us-central1'); connectFunctionsEmulator(functions, '127.0.0.1', 5001);
+  const functions = getFunctions(c.app, 'us-central1'); connectFunctionsEmulator(functions, '127.0.0.1', functionsPort);
   const keys = [], cleared = [];
   const api = createCustomerOrderApi(uid, () => c.auth.currentUser?.uid ?? null, c.repositories, async (name, data) => {
     if (name === 'confirmCustomerOrder') keys.push(data.submissionKey);
@@ -70,7 +70,7 @@ test('a Firebase sign-out before delivery of a committed response prevents stale
   try { await f.session.quote(draft(f.uid)); await f.session.confirm(); assert.equal(f.session.getSnapshot().success, null); assert.equal(f.cleared.length, 0); }
   finally { await f.close(); }
 });
-test('local browser seeding preserves all 122 catalog items and refuses to overwrite an existing shop', async () => {
+test('local browser seeding preserves all 122 catalog items and refuses to overwrite an existing shop', { skip: process.env.DESII_STAGE5_ISOLATED_TEST === '1' ? 'Stage1 seeder is deliberately excluded from the Stage5 data boundary.' : false }, async () => {
   const cwd = fileURLToPath(new URL('../../../', import.meta.url));
   const run = () => spawnSync(process.execPath, ['--experimental-strip-types', 'scripts/seed_customer_emulator.mjs'], { cwd, encoding: 'utf8', env: { ...process.env, GCLOUD_PROJECT: 'demo-desiibites-stage1' } });
   const first = run(); assert.equal(first.status, 0, first.stderr); assert.match(first.stdout, /Created 122 menu items/);

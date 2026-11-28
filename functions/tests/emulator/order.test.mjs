@@ -7,7 +7,7 @@ import { connectFunctionsEmulator, getFunctions, httpsCallable } from 'firebase/
 import { collection, deleteDoc, doc, getDoc, getDocs, serverTimestamp, setDoc, Timestamp, updateDoc } from 'firebase/firestore';
 import { initializeApp as initializeAdmin, deleteApp as deleteAdmin } from 'firebase-admin/app';
 import { getFirestore as adminFirestore } from 'firebase-admin/firestore';
-import { environment, projectId, requireLocalEmulators, webClient } from '../../../tests/emulator/helpers.mjs';
+import { environment, functionsPort, projectId, requireLocalEmulators, webClient } from '../../../tests/emulator/helpers.mjs';
 import { fixtureDocuments, address } from '../../../tests/emulator/fixtures.mjs';
 import { validateHistory, validateOrder } from '../../../src/backend/validation.ts';
 import { normalize } from '../../../src/backend/firestore/mappers.ts';
@@ -17,7 +17,7 @@ import { createConfirmationHandler } from '../../src/orderService.ts';
 let env;
 before(async () => {
   requireLocalEmulators();
-  assert.equal(process.env.FUNCTIONS_EMULATOR_HOST, '127.0.0.1:5001');
+  assert.equal(process.env.FUNCTIONS_EMULATOR_HOST, `127.0.0.1:${functionsPort}`);
   env = await environment();
 });
 after(async () => { await env?.cleanup(); });
@@ -25,7 +25,7 @@ beforeEach(async () => {
   await env.clearFirestore();
   await env.withSecurityRulesDisabled(async c => {
     for (const [path, source] of fixtureDocuments().filter(([path]) => path.startsWith('shops/') || path.startsWith('users/'))) {
-      await setDoc(doc(c.firestore(), path), path === 'shops/shop-a' ? { ...source, acceptsOrders: true } : source);
+      await setDoc(doc(c.firestore(), path), path === 'shops/shop-a' ? { ...source, acceptsOrders: true, deliveryEnabled: true } : source);
     }
   });
 });
@@ -33,7 +33,7 @@ const errorCode = code => error => error.code === `functions/${code}`;
 const pickup = () => ({ shopId: 'shop-a', items: [{ menuItemId: 'fixture-item', quantity: 2 }], fulfillment: 'pickup', couponCode: 'SPICE20' });
 async function client() {
   const c = await webClient();
-  const functions = getFunctions(c.app, 'us-central1'); connectFunctionsEmulator(functions, '127.0.0.1', 5001);
+  const functions = getFunctions(c.app, 'us-central1'); connectFunctionsEmulator(functions, '127.0.0.1', functionsPort);
   return { ...c, quote: httpsCallable(functions, 'createCustomerQuote'), confirm: httpsCallable(functions, 'confirmCustomerOrder'), lookup: httpsCallable(functions, 'getCustomerOrder') };
 }
 async function quoted(c, data = pickup()) {
@@ -77,7 +77,7 @@ test('delivery confirmation persists the owned saved-address snapshot and server
   const input = await quoted(c, { ...pickup(), fulfillment: 'delivery', addressId: 'home' });
   const order = (await c.confirm(input)).data;
   assert.equal(order.data.fulfillment, 'delivery'); assert.deepEqual(order.data.addressSnapshot, address);
-  assert.equal(order.data.deliveryFeePaise, 3500); assert.equal(order.data.totalPaise, 24300);
+  assert.equal(order.data.deliveryFeePaise, 0); assert.equal(order.data.totalPaise, 20800);
   assert.deepEqual(order.data.payment, { status: 'unpaid' });
 }));
 test('expired quote is rejected without partial writes', async () => withClient(async c => {
@@ -94,7 +94,7 @@ test('unauthenticated confirmation and lookup plus invalid HTTP token are reject
   const input = await quoted(c); await signOut(c.auth);
   await assert.rejects(c.confirm(input), errorCode('unauthenticated'));
   await assert.rejects(c.lookup({ orderId: 'missing' }), errorCode('unauthenticated'));
-  const response = await fetch(`http://127.0.0.1:5001/${projectId}/us-central1/confirmCustomerOrder`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer invalid-token' }, body: JSON.stringify({ data: input }) });
+  const response = await fetch(`http://127.0.0.1:${functionsPort}/${projectId}/us-central1/confirmCustomerOrder`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer invalid-token' }, body: JSON.stringify({ data: input }) });
   assert.equal(response.status, 401); assert.equal((await response.json()).error.status, 'UNAUTHENTICATED');
   await assertUnconsumed(input);
 }));

@@ -23,6 +23,7 @@ export const OrdersScreen: React.FC<{ onOpenOrder?: (id: string) => void; onBack
         <Text style={styles.orderId}>{order.id}</Text>
         <Text>{new Date(order.data.createdAt.seconds * 1000).toLocaleString()}</Text>
         <Text>Status: {order.data.status === 'placed' ? 'Placed' : order.data.status.replace('_', ' ')}</Text>
+        {order.data.delivery ? <Text>Delivery: {order.data.delivery.status.replaceAll('_', ' ')}</Text> : null}
         <Text>{order.data.fulfillment === 'pickup' ? 'Pickup' : 'Delivery'}</Text>
         {order.data.items.map(item => <Text key={item.menuItemId}>{item.quantity} × {item.nameSnapshot}</Text>)}
         <Text>Total: ₹{(order.data.totalPaise / 100).toFixed(2)} · Payment: Unpaid</Text>

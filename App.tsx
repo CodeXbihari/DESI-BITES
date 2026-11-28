@@ -27,6 +27,8 @@ import { colors } from './src/theme/colors';
 import { homeTheme } from './src/theme/homeTheme';
 import type { SearchMenuItem } from './src/data/searchMenuData';
 import { AdminOwnerExperience } from './src/features/admin/AdminOwnerExperience';
+import { StaffProvider, useStaff } from './src/features/staff/StaffContext';
+import { DeliveryDashboardScreen } from './src/features/staff/DeliveryDashboardScreen';
 
 import { HomeScreen } from './src/screens/HomeScreen';
 import { OrdersScreen } from './src/screens/OrdersScreen';
@@ -343,7 +345,8 @@ function RootNavigator({ initialRoute, onOnboardingChange, onOpenAdmin }: { init
 }
 
 function AppContent() {
-  const { user, initializing, isMockAuth } = useAuth();
+  const { user, initializing, isMockAuth, logout } = useAuth();
+  const staff = useStaff();
   const [isLoading, setIsLoading] = useState(true);
   const [hasCompletedOnboarding, setHasCompletedOnboarding] = useState(false);
   const [adminUid, setAdminUid] = useState<string | null>(null);
@@ -369,6 +372,10 @@ function AppContent() {
     return <SplashScreen />;
   }
 
+  if (staff.account && user?.uid === staff.account.uid) {
+    return <SafeAreaProvider><DeliveryDashboardScreen onLogout={() => { void logout().catch(error => Alert.alert('Sign out failed', authErrorMessage(error))); }} /></SafeAreaProvider>;
+  }
+
   return (
     <SafeAreaProvider>
       <CustomerExperienceProviders>
@@ -383,7 +390,7 @@ function AppContent() {
 }
 
 export default function App() {
-  return <AuthProvider><AppContent /></AuthProvider>;
+  return <AuthProvider><StaffProvider><AppContent /></StaffProvider></AuthProvider>;
 }
 
 const styles = StyleSheet.create({

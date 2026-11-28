@@ -1,4 +1,5 @@
-import { onAuthStateChanged, RecaptchaVerifier, signInWithPhoneNumber, signOut } from 'firebase/auth';
+import { onAuthStateChanged, RecaptchaVerifier, signInWithPhoneNumber, signInWithCustomToken, signOut } from 'firebase/auth';
+import { getFunctions, httpsCallable } from 'firebase/functions';
 import { getWebAuth } from '../config/firebase.web';
 import type { AuthUser, OtpConfirmation } from './authTypes';
 
@@ -39,6 +40,24 @@ export async function requestPhoneOtp(phone: string): Promise<OtpConfirmation> {
     verifier?.clear();
     panel.remove();
   }
+}
+
+export async function requestCustomerOtp(phone: string, options: { allowSignup: boolean; displayName: string }): Promise<OtpConfirmation> {
+  const auth = getWebAuth(), functions = getFunctions(auth.app, 'us-central1');
+  type SendRequest = { phoneNumber: string; allowSignup: boolean; displayName: string };
+  const send = httpsCallable<SendRequest, { challengeId: string }>(functions, 'customerOtpSend');
+  const sent = (await send({ phoneNumber: phone, allowSignup: options.allowSignup, displayName: options.displayName })).data;
+  if (!sent.challengeId) throw new Error('The SMS service returned an invalid session. Please try again.');
+  const resend = httpsCallable<{ challengeId: string }, { resent: boolean }>(functions, 'customerOtpResend');
+  const verify = httpsCallable<{ challengeId: string; code: string }, { customToken: string }>(functions, 'customerOtpVerify');
+  return {
+    resend: async () => { await resend({ challengeId: sent.challengeId }); },
+    confirm: async code => {
+      const result = await verify({ challengeId: sent.challengeId, code });
+      if (!result.data.customToken) throw new Error('The verification service did not issue a sign-in token.');
+      return signInWithCustomToken(auth, result.data.customToken);
+    },
+  };
 }
 
 export async function signOutUser(): Promise<void> {

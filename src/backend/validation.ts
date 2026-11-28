@@ -48,12 +48,18 @@ export function validateOwnerMenuPatch(value: unknown): OwnerMenuPatch {
 const auditKeys = ['createdAt', 'updatedAt'];
 function audit(d: Record<string, unknown>): void { instant(d.createdAt); instant(d.updatedAt); }
 export function validateShop(value: unknown): void {
-  const d = exact(value, ['name', 'contactEmail', 'currency', 'timezone', 'acceptsOrders', 'fulfillmentOptions', 'menuVersion', ...auditKeys]);
+  const raw = record(value);
+  const d = exact(raw, ['name', 'contactEmail', 'currency', 'timezone', 'acceptsOrders', 'deliveryEnabled', 'fulfillmentOptions', 'menuVersion', ...(Object.hasOwn(raw, 'shopLocation') ? ['shopLocation'] : []), ...auditKeys]);
   text(d.name, 1, 200); text(d.contactEmail, 1, 254); audit(d); integer(d.menuVersion, 1);
-  if (d.currency !== 'INR' || d.timezone !== 'Asia/Kolkata' || typeof d.acceptsOrders !== 'boolean'
+  if (d.currency !== 'INR' || d.timezone !== 'Asia/Kolkata' || typeof d.acceptsOrders !== 'boolean' || typeof d.deliveryEnabled !== 'boolean'
     || !Array.isArray(d.fulfillmentOptions) || !d.fulfillmentOptions.length
     || new Set(d.fulfillmentOptions).size !== d.fulfillmentOptions.length
     || d.fulfillmentOptions.some(x => x !== 'pickup' && x !== 'delivery')) throw new Error('Invalid shop document.');
+  if (d.shopLocation !== undefined && d.shopLocation !== null) {
+    const point = exact(d.shopLocation, ['latitude', 'longitude']);
+    if (typeof point.latitude !== 'number' || !Number.isFinite(point.latitude) || point.latitude < -90 || point.latitude > 90
+      || typeof point.longitude !== 'number' || !Number.isFinite(point.longitude) || point.longitude < -180 || point.longitude > 180) throw new Error('Invalid shop location.');
+  }
 }
 export function validateCategory(value: unknown): void {
   const d = exact(value, ['name', 'sortOrder', 'isActive', 'imageAssetKey', ...auditKeys]);
@@ -70,26 +76,50 @@ export function validateAddressDocument(value: unknown): void {
   validateAddress(address); audit(d);
 }
 export function validateMembership(value: unknown): void {
-  const d = exact(value, ['role', 'active', 'grantedBy', 'grantedAt']);
+  const raw = record(value);
+  const d = exact(raw, raw.role === 'delivery'
+    ? ['role', 'active', 'grantedBy', 'grantedAt', 'displayName', 'phoneNumber']
+    : ['role', 'active', 'grantedBy', 'grantedAt']);
   id(d.grantedBy); instant(d.grantedAt);
-  if (d.role !== 'owner' || typeof d.active !== 'boolean') throw new Error('Invalid membership document.');
+  if (typeof d.active !== 'boolean') throw new Error('Invalid membership document.');
+  if (d.role === 'owner') return;
+  if (d.role !== 'delivery') throw new Error('Invalid membership document.');
+  text(d.displayName, 2, 80);
+  text(d.phoneNumber, 8, 20);
 }
 
-const statuses = ['placed', 'preparing', 'packed', 'food_ready'];
+const statuses = ['placed', 'accepted', 'rejected', 'preparing', 'packed', 'food_ready', 'completed', 'cancelled'];
 export function validateOrderStatus(value: unknown): void {
   if (typeof value !== 'string' || !statuses.includes(value)) throw new Error('Unsupported order status.');
 }
 export function validateOrder(value: unknown): void {
-  const d = exact(value, ['shopId', 'customerUid', 'items', 'currency', 'subtotalPaise', 'discountPaise', 'deliveryFeePaise', 'totalPaise', 'status', 'statusVersion', 'payment', 'fulfillment', 'addressSnapshot', 'createdAt', 'updatedAt']);
+  const raw = record(value);
+  const baseKeys = ['shopId', 'customerUid', 'items', 'currency', 'subtotalPaise', 'discountPaise', 'deliveryFeePaise', 'totalPaise', 'status', 'statusVersion', 'payment', 'fulfillment', 'addressSnapshot', 'createdAt', 'updatedAt'];
+  const optional = ['delivery', 'estimatedPickupAt', 'pickupStatus'];
+  if (Object.keys(raw).some(key => ![...baseKeys, ...optional].includes(key))) throw new Error('Unexpected order field.');
+  const allowed = [...baseKeys, ...optional.filter(key => Object.hasOwn(raw, key))];
+  const d = exact(raw, allowed);
   id(d.shopId); id(d.customerUid); validateOrderStatus(d.status);
   const payment = exact(d.payment, ['status']);
   if (payment.status !== 'unpaid') throw new Error('Payment status must be unpaid.');
   if (d.currency !== 'INR') throw new Error('Unsupported currency.');
   for (const k of ['subtotalPaise', 'discountPaise', 'deliveryFeePaise', 'totalPaise']) integer(d[k]);
   integer(d.statusVersion, 1); instant(d.createdAt); instant(d.updatedAt);
+  if (d.delivery !== undefined && d.delivery !== null) {
+    const delivery = exact(d.delivery, ['partnerUid', 'status', 'statusVersion']);
+    id(delivery.partnerUid); integer(delivery.statusVersion, 1);
+    if (!['assigned', 'accepted', 'picked_up', 'out_for_delivery', 'delivered', 'cancelled'].includes(delivery.status as string)) throw new Error('Invalid delivery status.');
+    if (d.fulfillment !== 'delivery') throw new Error('Pickup orders cannot have delivery assignments.');
+  }
   if (d.fulfillment === 'pickup') {
+    if (d.delivery !== undefined && d.delivery !== null) throw new Error('Pickup cannot have a delivery assignment.');
+    if (d.estimatedPickupAt !== undefined) instant(d.estimatedPickupAt);
+    if (d.pickupStatus !== undefined && !['awaiting_collection', 'collected', 'cancelled'].includes(d.pickupStatus as string)) throw new Error('Invalid pickup state.');
     if (d.addressSnapshot !== null || d.deliveryFeePaise !== 0) throw new Error('Pickup cannot include delivery details or fees.');
-  } else if (d.fulfillment === 'delivery') validateAddress(d.addressSnapshot);
+  } else if (d.fulfillment === 'delivery') {
+    if (d.estimatedPickupAt !== undefined || d.pickupStatus !== undefined) throw new Error('Delivery cannot have pickup fields.');
+    validateAddress(d.addressSnapshot);
+  }
   else throw new Error('Unsupported fulfillment.');
   if (!Array.isArray(d.items) || !d.items.length || d.items.length > 100) throw new Error('Invalid order items.');
   const seen = new Set<string>(); let subtotal = 0;
@@ -112,5 +142,5 @@ export function validateHistory(value: unknown): void {
   const d = exact(value, ['fromStatus', 'toStatus', 'actorUid', 'actorRole', 'statusVersion', 'createdAt']);
   if (d.fromStatus !== null) validateOrderStatus(d.fromStatus);
   validateOrderStatus(d.toStatus); id(d.actorUid); integer(d.statusVersion, 1); instant(d.createdAt);
-  if (typeof d.actorRole !== 'string' || !['customer', 'owner', 'system'].includes(d.actorRole)) throw new Error('Invalid actor role.');
+  if (typeof d.actorRole !== 'string' || !['customer', 'owner', 'delivery', 'system'].includes(d.actorRole)) throw new Error('Invalid actor role.');
 }

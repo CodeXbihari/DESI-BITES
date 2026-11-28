@@ -1,12 +1,13 @@
 # DESI-BITES
 
 Stage 1 backend foundation and its emulator-only boundaries are documented in
-[docs/firebase-stage1.md](docs/firebase-stage1.md). Customer screens are not yet
-connected to the new repositories. The earlier foundation-only Stage 1 emulator run passed all
-23 tests: 0 failed, 0 skipped, 0 cancelled, exit code 0. This verifies the tested
-local foundation, not production readiness. Native Android Firestore execution,
-menu migration, authoritative order creation and status updates remain unverified
-or unimplemented; production indexes and trusted order services are not certified.
+[docs/firebase-stage1.md](docs/firebase-stage1.md). Customer menu, account,
+checkout, order history and status screens now use the shared trusted backend in
+the browser emulator preview and have an explicit integration in the isolated
+Stage 1 Android app. These test/no-charge flows remain emulator-only; regular
+Android/iOS persistent ordering and production services are not ready. Emulator
+and device runtime verification must be distinguished from unit tests and bundle
+exports.
 
 Testing used a temporary, checksum-verified Temurin JDK 21.0.13+9, which was removed
 afterward. Auth and Firestore emulators shut down cleanly; system Java remains
@@ -18,8 +19,10 @@ The isolated Android Stage 1 source implementation is described in
 Expo plugin/templates because `android/` is ignored. The isolated Stage 1 variant
 has now been generated with `--no-clean` and compiled with `:app:assembleStage1`.
 Its APK is `com.desi.app.stage1`, separate from the customer-facing Desi Bytes app
-(`com.desi.app`). It has not been installed or tested on a physical device. Future
-prebuilds still require approval and the explicit `--no-clean` flag.
+(`com.desi.app`). It has not been installed or tested on a physical device. Its
+harness can open the customer application against the demo emulator when
+`EXPO_PUBLIC_CUSTOMER_EMULATOR=1`. Future prebuilds still require approval and the
+explicit `--no-clean` flag.
 Its native readiness is read by the bootstrap itself, not supplied as a JavaScript
 proof parameter. The shared Expo app name stays unchanged; only Stage 1 native
 resources provide the emulator label. Native startup/restore still need device tests.
@@ -81,6 +84,8 @@ Android requires Android SDK/JDK; iOS requires macOS, Xcode, CocoaPods, and appl
 Client Firebase identifiers are public app configuration, not service-account secrets. Local environment and platform config files are ignored by Git. Never put Admin SDK keys or service-account credentials in the app. Future backend APIs must independently verify Firebase ID tokens; navigation gating alone does not secure server resources.
 
 References: [Expo Firebase integration](https://docs.expo.dev/guides/using-firebase/), [React Native Firebase phone setup](https://rnfirebase.io/auth/phone-auth), [Firebase web phone setup](https://firebase.google.com/docs/auth/web/phone-auth), [Android setup](https://firebase.google.com/docs/auth/android/phone-auth), [iOS setup](https://firebase.google.com/docs/auth/ios/phone-auth).
+
+Native opt-in FCM notifications, platform setup, privacy constraints, and the isolated Stage 5 emulator runner are documented in [docs/notifications.md](docs/notifications.md). Stage 5 notification functions are not deployed and push delivery has not been enabled in Firebase Console.
 
 The Firebase Web SDK is pinned to `13.1.0`, matching React Native Firebase 27.1. Its `@firebase/app` dependency is overridden to the matching `0.16.4` across the tree: otherwise npm can install a newer peer copy and Auth registers against a different Firebase app registry.
 

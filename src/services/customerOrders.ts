@@ -5,7 +5,8 @@ import type { TrustedDemoQuote } from '../../functions/src/domain/quote';
 import { exact, id, instant, text, validateOrder } from '../backend/validation.ts';
 
 export type QuoteReview = Pick<TrustedDemoQuote, 'policyId' | 'expiresAt'> & { quoteId: string } &
-  Pick<Order, 'items' | 'currency' | 'fulfillment' | 'addressSnapshot' | 'subtotalPaise' | 'discountPaise' | 'deliveryFeePaise' | 'totalPaise'>;
+  Pick<Order, 'items' | 'currency' | 'fulfillment' | 'addressSnapshot' | 'subtotalPaise' | 'discountPaise' | 'deliveryFeePaise' | 'totalPaise'> &
+  Pick<Partial<Order>, 'estimatedPickupAt' | 'pickupStatus'>;
 export type { OrderSubmission, ConfirmationSubmission };
 export interface CustomerOrderApi {
   uid: string;
@@ -16,10 +17,13 @@ export interface CustomerOrderApi {
   newKey(): string;
 }
 export function validateQuoteReview(value: unknown, uid: string, shopId: string): QuoteReview {
-  const q = exact(value, ['quoteId', 'policyId', 'expiresAt', 'items', 'currency', 'fulfillment', 'addressSnapshot', 'subtotalPaise', 'discountPaise', 'deliveryFeePaise', 'totalPaise']);
+  const raw = value as Record<string, unknown>;
+  const q = exact(value, ['quoteId', 'policyId', 'expiresAt', 'items', 'currency', 'fulfillment', 'addressSnapshot',
+    ...(Object.hasOwn(raw, 'estimatedPickupAt') ? ['estimatedPickupAt'] : []), ...(Object.hasOwn(raw, 'pickupStatus') ? ['pickupStatus'] : []),
+    'subtotalPaise', 'discountPaise', 'deliveryFeePaise', 'totalPaise']);
   id(q.quoteId); text(q.policyId, 1, 100); instant(q.expiresAt);
   const { quoteId: _id, policyId: _policy, expiresAt: _expires, ...snapshot } = q;
-  validateOrder({ ...snapshot, customerUid: uid, shopId, status: 'placed', statusVersion: 1,
+  validateOrder({ ...snapshot, ...(q.pickupStatus ? { pickupStatus: q.pickupStatus } : {}), ...(q.estimatedPickupAt ? { estimatedPickupAt: q.estimatedPickupAt } : {}), customerUid: uid, shopId, status: 'placed', statusVersion: 1,
     payment: { status: 'unpaid' }, createdAt: { seconds: 0, nanoseconds: 0 }, updatedAt: { seconds: 0, nanoseconds: 0 } });
   return structuredClone(q) as unknown as QuoteReview;
 }

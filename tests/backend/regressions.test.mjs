@@ -89,7 +89,7 @@ test('address labels require primitive strings and never invoke coercion', () =>
   }
 });
 test('history actor roles require primitive strings and never invoke coercion', () => {
-  for (const actorRole of ['customer', 'owner', 'system']) assert.doesNotThrow(() => validateHistory({ ...history, actorRole }));
+  for (const actorRole of ['customer', 'owner', 'delivery', 'system']) assert.doesNotThrow(() => validateHistory({ ...history, actorRole }));
   for (const actorRole of [['owner'], new String('owner'), { toString() { throw new Error('Must not coerce'); } }, 1, true, null, undefined, Symbol('owner')]) {
     assert.throws(() => validateHistory({ ...history, actorRole }), /Invalid actor role/);
   }

@@ -29,7 +29,7 @@ object Stage1FirebaseBootstrap {
       result = mapOf("version" to 1, "ready" to true,
         "applicationId" to application.packageName, "projectId" to app.options.projectId!!,
         "transport" to "usb", "host" to "127.0.0.1", "authPort" to 9099,
-        "firestorePort" to 8080, "authConnected" to true, "firestoreConnected" to true)
+        "firestorePort" to 8080, "functionsPort" to 5001, "authConnected" to true, "firestoreConnected" to true)
     } catch (_: Exception) {
       // Render only the dedicated blocking UI. Never start a fallback app or
       // expose exception contents that could include SDK configuration values.

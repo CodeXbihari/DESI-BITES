@@ -1,16 +1,18 @@
 import type { Fulfillment } from '../../../src/backend/types.ts';
 import { id, integer, record } from '../../../src/backend/validation.ts';
+import { instant } from '../../../src/backend/validation.ts';
 
 export interface RequestedItem { menuItemId: string; quantity: number }
 export type OrderSubmission = {
   shopId: string; items: RequestedItem[]; couponCode: string | null;
-} & ({ fulfillment: 'pickup'; addressId: null } | { fulfillment: 'delivery'; addressId: string });
+} & ({ fulfillment: 'pickup'; addressId: null; estimatedPickupAt?: { seconds: number; nanoseconds: number } }
+  | { fulfillment: 'delivery'; addressId: string });
 
 // Transport input contains references only. Identity and monetary/status fields
 // must come from the future authenticated handler and trusted database reads.
 export function validateSubmission(value: unknown): OrderSubmission {
   const d = record(value);
-  const allowed = ['shopId', 'items', 'fulfillment', 'addressId', 'couponCode'];
+  const allowed = ['shopId', 'items', 'fulfillment', 'addressId', 'couponCode', 'estimatedPickupAt'];
   if (Object.keys(d).some(key => !allowed.includes(key))) throw new Error('Unexpected submission field.');
   const shopId = id(d.shopId);
   if (!Array.isArray(d.items) || !d.items.length || d.items.length > 100) throw new Error('Expected 1 to 100 distinct items.');
@@ -32,9 +34,11 @@ export function validateSubmission(value: unknown): OrderSubmission {
   const common = { shopId, items, couponCode };
   if (d.fulfillment === 'pickup') {
     if (d.addressId !== undefined && d.addressId !== null) throw new Error('Pickup cannot specify a delivery address.');
-    return { ...common, fulfillment: 'pickup', addressId: null };
+    if (d.estimatedPickupAt !== undefined) instant(d.estimatedPickupAt);
+    return { ...common, fulfillment: 'pickup', addressId: null, ...(d.estimatedPickupAt ? { estimatedPickupAt: d.estimatedPickupAt as { seconds: number; nanoseconds: number } } : {}) };
   }
   if (d.fulfillment !== 'delivery') throw new Error('Unsupported fulfillment.');
+  if (d.estimatedPickupAt !== undefined) throw new Error('Delivery cannot specify a pickup time.');
   return { ...common, fulfillment: 'delivery', addressId: id(d.addressId) };
 }
 

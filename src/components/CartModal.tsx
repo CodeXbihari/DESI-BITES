@@ -103,9 +103,7 @@ export const CartModal: React.FC<{ onCheckout: () => void }> = ({ onCheckout }) 
                 <View style={styles.freeDeliveryBanner}>
                   <Ionicons name="bicycle" size={18} color={homeTheme.primary} />
                   <Text style={styles.freeDeliveryText}>
-                    {fulfillment === 'pickup' ? 'Pickup — no delivery fee' : cartSubtotal >= 499 || appliedCoupon === 'DESIEXPRESS'
-                      ? '🎉 Yay! Free delivery applied to your order'
-                      : `Add ₹${499 - cartSubtotal} more for FREE delivery`}
+                    {fulfillment === 'pickup' ? 'Pickup — no delivery fee' : 'No delivery charge is configured for this test order'}
                   </Text>
                 </View>
 

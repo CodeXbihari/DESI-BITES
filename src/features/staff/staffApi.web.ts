@@ -1,0 +1,31 @@
+import { httpsCallable } from 'firebase/functions';
+import { getCustomerEmulator } from '../../config/customerEmulator.web.ts';
+import type { Order, ShopMembership } from '../../backend/types';
+
+export const STAFF_SHOP_ID = 'demo-desi-bites';
+export interface StaffMember { uid: string; data: ShopMembership }
+export interface StaffOrder { id: string; data: Order; customer?: { displayName: string | null; phoneNumber: string | null } }
+
+export function createStaffApi(uid: string) {
+  const { auth, functions } = getCustomerEmulator();
+  return createStaffApiForSession(uid, () => auth.currentUser?.uid ?? null,
+    input => httpsCallable<Record<string, unknown>, never>(functions, 'staffManage')(input).then(result => result.data));
+}
+
+export function createStaffApiForSession(uid: string, getUid: () => string | null, invoke: (input: Record<string, unknown>) => Promise<unknown>) {
+  if (!uid || getUid() !== uid) throw new Error('Firebase identity differs from the signed-in session.');
+  const call = async <T>(input: Record<string, unknown>): Promise<T> => {
+    if (getUid() !== uid) throw new Error('Your sign-in changed. Sign in again to continue.');
+    return await invoke({ shopId: STAFF_SHOP_ID, ...input }) as T;
+  };
+  return {
+    access: () => call<{ uid: string; role: 'delivery'; displayName: string; phoneNumber: string }>({ op: 'access' }),
+    orders: () => call<{ orders: StaffOrder[] }>({ op: 'orders' }),
+    status: (orderId: string, expectedVersion: number, status: string) => call<{ order: StaffOrder; alreadyApplied: boolean }>({ op: 'status', orderId, expectedVersion, status }),
+    team: () => call<{ members: StaffMember[] }>({ op: 'team' }),
+    upsert: (staffUid: string, displayName: string, active: boolean) => call<StaffMember>({ op: 'upsertStaff', staffUid, displayName, active }),
+    setActive: (staffUid: string, active: boolean) => call<StaffMember>({ op: 'staffActive', staffUid, active }),
+    remove: (staffUid: string) => call<{ uid: string; removed: true }>({ op: 'removeStaff', staffUid }),
+    assign: (orderId: string, staffUid: string) => call<StaffOrder>({ op: 'assign', orderId, staffUid }),
+  };
+}

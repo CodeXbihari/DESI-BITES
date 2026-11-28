@@ -51,16 +51,21 @@ Auth emulator. No real SMS is sent. Open a localhost/127.0.0.1 browser URL.
 The menu, saved addresses and order API share the same app, SDK UID and repository.
 No provider silently falls back to demo data after an emulator error.
 
-The new persistent transport is currently for the browser development preview.
-Other platforms explicitly report unavailable instead of routing to production or
-using local fabricated orders. Native transport/device verification is separate
-from this browser milestone; no APK was built.
+Persistent customer ordering is enabled in the browser emulator preview and in
+the isolated Stage 1 Android root. The native path requires the Stage 1 readiness
+module, the `demo-desiibites-stage1` project, USB-forwarded Auth/Firestore/Functions
+emulators, and `EXPO_PUBLIC_CUSTOMER_EMULATOR=1`. It uses the same UID-scoped
+repositories and authenticated quote/order callables; there is no production URL
+fallback. Regular Android (`com.desi.app`) and iOS remain blocked from persistent
+ordering until a production-capable backend is separately designed and reviewed.
+The Stage 1 app has not yet been installed or exercised on a device.
 
 ## Journey and safety
 
 1. Home/Search/categories use the shared menu. Cart arithmetic remains an estimate.
 2. Checkout accepts pickup without an address; delivery needs a valid selected
-   saved address from the shared account context.
+   saved address from the shared account context. Until the café approves a
+   delivery-fee rule, both the cart estimate and trusted quote add ₹0 delivery.
 3. Review requests `createCustomerQuote` with item IDs/quantities, fulfillment,
    saved address ID and coupon. The UI shows server item snapshots and all totals.
 4. Explicit confirmation uses `confirmCustomerOrder` with only quote ID and a

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { catalogMenuSeed, DEMO_MENU_SHOP, loadCustomerMenu } from '../src/services/customerMenu.ts';
+import { catalogMenuSeed, DEMO_MENU_SHOP, loadCustomerDeliveryAvailability, loadCustomerMenu, loadCustomerShopState } from '../src/services/customerMenu.ts';
 import { createRepositories } from '../src/backend/createRepositories.ts';
 import { searchMenu } from '../src/services/menuSearch.ts';
 
@@ -100,6 +100,22 @@ test('category repository failures propagate even when menu items are valid', as
   const repository = await demo();
   repository.menu.categories = async () => { throw new Error('category service offline'); };
   await assert.rejects(() => loadCustomerMenu(repository, DEMO_MENU_SHOP, image), /category service offline/);
+});
+
+test('delivery availability uses the latest shop document and fails open only to server validation', async () => {
+  const repository = await demo();
+  repository.shop.get = async () => ({ id: DEMO_MENU_SHOP, data: { deliveryEnabled: false } });
+  assert.equal(await loadCustomerDeliveryAvailability(repository, DEMO_MENU_SHOP), false);
+  repository.shop.get = async () => null;
+  assert.equal(await loadCustomerDeliveryAvailability(repository, DEMO_MENU_SHOP), null);
+});
+
+test('customer shop snapshot includes the server menu version used for automatic menu refresh', async () => {
+  const repository = await demo();
+  repository.shop.get = async () => ({ id: DEMO_MENU_SHOP, data: { deliveryEnabled: true, menuVersion: 12 } });
+  assert.deepEqual(await loadCustomerShopState(repository, DEMO_MENU_SHOP), { deliveryEnabled: true, menuVersion: 12 });
+  repository.shop.get = async () => null;
+  assert.deepEqual(await loadCustomerShopState(repository, DEMO_MENU_SHOP), { deliveryEnabled: null, menuVersion: undefined });
 });
 
 test('malformed price and unknown image still fail instead of inventing menu information', async () => {

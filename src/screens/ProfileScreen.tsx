@@ -8,6 +8,7 @@ import { CustomerProfileEditor, SavedAddresses } from '../components/CustomerAcc
 import { colors } from '../theme/colors';
 import { homeTheme } from '../theme/homeTheme';
 import { customerEmulatorEnabled } from '../config/customerEmulator';
+import { NotificationSettings } from '../components/NotificationSettings';
 
 interface ProfileScreenProps {
   onReplayOnboarding?: () => void;
@@ -20,7 +21,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
   onLogout,
   onAdminOpen,
 }) => {
-  const { user, profileError } = useAuth();
+  const { user, profileError, isMockAuth } = useAuth();
   const { favorites, orders } = useApp();
   const account = useCustomerAccount();
   const addresses = account.addresses;
@@ -43,6 +44,12 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
           </View>
         </View>
       </View>
+
+      {customerEmulatorEnabled() && user && !isMockAuth ? <View style={styles.staffSetup}>
+        <Text style={styles.staffSetupTitle}>Delivery staff setup</Text>
+        <Text style={styles.staffSetupCopy}>After signing in with your verified phone, share this account ID with the shop owner to request delivery access.</Text>
+        <Text selectable style={styles.staffUid}>{user.uid}</Text>
+      </View> : null}
 
       <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
         {profileError ? <Text accessibilityRole="alert" style={{ color: colors.danger, padding: 16 }}>{profileError}</Text> : null}
@@ -97,13 +104,13 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
             <Ionicons name="chevron-forward" size={18} color={homeTheme.muted} />
           </TouchableOpacity>
 
-          <TouchableOpacity style={styles.menuRow}>
+          <View style={styles.menuRow}>
             <View style={styles.menuLeft}>
               <Ionicons name="notifications-outline" size={20} color={homeTheme.text} />
               <Text style={styles.menuTitle}>Order Notifications</Text>
             </View>
-            <Ionicons name="chevron-forward" size={18} color={homeTheme.muted} />
-          </TouchableOpacity>
+          </View>
+          <NotificationSettings />
 
           {onReplayOnboarding && (
             <TouchableOpacity style={styles.menuRow} onPress={onReplayOnboarding}>
@@ -218,6 +225,10 @@ const styles = StyleSheet.create({
     color: homeTheme.muted,
     marginTop: 2,
   },
+  staffSetup: { marginHorizontal: 16, marginTop: 12, padding: 12, borderRadius: 10, backgroundColor: homeTheme.card, borderWidth: 1, borderColor: homeTheme.border, gap: 5 },
+  staffSetupTitle: { color: homeTheme.text, fontSize: 12, fontWeight: '800' },
+  staffSetupCopy: { color: homeTheme.muted, fontSize: 10, lineHeight: 15 },
+  staffUid: { color: homeTheme.primary, fontSize: 11, fontWeight: '700' },
   clubBadge: {
     flexDirection: 'row',
     alignItems: 'center',

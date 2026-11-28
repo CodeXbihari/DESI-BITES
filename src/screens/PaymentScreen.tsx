@@ -32,38 +32,14 @@ interface PaymentScreenProps {
 export const PaymentScreen: React.FC<PaymentScreenProps> = ({
   amount = 502,
   onBack,
-  onPaymentSuccess,
 }) => {
   const [selectedMethod, setSelectedMethod] = useState<PaymentMethodId>('upi');
-  const [isProcessing, setIsProcessing] = useState(false);
 
   const handlePay = () => {
-    setIsProcessing(true);
-    setTimeout(() => {
-      setIsProcessing(false);
-      Alert.alert(
-        'भुगतान सफल! (Payment Successful)',
-        `₹${amount} paid successfully via ${
-          selectedMethod === 'upi'
-            ? 'UPI (Google Pay/PhonePe)'
-            : selectedMethod === 'card'
-            ? 'Credit/Debit Card'
-            : selectedMethod === 'netbanking'
-            ? 'Net Banking'
-            : 'Cash on Delivery'
-        }.\n\nआपका खाना जल्द पहुंचेगा! (Your food will arrive in 25-35 mins)`,
-        [
-          {
-            text: 'Track Order',
-            onPress: () => {
-              if (onPaymentSuccess) {
-                onPaymentSuccess();
-              }
-            },
-          },
-        ]
-      );
-    }, 600);
+    Alert.alert(
+      'Payments are not available yet',
+      `No payment was taken for ₹${amount}. Payment processing is not connected, so this order remains unpaid.`,
+    );
   };
 
   const renderIcon = (type: string) => {
@@ -242,22 +218,21 @@ export const PaymentScreen: React.FC<PaymentScreenProps> = ({
             <View style={styles.secBadge}>
               <Ionicons name="lock-closed" size={12} color="#542719" />
               <Text style={styles.secText}>
-                Your payment information is secure and encrypted
+                Payment processing has not been connected yet
               </Text>
             </View>
             <View style={styles.secLine} />
           </View>
 
-          {/* ── PRIMARY PAY BUTTON: "Pay ₹502 →" ── */}
+          {/* Payment gateway integration is intentionally disabled. */}
           <TouchableOpacity
             style={styles.payButton}
             onPress={handlePay}
-            disabled={isProcessing}
             activeOpacity={0.88}
           >
             <View style={styles.payButtonInner}>
               <Text style={styles.payButtonText}>
-                {isProcessing ? 'Processing...' : `Pay ₹${amount}`}
+                {`Payments coming soon · ₹${amount}`}
               </Text>
               <Ionicons
                 name="arrow-forward"
@@ -272,7 +247,7 @@ export const PaymentScreen: React.FC<PaymentScreenProps> = ({
           <View style={styles.bottomProtectionRow}>
             <Ionicons name="lock-closed" size={13} color="#542719" />
             <Text style={styles.bottomProtectionText}>
-              Secure payment • Your details are protected
+              No payment details are collected in this preview
             </Text>
           </View>
 

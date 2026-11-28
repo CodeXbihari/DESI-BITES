@@ -5,7 +5,7 @@ import { menuEntity } from '../backend/firestore/mappers.ts';
 import { validateCategory } from '../backend/validation.ts';
 
 export const DEMO_MENU_SHOP = 'demo-desi-bites';
-export type CustomerMenuRepository = Pick<Repositories, 'kind' | 'menu'>;
+export type CustomerMenuRepository = Pick<Repositories, 'kind' | 'menu' | 'shop'>;
 
 // JSON uses image paths; repository documents use the same paths as asset keys.
 // Synthetic audit values are only for the private local demonstration store.
@@ -51,4 +51,14 @@ export async function loadCustomerMenu(repository: CustomerMenuRepository, shopI
       image: resolveImage(data.imageAssetKey), description: data.description,
       availabilityNote: data.availabilityNote, isVeg: data.isVeg, available: data.available }];
   });
+}
+
+export async function loadCustomerDeliveryAvailability(repository: CustomerMenuRepository, shopId: string): Promise<boolean | null> {
+  const shop = await repository.shop.get(shopId);
+  return shop?.data.deliveryEnabled ?? null;
+}
+
+export async function loadCustomerShopState(repository: CustomerMenuRepository, shopId: string) {
+  const shop = await repository.shop.get(shopId);
+  return shop ? { deliveryEnabled: shop.data.deliveryEnabled, menuVersion: shop.data.menuVersion } : { deliveryEnabled: null, menuVersion: undefined };
 }

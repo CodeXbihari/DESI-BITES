@@ -30,15 +30,18 @@ const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 interface LoginScreenProps {
   onNavigateToOtp?: (phoneNumber: string) => void;
   onBackToOnboarding?: () => void;
+  forceAudience?: 'customer' | 'staff';
 }
 
 export const LoginScreen: React.FC<LoginScreenProps> = ({
   onNavigateToOtp,
   onBackToOnboarding,
+  forceAudience,
 }) => {
   const [phoneNumber, setPhoneNumber] = useState('');
   const [fullName, setFullName] = useState('');
   const [isRegisterMode, setIsRegisterMode] = useState(false);
+  const [audience, setAudience] = useState<'customer' | 'staff'>(forceAudience ?? 'customer');
   const [showHelpModal, setShowHelpModal] = useState(false);
   const [showTermsModal, setShowTermsModal] = useState(false);
   const mounted = useRef(true);
@@ -56,7 +59,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   const handleSendOtp = async () => {
     setErrorMessage('');
     try {
-      await sendOtp(phoneNumber, isRegisterMode ? fullName.trim() : '');
+      await sendOtp(phoneNumber, isRegisterMode ? fullName.trim() : '', audience === 'customer' && isRegisterMode, audience);
       if (mounted.current) onNavigateToOtp?.(phoneNumber);
     } catch (error) {
       if (mounted.current) setErrorMessage(authErrorMessage(error));
@@ -126,14 +129,14 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
             {/* Heading in Devanagari */}
             <View style={styles.headingWrapper}>
               <Text style={styles.hindiHeading}>
-                {isRegisterMode ? 'नया खाता बनाएं' : 'फिर से स्वागत है'}
+                {audience === 'staff' ? 'स्टाफ लॉगिन' : isRegisterMode ? 'नया खाता बनाएं' : 'फिर से स्वागत है'}
               </Text>
               {/* Maroon Underline below Heading */}
               <View style={styles.brushUnderline} />
             </View>
 
             {/* Registration Name Field (If Register Mode) */}
-            {isRegisterMode && (
+            {audience === 'customer' && isRegisterMode && (
               <View style={styles.inputGroup}>
                 <Text style={styles.inputLabel}>FULL NAME</Text>
                 <View style={styles.phoneInputBox}>
@@ -198,10 +201,19 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
             {(errorMessage || setupError) ? (
               <Text accessibilityRole="alert" style={{ color: LOGIN_THEME.deepMaroon, marginBottom: 12 }}>{errorMessage || setupError}</Text>
             ) : null}
+            {!forceAudience ? <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 14, marginBottom: 12 }}>
+              <TouchableOpacity onPress={() => { setAudience('customer'); setIsRegisterMode(false); setErrorMessage(''); }} accessibilityRole="button">
+                <Text style={{ color: audience === 'customer' ? LOGIN_THEME.deepMaroon : LOGIN_THEME.darkBrownText, fontWeight: audience === 'customer' ? '800' : '500' }}>Customer</Text>
+              </TouchableOpacity>
+              <Text style={{ color: LOGIN_THEME.darkBrownText }}>·</Text>
+              <TouchableOpacity onPress={() => { setAudience('staff'); setIsRegisterMode(false); setErrorMessage(''); }} accessibilityRole="button">
+                <Text style={{ color: audience === 'staff' ? LOGIN_THEME.deepMaroon : LOGIN_THEME.darkBrownText, fontWeight: audience === 'staff' ? '800' : '500' }}>Shop owner / staff</Text>
+              </TouchableOpacity>
+            </View> : null}
             <Text style={[styles.termsText, { marginBottom: 12 }]}>
               {isMockAuth
                 ? 'Development preview: no SMS will be sent. Use demo code 123123 on the next screen.'
-                : 'We will send an SMS verification code. Standard SMS rates may apply. Your number is processed by Google for verification and abuse prevention.'}
+                : audience === 'customer' ? 'We will send an SMS verification code using our secure verification provider. Standard SMS rates may apply.' : 'We will send a Firebase phone verification code. Shop access is checked by the server after sign-in.'}
             </Text>
 
             {/* Primary Button: "Send OTP" */}
@@ -236,12 +248,12 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
             </View>
 
             {/* Sub-question: "नए हैं?" */}
-            <Text style={styles.newHereText}>
+            {audience === 'customer' ? <Text style={styles.newHereText}>
               {isRegisterMode ? 'पहले से खाता है?' : 'नए हैं?'}
-            </Text>
+            </Text> : null}
 
             {/* Outlined Button: "Create an account" */}
-            <TouchableOpacity
+            {audience === 'customer' ? <TouchableOpacity
               style={styles.createAccountButton}
               onPress={() => setIsRegisterMode(!isRegisterMode)}
               activeOpacity={0.8}
@@ -255,7 +267,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
               <Text style={styles.createAccountText}>
                 {isRegisterMode ? 'Log in to existing account' : 'Create an account'}
               </Text>
-            </TouchableOpacity>
+            </TouchableOpacity> : null}
 
             {/* Legal Terms & Privacy Footer */}
             <View style={styles.termsContainer}>

@@ -6,13 +6,15 @@ export interface CustomerMenuSnapshot {
   loading: boolean;
   error: string | null;
   source: CustomerMenuRepository['kind'];
+  deliveryEnabled?: boolean | null;
+  menuVersion?: number;
 }
 
 // The provider's effect owns this request and returns its cleanup function.
 // Requests are not aborted at the repository layer, but cleaned-up requests
 // cannot publish either a success or failure into the current consumer state.
 export function startCustomerMenuRequest(
-  load: () => Promise<Pick<CustomerMenuSnapshot, 'items' | 'source'>>,
+  load: () => Promise<Pick<CustomerMenuSnapshot, 'items' | 'source' | 'deliveryEnabled' | 'menuVersion'>>,
   source: CustomerMenuSnapshot['source'],
   publish: (state: CustomerMenuSnapshot) => void,
 ): () => void {
@@ -21,7 +23,7 @@ export function startCustomerMenuRequest(
   void Promise.resolve().then(load).then(result => {
     if (active) publish({ ...result, loading: false, error: null });
   }).catch(() => {
-    if (active) publish({ items: [], loading: false, error: 'Menu could not be loaded. Please retry.', source });
+    if (active) publish({ items: [], loading: false, error: 'Menu could not be loaded. Please retry.', source, deliveryEnabled: null });
   });
   return () => { active = false; };
 }

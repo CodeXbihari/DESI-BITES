@@ -5,8 +5,14 @@ import { isMockAuthEnabled } from '../services/authMode';
 import type { AuthUser, OtpConfirmation } from '../services/authTypes';
 import { requestMockOtp, verifyMockOtp } from '../services/mockAuthService';
 import { customerEmulatorEnabled } from '../config/customerEmulator';
+import { otpProviderForAudience } from '../services/authStrategy';
 
-const isMockAuthMode = !(Platform.OS === 'web' && customerEmulatorEnabled()) && isMockAuthEnabled(
+// An explicitly selected customer emulator session must use Firebase Auth
+// against that same isolated project on both Web and the Stage 1 Android app.
+// In particular, never send customer OTP to production MSG91 from that app.
+const isCustomerEmulatorMode = customerEmulatorEnabled()
+  && (Platform.OS === 'web' || Platform.OS === 'android');
+const isMockAuthMode = !isCustomerEmulatorMode && isMockAuthEnabled(
   Platform.OS,
   process.env.EXPO_PUBLIC_AUTH_MODE,
   __DEV__,
@@ -21,7 +27,8 @@ interface AuthContextValue {
   busy: boolean;
   phoneNumber: string | null;
   resendAt: number;
-  sendOtp: (phone: string, displayName?: string) => Promise<void>;
+  sendOtp: (phone: string, displayName?: string, allowSignup?: boolean, audience?: 'customer' | 'staff') => Promise<void>;
+  resendOtp: () => Promise<void>;
   verifyOtp: (code: string) => Promise<void>;
   logout: () => Promise<void>;
 }
@@ -33,6 +40,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [setupError, setSetupError] = useState<string | null>(null);
   const [profileError, setProfileError] = useState<string | null>(null);
   const pendingName = useRef('');
+  const otpAudience = useRef<'customer' | 'staff'>('customer');
+  const saveNameAfterFirebaseOtp = useRef(false);
   const authenticatedUid = useRef<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [phoneNumber, setPhoneNumber] = useState<string | null>(null);
@@ -60,22 +69,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     // Defer the platform-specific Firebase adapter so mock mode never
     // initializes Firebase or evaluates the native Firebase adapter.
-    void import('../services/authService').then(service => {
+    void import('../services/nativeAppCheck').then(appCheck => appCheck.initializeNativeAppCheck()).then(() => import('../services/authService')).then(service => {
       if (!active) return;
       unsubscribe = service.observeAuth(nextUser => {
         if (!active) return;
         authenticatedUid.current = nextUser?.uid ?? null;
         setUser(nextUser);
         setProfileError(null);
-        if (nextUser && pendingName.current) {
+        if (nextUser && pendingName.current && saveNameAfterFirebaseOtp.current) {
           const name = pendingName.current;
           pendingName.current = '';
+          saveNameAfterFirebaseOtp.current = false;
           void service.saveDisplayName(name).then(() => {
             setUser(current => current?.uid === nextUser.uid ? { ...current, displayName: name } : current);
           }).catch(() => {
             if (active && authenticatedUid.current === nextUser.uid) setProfileError('You are signed in, but your profile name could not be saved.');
           });
-        }
+        } else if (nextUser) pendingName.current = '';
         setSetupError(null);
         setInitializing(false);
         if (nextUser) confirmation.current = null;
@@ -88,6 +98,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
+  useEffect(() => {
+    if (!user || isMockAuthMode || Platform.OS === 'web') return;
+    let active = true;
+    let stop = () => {};
+    void import('../services/notifications.native').then(service => service.startNotificationsForUser(user.uid)).then(cleanup => {
+      if (active) stop = cleanup; else cleanup();
+    }).catch(() => {
+      // Push setup is optional until platform Firebase/APNs configuration is
+      // complete. The profile settings surface reports actionable failures.
+    });
+    return () => { active = false; stop(); };
+  }, [user?.uid, isMockAuthMode]);
+
   async function exclusive(action: () => Promise<void>) {
     if (lock.current) throw new Error('Please wait for the current request to finish.');
     lock.current = true;
@@ -95,18 +118,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try { await action(); } finally { lock.current = false; setBusy(false); }
   }
 
-  async function sendOtp(value: string, displayName?: string) {
+  async function sendOtp(value: string, displayName?: string, allowSignup = false, audience: 'customer' | 'staff' = 'customer') {
     const phone = normalizeIndianPhone(value);
     await exclusive(async () => {
       if (Date.now() < cooldown.current) throw new Error('Please wait before requesting another OTP.');
       const previousName = pendingName.current;
+      otpAudience.current = audience;
       if (displayName !== undefined) pendingName.current = displayName.trim().slice(0, 80);
+      const useMsg91 = audience === 'customer' && !isCustomerEmulatorMode;
+      saveNameAfterFirebaseOtp.current = !useMsg91 && Boolean(pendingName.current);
       try {
         if (isMockAuthMode) {
           await requestMockOtp(phone);
         } else {
           const service = await import('../services/authService');
-          confirmation.current = await service.requestPhoneOtp(phone);
+          confirmation.current = useMsg91 && otpProviderForAudience(audience) === 'msg91-custom-token'
+            ? await service.requestCustomerOtp(phone, { allowSignup, displayName: pendingName.current })
+            : await service.requestPhoneOtp(phone);
         }
       } catch (error) { pendingName.current = previousName; throw error; }
       if (authenticatedUid.current) return;
@@ -114,6 +142,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       cooldown.current = Date.now() + RESEND_COOLDOWN_MS;
       setResendAt(cooldown.current);
       setSetupError(null);
+    });
+  }
+
+  async function resendOtp() {
+    if (!phoneNumber) throw new Error('Please return to the login screen and request a new code.');
+    await exclusive(async () => {
+      if (Date.now() < cooldown.current) throw new Error('Please wait before requesting another OTP.');
+      if (isMockAuthMode) await requestMockOtp(phoneNumber);
+      else if (!confirmation.current) throw new Error('Please request a new OTP from the login screen.');
+      else if (confirmation.current.resend) await confirmation.current.resend();
+      else {
+        const service = await import('../services/authService');
+        confirmation.current = await service.requestPhoneOtp(phoneNumber);
+      }
+      cooldown.current = Date.now() + RESEND_COOLDOWN_MS;
+      setResendAt(cooldown.current);
     });
   }
 
@@ -140,11 +184,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         authenticatedUid.current = null;
         setUser(null);
       } else {
+        if (!isCustomerEmulatorMode && Platform.OS !== 'web') {
+          const notifications = await import('../services/notifications.native');
+          await notifications.removeNotificationDevice();
+        }
         const service = await import('../services/authService');
         await service.signOutUser();
       }
       confirmation.current = null;
       pendingName.current = '';
+      saveNameAfterFirebaseOtp.current = false;
+      otpAudience.current = 'customer';
       setProfileError(null);
       setPhoneNumber(null);
       cooldown.current = 0;
@@ -152,7 +202,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
   }
 
-  return <AuthContext.Provider value={{ user, isMockAuth: isMockAuthMode, initializing, setupError, profileError, busy, phoneNumber, resendAt, sendOtp, verifyOtp, logout }}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ user, isMockAuth: isMockAuthMode, initializing, setupError, profileError, busy, phoneNumber, resendAt, sendOtp, resendOtp, verifyOtp, logout }}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {

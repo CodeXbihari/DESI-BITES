@@ -1,13 +1,16 @@
 import { httpsCallable } from 'firebase/functions';
 import { getCustomerEmulator } from '../../config/customerEmulator.web.ts';
+import type { DeliveryAssignment } from '../../backend/types';
 
 export const DEMO_ADMIN_SHOP_ID = 'demo-desi-bites';
-export type ShopStatus = 'placed' | 'preparing' | 'packed' | 'food_ready';
+export type ShopStatus = 'placed' | 'accepted' | 'rejected' | 'preparing' | 'packed' | 'food_ready' | 'completed' | 'cancelled';
+export interface AdminMenuCreate { name: string; description: string; pricePaise: number; availabilityNote: string; isVeg: boolean; available: boolean; categoryId: string }
 export interface AdminEntity<T> { id: string; data: T }
 export interface AdminOrder {
   shopId: string; customerUid: string; items: Array<{ menuItemId: string; nameSnapshot: string; imageAssetKey: string; unitPricePaise: number; quantity: number; lineTotalPaise: number }>;
   currency: 'INR'; subtotalPaise: number; discountPaise: number; deliveryFeePaise: number; totalPaise: number;
-  status: ShopStatus; statusVersion: number; payment: { status: 'unpaid' }; fulfillment: 'pickup' | 'delivery';
+  status: ShopStatus; statusVersion: number; payment: { status: 'unpaid' }; fulfillment: 'pickup' | 'delivery'; delivery?: DeliveryAssignment | null;
+  estimatedPickupAt?: { seconds: number; nanoseconds: number }; pickupStatus?: 'awaiting_collection' | 'collected' | 'cancelled';
   addressSnapshot: null | { label: string; addressLine: string; area: string; city: string; pincode: string; deliveryInstructions: string };
   createdAt: { seconds: number; nanoseconds: number }; updatedAt: { seconds: number; nanoseconds: number };
 }
@@ -21,8 +24,9 @@ export interface AdminCategory {
   createdAt: { seconds: number; nanoseconds: number }; updatedAt: { seconds: number; nanoseconds: number };
 }
 export interface AdminShop {
-  name: string; contactEmail: string; currency: 'INR'; timezone: 'Asia/Kolkata'; acceptsOrders: boolean;
+  name: string; contactEmail: string; currency: 'INR'; timezone: 'Asia/Kolkata'; acceptsOrders: boolean; deliveryEnabled: boolean;
   fulfillmentOptions: Array<'pickup' | 'delivery'>; menuVersion: number;
+  shopLocation?: { latitude: number; longitude: number } | null;
   createdAt: { seconds: number; nanoseconds: number }; updatedAt: { seconds: number; nanoseconds: number };
 }
 export interface AdminHistory {
@@ -60,7 +64,10 @@ export function createAdminApiForSession(uid: string, getUid: () => string | nul
     order: (orderId: string, historyAfter: number | null = null) => call<AdminOrderDetails>({ op: 'order', orderId, historyAfter }),
     status: (orderId: string, expectedVersion: number, status: ShopStatus) => call<{ order: AdminSnapshot<AdminOrder>; alreadyApplied: boolean }>({ op: 'status', orderId, expectedVersion, status }),
     menu: (item: AdminSnapshot<AdminMenuItem>, patch: Partial<Pick<AdminMenuItem, 'name' | 'description' | 'pricePaise' | 'available' | 'isVeg' | 'availabilityNote' | 'categoryId'>>) => call<AdminSnapshot<AdminMenuItem>>({ op: 'menu', itemId: item.id, expectedRevision: item.data.revision, patch }),
+    menuCreate: (item: AdminMenuCreate) => call<AdminSnapshot<AdminMenuItem>>({ op: 'menuCreate', item }),
     category: (category: AdminSnapshot<AdminCategory>, patch: Partial<Pick<AdminCategory, 'name' | 'isActive'>>) => call<AdminSnapshot<AdminCategory>>({ op: 'category', categoryId: category.id, expectedUpdatedAt: category.data.updatedAt, patch }),
-    shop: (shop: AdminSnapshot<AdminShop>, acceptsOrders: boolean) => call<AdminSnapshot<AdminShop>>({ op: 'shop', expectedUpdatedAt: shop.data.updatedAt, patch: { acceptsOrders } }),
+    shop: (shop: AdminSnapshot<AdminShop>, patch: Partial<Pick<AdminShop, 'acceptsOrders' | 'deliveryEnabled' | 'shopLocation'>>) => call<AdminSnapshot<AdminShop>>({ op: 'shop', expectedUpdatedAt: shop.data.updatedAt, patch }),
+    pickupLifecycle: (orderId: string, status: 'collected' | 'cancelled') => call<{ order: AdminSnapshot<AdminOrder>; alreadyApplied: boolean }>({ op: 'pickupLifecycle', orderId, expectedStatus: 'awaiting_collection', status }),
+    cancelDelivery: (orderId: string, expectedVersion: number) => call<{ order: AdminSnapshot<AdminOrder>; alreadyApplied: boolean }>({ op: 'deliveryCancel', orderId, expectedVersion }),
   };
 }

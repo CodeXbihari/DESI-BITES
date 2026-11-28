@@ -35,6 +35,12 @@ export function buildDemoQuote(raw: unknown, context: TrustedQuoteContext, now: 
   id(quoteId); instant(now); validateShop(context.shop.data);
   if (id(context.shop.id) !== request.shopId || !context.shop.data.acceptsOrders
     || !context.shop.data.fulfillmentOptions.includes(request.fulfillment)) throw new Error('Shop cannot accept this order.');
+  if (request.fulfillment === 'delivery' && !context.shop.data.deliveryEnabled) throw new Error('Delivery is temporarily unavailable. Pickup is still available.');
+  if (request.fulfillment === 'pickup' && request.estimatedPickupAt) {
+    const estimate = request.estimatedPickupAt.seconds * 1000 + request.estimatedPickupAt.nanoseconds / 1e6;
+    const current = now.seconds * 1000 + now.nanoseconds / 1e6;
+    if (estimate < current || estimate > current + 24 * 60 * 60_000) throw new Error('Choose a pickup time within the next 24 hours.');
+  }
   const menu = new Map<string, MenuItem>();
   for (const item of context.menuItems) {
     const mapped = menuEntity(item.id, item.data);
@@ -70,7 +76,7 @@ export function buildDemoQuote(raw: unknown, context: TrustedQuoteContext, now: 
   const common = { shopId: request.shopId, customerUid, items, currency: 'INR' as const, ...totals,
     status: 'placed' as const, statusVersion: 1, payment: { status: 'unpaid' as const }, createdAt: { ...now }, updatedAt: { ...now } };
   const order: Order = request.fulfillment === 'pickup'
-    ? { ...common, fulfillment: 'pickup', addressSnapshot: null }
+    ? { ...common, fulfillment: 'pickup', addressSnapshot: null, pickupStatus: 'awaiting_collection', ...(request.estimatedPickupAt ? { estimatedPickupAt: { ...request.estimatedPickupAt } } : {}) }
     : { ...common, fulfillment: 'delivery', addressSnapshot: addressSnapshot! };
   validateOrder(order);
   const expiresAt = { seconds: now.seconds + DEMO_QUOTE_TTL_SECONDS, nanoseconds: now.nanoseconds };

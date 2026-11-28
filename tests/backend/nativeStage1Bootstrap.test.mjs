@@ -9,7 +9,7 @@ import { requireStage1SeedEnvironment } from '../native/seedStage1.mjs';
 
 const require = createRequire(import.meta.url);
 const ready = { version: 1, ready: true, applicationId: 'com.desi.app.stage1', projectId: 'demo-desiibites-stage1',
-  transport: 'usb', host: '127.0.0.1', authPort: 9099, firestorePort: 8080, authConnected: true, firestoreConnected: true };
+  transport: 'usb', host: '127.0.0.1', authPort: 9099, firestorePort: 8080, functionsPort: 5001, authConnected: true, firestoreConnected: true };
 // Evaluate the real bootstrap with a mocked module boundary, not a production
 // loader/proof injection API. No actual RN bridge or SDK restoration is claimed.
 function harness(runtime = ready, projectId = ready.projectId, failure = false) {
@@ -35,7 +35,7 @@ function harness(runtime = ready, projectId = ready.projectId, failure = false) 
 }
 test('invalid native readiness fails before loading Firebase, without mock fallback', async () => {
   const invalid = [undefined, null, [], {}, ...Object.entries({ version: 2, ready: false, applicationId: 'com.desi.app',
-    projectId: 'desi-bytes-dbc89', transport: 'avd', host: '10.0.2.2', authPort: 9199, firestorePort: 8181,
+    projectId: 'desi-bytes-dbc89', transport: 'avd', host: '10.0.2.2', authPort: 9199, firestorePort: 8181, functionsPort: 5002,
     authConnected: false, firestoreConnected: false }).map(([k, v]) => ({ ...ready, [k]: v }))];
   for (const value of invalid) {
     const h = harness(value === undefined ? null : value);
@@ -130,12 +130,16 @@ test('native transformations are idempotent and fail on unknown insertion points
   }
   assert.match(gradle, /requires the existing Google Services plugin/);
 });
-test('Stage 1 uses a distinct native root and never imports the customer App eagerly', () => {
+test('Stage 1 keeps a distinct native root and exposes customer app only by explicit choice', () => {
   const entry = readFileSync(new URL('../../index.js', import.meta.url), 'utf8');
   assert.match(entry, /registerComponent\('DesiiBitesStage1'/);
   assert.doesNotMatch(entry, /import App from/);
   const harness = readFileSync(new URL('../../src/backend/Stage1VerificationApp.tsx', import.meta.url), 'utf8');
-  assert.doesNotMatch(harness, /from ['"].*App['"]|AuthProvider|createDemoRepositories/);
+  assert.match(harness, /import CustomerApp from ['"].*App['"]/);
+  assert.match(harness, /if \(customerApp\) return <CustomerApp \/>/);
+  assert.match(harness, /Open customer ordering app/);
+  assert.match(harness, /AuthProvider/);
+  assert.match(harness, /Stage1StaffWorkspace/);
 });
 test('synthetic seeder requires exact demo project and both loopback endpoints', () => {
   const env = { GCLOUD_PROJECT: ready.projectId, FIREBASE_AUTH_EMULATOR_HOST: '127.0.0.1:9099', FIRESTORE_EMULATOR_HOST: '127.0.0.1:8080' };

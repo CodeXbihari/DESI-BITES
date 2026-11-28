@@ -1,14 +1,15 @@
 import { HttpsError } from 'firebase-functions/v2/https';
 import { Timestamp } from 'firebase-admin/firestore';
 import type { Firestore, Transaction } from 'firebase-admin/firestore';
-import type { Entity, Order, OrderStatus, Instant } from '../../src/backend/types.ts';
+import type { Entity, MenuCategory, MenuItem, Order, OrderStatus, Instant } from '../../src/backend/types.ts';
 import { exact, record, id, integer, instant, text, validateCategory, validateHistory, validateMembership, validateOrder, validateShop } from '../../src/backend/validation.ts';
 import { normalize, menuEntity } from '../../src/backend/firestore/mappers.ts';
 import type { QuoteRequest } from './quoteService.ts';
 
-const NEXT: Partial<Record<OrderStatus, OrderStatus>> = { placed: 'preparing', preparing: 'packed', packed: 'food_ready' };
+const NEXT: Partial<Record<OrderStatus, OrderStatus>> = { placed: 'accepted', accepted: 'preparing', preparing: 'packed', packed: 'food_ready' };
 export function validateAdminTransition(from: OrderStatus, to: unknown): OrderStatus {
-  if (NEXT[from] !== to) throw new HttpsError('failed-precondition', 'Only the next kitchen status is permitted.');
+  const valid = NEXT[from] === to || (from === 'placed' && to === 'rejected');
+  if (!valid) throw new HttpsError('failed-precondition', 'Only the next permitted order decision or kitchen status is permitted.');
   return to as OrderStatus;
 }
 export function validateAdminMenuPatch(value: unknown) {
@@ -21,6 +22,24 @@ export function validateAdminMenuPatch(value: unknown) {
   if ('categoryId' in patch) id(patch.categoryId);
   for (const key of ['available', 'isVeg']) if (key in patch && typeof patch[key] !== 'boolean') throw new Error('Invalid menu boolean.');
   return patch;
+}
+export function validateAdminMenuCreate(value: unknown) {
+  const data = exact(value, ['name', 'description', 'pricePaise', 'availabilityNote', 'isVeg', 'available', 'categoryId']);
+  text(data.name, 1, 200); text(data.description, 0, 2000); text(data.availabilityNote, 0, 500);
+  integer(data.pricePaise, 1); id(data.categoryId);
+  if (typeof data.isVeg !== 'boolean' || typeof data.available !== 'boolean') throw new Error('Invalid menu item state.');
+  return data as { name: string; description: string; pricePaise: number; availabilityNote: string; isVeg: boolean; available: boolean; categoryId: string };
+}
+export function validateAdminShopPatch(value: unknown) {
+  const patch = record(value), keys = Object.keys(patch);
+  if (!keys.length || keys.some(key => !['acceptsOrders', 'deliveryEnabled', 'shopLocation'].includes(key))) throw new Error('Invalid shop state.');
+  for (const key of ['acceptsOrders', 'deliveryEnabled']) if (key in patch && typeof patch[key] !== 'boolean') throw new Error('Invalid shop state.');
+  if ('shopLocation' in patch && patch.shopLocation !== null) {
+    const point = exact(patch.shopLocation, ['latitude', 'longitude']);
+    if (typeof point.latitude !== 'number' || !Number.isFinite(point.latitude) || point.latitude < -90 || point.latitude > 90
+      || typeof point.longitude !== 'number' || !Number.isFinite(point.longitude) || point.longitude < -180 || point.longitude > 180) throw new Error('Invalid shop location.');
+  }
+  return patch as { acceptsOrders?: boolean; deliveryEnabled?: boolean; shopLocation?: { latitude: number; longitude: number } | null };
 }
 function snapshot(doc: { id: string; data(): unknown }) { return { id: doc.id, data: normalize(doc.data()) }; }
 function conflict(): never { throw new HttpsError('aborted', 'Data changed. Refresh before trying again.'); }
@@ -66,7 +85,7 @@ export function createAdminHandler(db: Firestore, customer: (uid: string) => Pro
           if (input.period === 'month') start = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), 1) - 19800000;
           query = query.where('createdAt', '>=', Timestamp.fromMillis(start)).where('createdAt', '<=', Timestamp.now());
         }
-        const statuses = ['placed', 'preparing', 'packed', 'food_ready'];
+        const statuses = ['placed', 'accepted', 'rejected', 'preparing', 'packed', 'food_ready', 'completed', 'cancelled'];
         const counts = await Promise.all([query.count().get(), ...statuses.map(status => query.where('status', '==', status).count().get())]);
         const items = menu.docs.map(doc => menuEntity(doc.id, normalize(doc.data())));
         const cats = categories.docs.map(doc => { const value = snapshot(doc); validateCategory(value.data); return value; });
@@ -76,7 +95,7 @@ export function createAdminHandler(db: Firestore, customer: (uid: string) => Pro
       }
       if (op === 'orders') {
         exact(input, ['op', 'shopId', 'status', 'afterId']);
-        if (!['all', 'placed', 'preparing', 'packed', 'food_ready'].includes(input.status as string)) throw new Error('Invalid status.');
+        if (!['all', 'placed', 'accepted', 'rejected', 'preparing', 'packed', 'food_ready', 'completed', 'cancelled'].includes(input.status as string)) throw new Error('Invalid status.');
         let query = db.collection('orders').where('shopId', '==', shopId).orderBy('createdAt', 'desc').orderBy('__name__');
         if (input.status !== 'all') query = query.where('status', '==', input.status);
         if (input.afterId !== null) {
@@ -127,7 +146,7 @@ export function createAdminHandler(db: Firestore, customer: (uid: string) => Pro
       if (op === 'status') {
         exact(input, ['op', 'shopId', 'orderId', 'expectedVersion', 'status']);
         const orderId = id(input.orderId); integer(input.expectedVersion, 1);
-        if (!['preparing', 'packed', 'food_ready'].includes(input.status as string)) throw new Error('Invalid target status.');
+        if (!['accepted', 'rejected', 'preparing', 'packed', 'food_ready'].includes(input.status as string)) throw new Error('Invalid target status.');
         const expected = input.expectedVersion, toStatus = input.status as OrderStatus; integer(expected + 1, 1);
         return await db.runTransaction(async tx => {
           await authorize(tx);
@@ -148,18 +167,99 @@ export function createAdminHandler(db: Firestore, customer: (uid: string) => Pro
           return { order: { id: orderId, data: { ...order, status: toStatus, statusVersion: expected + 1, updatedAt: normalize(now) } }, alreadyApplied: false };
         });
       }
+      if (op === 'pickupLifecycle') {
+        exact(input, ['op', 'shopId', 'orderId', 'expectedStatus', 'status']);
+        const orderId = id(input.orderId), target = input.status;
+        if (input.expectedStatus !== 'awaiting_collection' || !['collected', 'cancelled'].includes(target as string)) throw new HttpsError('invalid-argument', 'Invalid pickup completion request.');
+        return await db.runTransaction(async tx => {
+          await authorize(tx);
+          const ref = db.doc(`orders/${orderId}`), event = ref.collection('pickupHistory').doc('terminal');
+          const locationRef = db.doc(`${shopPath}/locationShares/pickup-${orderId}`);
+          const [doc, existingEvent, location] = await Promise.all([tx.get(ref), tx.get(event), tx.get(locationRef)]);
+          if (!doc.exists || doc.data()?.shopId !== shopId) throw new HttpsError('not-found', 'Pickup order not found in this shop.');
+          const order = normalize(doc.data()) as Order; validateOrder(order);
+          if (order.fulfillment !== 'pickup') throw new HttpsError('failed-precondition', 'Only pickup orders can be completed here.');
+          const current = order.pickupStatus ?? 'awaiting_collection';
+          if (current === target) return { order: snapshot(doc), alreadyApplied: true };
+          if (current !== input.expectedStatus) conflict();
+          if (target === 'collected' && order.status !== 'food_ready') throw new HttpsError('failed-precondition', 'Mark the order ready before collection.');
+          if (['completed', 'rejected', 'cancelled'].includes(order.status)) throw new HttpsError('failed-precondition', 'This order is already complete or cancelled.');
+          const nextStatus = target === 'collected' ? 'completed' : 'cancelled';
+          const statusVersion = order.statusVersion + 1;
+          const statusEvent = ref.collection('statusHistory').doc(`version-${statusVersion}`);
+          const existingStatusEvent = await tx.get(statusEvent);
+          if (existingStatusEvent.exists) conflict();
+          const now = Timestamp.now();
+          tx.update(ref, { pickupStatus: target, status: nextStatus, statusVersion, updatedAt: now });
+          if (!existingEvent.exists) tx.create(event, { actorUid: uid, fromStatus: current, toStatus: target, createdAt: now });
+          tx.create(statusEvent, { actorUid: uid, actorRole: 'owner', fromStatus: order.status, toStatus: nextStatus, statusVersion, createdAt: now });
+          if (location.exists && location.data()?.active === true) tx.update(locationRef, { active: false, latitude: null, longitude: null, accuracyM: null, stoppedAt: now });
+          return { order: { id: orderId, data: { ...order, pickupStatus: target, status: nextStatus, statusVersion, updatedAt: normalize(now) } }, alreadyApplied: false };
+        });
+      }
+      if (op === 'deliveryCancel') {
+        exact(input, ['op', 'shopId', 'orderId', 'expectedVersion']);
+        const orderId = id(input.orderId); integer(input.expectedVersion, 1);
+        return await db.runTransaction(async tx => {
+          await authorize(tx);
+          const ref = db.doc(`orders/${orderId}`), locationRef = db.doc(`${shopPath}/locationShares/delivery-${orderId}`);
+          const [doc, location] = await Promise.all([tx.get(ref), tx.get(locationRef)]);
+          if (!doc.exists || doc.data()?.shopId !== shopId) throw new HttpsError('not-found', 'Delivery order not found in this shop.');
+          const order = normalize(doc.data()) as Order; validateOrder(order);
+          if (order.fulfillment !== 'delivery' || !order.delivery || order.delivery.status === 'delivered') throw new HttpsError('failed-precondition', 'Only an active delivery can be cancelled.');
+          if (order.delivery.status === 'cancelled') return { order: snapshot(doc), alreadyApplied: true };
+          if (order.delivery.statusVersion !== input.expectedVersion) conflict();
+          if (['completed', 'rejected', 'cancelled'].includes(order.status)) throw new HttpsError('failed-precondition', 'This order is already complete or cancelled.');
+          const version = order.delivery.statusVersion + 1, statusVersion = order.statusVersion + 1, now = Timestamp.now(), next = { ...order.delivery, status: 'cancelled' as const, statusVersion: version };
+          const statusEvent = ref.collection('statusHistory').doc(`version-${statusVersion}`);
+          const previousStatusEvent = await tx.get(statusEvent);
+          if (previousStatusEvent.exists) conflict();
+          tx.update(ref, { delivery: next, status: 'cancelled', statusVersion, updatedAt: now });
+          tx.create(ref.collection('deliveryHistory').doc(`version-${version}`), { actorUid: uid, fromStatus: order.delivery.status, toStatus: 'cancelled', statusVersion: version, createdAt: now });
+          tx.create(statusEvent, { actorUid: uid, actorRole: 'owner', fromStatus: order.status, toStatus: 'cancelled', statusVersion, createdAt: now });
+          if (location.exists && location.data()?.active === true) tx.update(locationRef, { active: false, latitude: null, longitude: null, accuracyM: null, stoppedAt: now });
+          return { order: { id: orderId, data: { ...order, delivery: next, status: 'cancelled', statusVersion, updatedAt: normalize(now) } }, alreadyApplied: false };
+        });
+      }
+      if (op === 'menuCreate') {
+        exact(input, ['op', 'shopId', 'item']);
+        const item = validateAdminMenuCreate(input.item);
+        const shopRef = db.doc(shopPath), itemRef = db.collection(`${shopPath}/menuItems`).doc();
+        return await db.runTransaction(async tx => {
+          await authorize(tx);
+          const shopDoc = await tx.get(shopRef);
+          if (!shopDoc.exists) throw new HttpsError('not-found', 'Shop not found.');
+          const shop = normalize(shopDoc.data()) as { menuVersion: number };
+          validateShop(normalize(shopDoc.data()));
+          const categoryRef = db.doc(`${shopPath}/menuCategories/${item.categoryId}`);
+          const categoryDoc = await tx.get(categoryRef);
+          if (!categoryDoc.exists) throw new HttpsError('failed-precondition', 'Choose an existing shop category.');
+          const category = normalize(categoryDoc.data()) as MenuCategory; validateCategory(category);
+          if (category.isActive !== true) throw new HttpsError('failed-precondition', 'Choose an active menu category.');
+          const latest = await tx.get(db.collection(`${shopPath}/menuItems`).orderBy('sortOrder', 'desc').limit(1));
+          const sortOrder = latest.empty ? 0 : (normalize(latest.docs[0].data()) as MenuItem).sortOrder + 1;
+          integer(sortOrder);
+          integer(shop.menuVersion + 1, 1);
+          const now = Timestamp.now();
+          const data = { ...item, currency: 'INR' as const, imageAssetKey: category.imageAssetKey as string,
+            published: true, sortOrder, revision: 1, createdAt: now, updatedAt: now };
+          menuEntity(itemRef.id, normalize(data));
+          tx.create(itemRef, data);
+          tx.update(shopRef, { menuVersion: shop.menuVersion + 1, updatedAt: now });
+          return { id: itemRef.id, data: normalize(data) };
+        });
+      }
       if (op === 'menu' || op === 'category' || op === 'shop') {
         if (op === 'menu') exact(input, ['op', 'shopId', 'itemId', 'expectedRevision', 'patch']);
         else if (op === 'category') exact(input, ['op', 'shopId', 'categoryId', 'expectedUpdatedAt', 'patch']);
         else exact(input, ['op', 'shopId', 'expectedUpdatedAt', 'patch']);
-        const patch = op === 'menu' ? validateAdminMenuPatch(input.patch) : record(input.patch);
+        const patch = op === 'menu' ? validateAdminMenuPatch(input.patch) : op === 'shop' ? validateAdminShopPatch(input.patch) : record(input.patch);
         if (op === 'menu') integer(input.expectedRevision, 1);
         if (op === 'category') {
           if (!Object.keys(patch).length || Object.keys(patch).some(key => !['name', 'isActive'].includes(key))) throw new Error('Unsupported category edit.');
           if ('name' in patch) text(patch.name, 1, 120);
           if ('isActive' in patch && typeof patch.isActive !== 'boolean') throw new Error('Invalid category state.');
         }
-        if (op === 'shop') { exact(patch, ['acceptsOrders']); if (typeof patch.acceptsOrders !== 'boolean') throw new Error('Invalid shop state.'); }
         if (op !== 'menu') instant(input.expectedUpdatedAt);
         return await db.runTransaction(async tx => {
           await authorize(tx);

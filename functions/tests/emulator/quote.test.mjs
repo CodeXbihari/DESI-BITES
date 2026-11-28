@@ -4,14 +4,14 @@ import { assertFails } from '@firebase/rules-unit-testing';
 import { signOut } from 'firebase/auth';
 import { connectFunctionsEmulator, getFunctions, httpsCallable } from 'firebase/functions';
 import { collection, deleteDoc, doc, getDoc, getDocs, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
-import { environment, webClient } from '../../../tests/emulator/helpers.mjs';
+import { environment, functionsPort, projectId, webClient } from '../../../tests/emulator/helpers.mjs';
 import { fixtureDocuments, address, time } from '../../../tests/emulator/fixtures.mjs';
 
 // REAL suite: this file is intentionally excluded from pure unit-test scripts.
 // Only the Java-gated functions/scripts/run-emulators.mjs runs it.
 let env;
 before(async () => {
-  if (process.env.FUNCTIONS_EMULATOR_HOST !== '127.0.0.1:5001') throw new Error('Explicit Functions emulator required.');
+  if (process.env.FUNCTIONS_EMULATOR_HOST !== `127.0.0.1:${functionsPort}`) throw new Error('Explicit Functions emulator required.');
   env = await environment();
 });
 after(async () => { await env?.cleanup(); });
@@ -20,7 +20,7 @@ beforeEach(async () => {
   await env.withSecurityRulesDisabled(async context => {
     // Quote tests need shop/menu/address fixtures only. No orders are seeded here.
     for (const [path, source] of fixtureDocuments().filter(([path]) => path.startsWith('shops/') || path.startsWith('users/'))) {
-      const data = path === 'shops/shop-a' ? { ...source, acceptsOrders: true } : source;
+      const data = path === 'shops/shop-a' ? { ...source, acceptsOrders: true, deliveryEnabled: true } : source;
       await setDoc(doc(context.firestore(), path), data);
     }
   });
@@ -29,7 +29,7 @@ const data = () => ({ shopId: 'shop-a', items: [{ menuItemId: 'fixture-item', qu
 async function client() {
   const c = await webClient();
   const functions = getFunctions(c.app, 'us-central1');
-  connectFunctionsEmulator(functions, '127.0.0.1', 5001);
+  connectFunctionsEmulator(functions, '127.0.0.1', functionsPort);
   return { ...c, call: httpsCallable(functions, 'createCustomerQuote') };
 }
 const errorCode = code => error => error.code === `functions/${code}`;
@@ -43,7 +43,7 @@ test('real callable rejects missing authentication and forged UID/price fields',
   } finally { await c.close(); }
 });
 test('real HTTP callable rejects an invalid authentication token', async () => {
-  const response = await fetch('http://127.0.0.1:5001/demo-desiibites-stage1/us-central1/createCustomerQuote', {
+  const response = await fetch(`http://127.0.0.1:${functionsPort}/${projectId}/us-central1/createCustomerQuote`, {
     method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer invalid-token' },
     body: JSON.stringify({ data: data() }),
   });
@@ -73,7 +73,16 @@ test('real delivery quotes use owned saved addresses and reject foreign or missi
     for (const addressId of ['missing', 'foreign-home']) await assert.rejects(c.call({ ...delivery, addressId }), errorCode('failed-precondition'));
     await setDoc(doc(c.db, `users/${c.auth.currentUser.uid}/addresses/home`), { ...address, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
     const review = (await c.call({ ...delivery, addressId: 'home' })).data;
-    assert.equal(review.addressSnapshot.addressLine, address.addressLine); assert.equal(review.totalPaise, 29500);
+    assert.equal(review.addressSnapshot.addressLine, address.addressLine); assert.equal(review.totalPaise, 26000);
+  } finally { await c.close(); }
+});
+test('shop delivery availability blocks new delivery quotes while pickup remains available', async () => {
+  const c = await client();
+  try {
+    await env.withSecurityRulesDisabled(async context => updateDoc(doc(context.firestore(), 'shops/shop-a'), { deliveryEnabled: false }));
+    await assert.rejects(c.call({ ...data(), fulfillment: 'delivery', addressId: 'home' }), errorCode('failed-precondition'));
+    const pickup = (await c.call(data())).data;
+    assert.equal(pickup.fulfillment, 'pickup');
   } finally { await c.close(); }
 });
 test('real callable rejects unavailable/unpublished items and inactive categories', async () => {

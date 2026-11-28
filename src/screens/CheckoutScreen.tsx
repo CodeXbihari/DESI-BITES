@@ -27,6 +27,7 @@ import { useCustomerAccount } from '../context/CustomerAccountContext';
 import { SavedAddresses } from '../components/CustomerAccountUI';
 import { hasValidDeliveryAddress } from '../services/customerAccount';
 import { canReviewCheckout } from '../services/cart';
+import { useCustomerMenu } from '../context/CustomerMenuContext';
 
 interface CheckoutScreenProps {
   onBack?: () => void;
@@ -41,18 +42,21 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
     deliveryAddressDraft, cartVersion, cartInstance,
   } = useApp();
   const account = useCustomerAccount();
+  const { deliveryEnabled } = useCustomerMenu();
   const orders = useCustomerOrders();
   const seenSuccess = useRef(orders.success?.id);
   const [promoCode, setPromoCode] = useState('');
+  const [pickupEstimate, setPickupEstimate] = useState<string | null>('30');
   const [promoError, setPromoError] = useState('');
   const draft: CheckoutDraft = { input: { shopId: 'demo-desi-bites', items: cart.map(item => ({ menuItemId: item.product.id, quantity: item.quantity })),
-    couponCode: appliedCoupon, ...(fulfillment === 'pickup' ? { fulfillment: 'pickup', addressId: null } : { fulfillment: 'delivery', addressId: account.selectedAddressId ?? '' }) },
-    key: checkoutDraftKey(cart, cartVersion, fulfillment, [account.selectedAddress, account.loading, account.busy, account.error], appliedCoupon),
+    couponCode: appliedCoupon, ...(fulfillment === 'pickup' ? { fulfillment: 'pickup', addressId: null,
+      ...(pickupEstimate ? { estimatedPickupAt: { seconds: Math.floor((Date.now() + Number(pickupEstimate) * 60_000) / 1000), nanoseconds: 0 } } : {}) } : { fulfillment: 'delivery', addressId: account.selectedAddressId ?? '' }) },
+    key: checkoutDraftKey(cart, cartVersion, fulfillment, [account.selectedAddress, account.loading, account.busy, account.error, ...(fulfillment === 'pickup' ? [pickupEstimate] : [])], appliedCoupon),
     cart: { uid: account.uid ?? '', version: cartVersion, instance: cartInstance } };
   useEffect(() => { orders.updateDraft(draft); }, [draft.key, orders.updateDraft]);
   useEffect(() => { if (orders.success && seenSuccess.current !== orders.success.id) { seenSuccess.current = orders.success.id; onConfirmed?.(orders.success.id); } }, [orders.success, onConfirmed]);
   const ready = orders.enabled && !orders.restoring && !['quoting', 'confirming', 'uncertain'].includes(orders.phase)
-    && canReviewCheckout(cart, fulfillment, deliveryAddressDraft) && (fulfillment === 'pickup' || hasValidDeliveryAddress(account));
+    && canReviewCheckout(cart, fulfillment, deliveryAddressDraft) && (fulfillment === 'pickup' || (deliveryEnabled !== false && hasValidDeliveryAddress(account)));
   const items = cart.map(({ product, quantity }) => ({ ...product, quantity }));
 
   const handleApplyPromo = () => {
@@ -246,13 +250,15 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
                   accessibilityRole="radio"
                   accessibilityState={{ checked: fulfillment === option }}
                   onPress={() => { setFulfillment(option); }}
+                  disabled={option === 'delivery' && deliveryEnabled === false}
                   style={[styles.fulfillmentOption, fulfillment === option && styles.fulfillmentSelected]}
                 >
                   <Text style={styles.billLabel}>{option === 'pickup' ? 'Pickup' : 'Delivery'}</Text>
                 </TouchableOpacity>
               ))}
             </View>
-            <Text style={styles.timeText}>{fulfillment === 'pickup' ? 'No delivery address or delivery fee required.' : 'Delivery is handled manually by the shop.'}</Text>
+            <Text style={styles.timeText}>{fulfillment === 'pickup' ? 'No delivery address or delivery fee required.' : deliveryEnabled === false ? 'Delivery is currently unavailable. Pickup remains available.' : 'Delivery is handled manually by the shop. No delivery charge is configured.'}</Text>
+            {fulfillment === 'pickup' ? <View style={styles.pickupEstimate}><Text style={styles.billLabel}>Expected collection time · optional</Text><View style={styles.fulfillmentOptions}>{[[null, 'No estimate'], ['30', 'In 30 minutes'], ['60', 'In 1 hour'], ['120', 'In 2 hours']].map(([minutes, label]) => <TouchableOpacity key={minutes ?? 'none'} accessibilityRole="button" accessibilityState={{ selected: pickupEstimate === minutes }} onPress={() => setPickupEstimate(minutes)} style={[styles.fulfillmentOption, pickupEstimate === minutes && styles.fulfillmentSelected]}><Text style={styles.billLabel}>{label}</Text></TouchableOpacity>)}</View><Text style={styles.timeText}>This is your estimate; it does not mark the order collected.</Text></View> : null}
           </View>
 
           {/* Shared estimate */}
@@ -318,6 +324,7 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
             <Text style={styles.addressTitle}>Review trusted server quote</Text>
             {orders.attempt.quote.items.map(item => <Text key={item.menuItemId}>{item.quantity} × {item.nameSnapshot} · ₹{(item.lineTotalPaise / 100).toFixed(2)}</Text>)}
             <Text>{orders.attempt.quote.fulfillment === 'pickup' ? 'Pickup' : 'Delivery'}</Text>
+            {orders.attempt.quote.estimatedPickupAt ? <Text>Expected collection: {new Date(orders.attempt.quote.estimatedPickupAt.seconds * 1000).toLocaleString()}</Text> : null}
             {!!orders.attempt.quote.addressSnapshot && <Text>{orders.attempt.quote.addressSnapshot.addressLine}, {orders.attempt.quote.addressSnapshot.city}</Text>}
             <Text>Subtotal ₹{(orders.attempt.quote.subtotalPaise / 100).toFixed(2)} · Discount ₹{(orders.attempt.quote.discountPaise / 100).toFixed(2)} · Delivery ₹{(orders.attempt.quote.deliveryFeePaise / 100).toFixed(2)}</Text>
             <Text style={styles.totalValue}>Final trusted total: ₹{(orders.attempt.quote.totalPaise / 100).toFixed(2)}</Text>
@@ -360,6 +367,7 @@ const styles = StyleSheet.create({
   fulfillmentOptions: { flexDirection: 'row', gap: 12, marginVertical: 12 },
   fulfillmentOption: { flex: 1, padding: 12, borderWidth: 1, borderRadius: 12, borderColor: CHECKOUT_THEME.cardBorder, alignItems: 'center' },
   fulfillmentSelected: { backgroundColor: '#F0D8BB', borderColor: CHECKOUT_THEME.primaryMaroon },
+  pickupEstimate: { marginTop: 8, gap: 6 },
   addressInput: { minHeight: 88, padding: 12, marginTop: 8, borderWidth: 1, borderRadius: 12, borderColor: CHECKOUT_THEME.cardBorder, color: CHECKOUT_THEME.textDarkBrown, backgroundColor: CHECKOUT_THEME.inputBg },
   errorText: { color: '#A02020', marginBottom: 12, marginTop: 6, fontSize: 12 },
   reviewNotice: { color: CHECKOUT_THEME.textMutedBrown, fontSize: 12, marginBottom: 16, lineHeight: 18 },
