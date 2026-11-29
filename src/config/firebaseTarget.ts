@@ -7,6 +7,14 @@ export interface EmulatorTarget {
   firestorePort: number;
 }
 
+// Production is pinned to the Firebase project already identified by this app.
+// Client configuration may select this exact project, never an arbitrary URL.
+export const PRODUCTION_PROJECT_ID = 'desi-bytes-dbc89';
+
+export function requireProductionProject(actual: string | undefined): void {
+  if (actual !== PRODUCTION_PROJECT_ID) throw new Error('Production Firebase project configuration is missing or does not match this app.');
+}
+
 // No defaults, environment discovery, cloud fallback, or permissive host URLs.
 export function requireEmulatorTarget(value: unknown, platform: 'web' | 'android'): EmulatorTarget {
   if (typeof __DEV__ !== 'undefined' && !__DEV__) throw new Error('Emulator repositories are disabled in release builds.');

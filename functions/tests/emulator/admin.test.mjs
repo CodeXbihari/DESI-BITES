@@ -65,3 +65,40 @@ test('owner delivery cancellation writes terminal history and clears location; p
     assert.equal((await getDoc(doc(db, 'orders/cancelled-delivery/statusHistory/version-5'))).exists(), true);
   });
 });
+
+test('owner can create a category from a shop image mapping without duplicate names or client-assigned IDs', async () => {
+  const ownerCall = callable(owner), outsiderCall = callable(outsider);
+  await assert.rejects(outsiderCall(input('categoryCreate', { category: { name: 'Drinks', imageAssetKey: 'fixture-image.jpg' } })), code('permission-denied'));
+  const created = (await ownerCall(input('categoryCreate', { category: { name: 'Owner Drinks', imageAssetKey: 'fixture-image.jpg' } }))).data;
+  assert.match(created.id, /^[A-Za-z0-9_-]{1,128}$/);
+  assert.equal(created.data.name, 'Owner Drinks');
+  assert.equal(created.data.imageAssetKey, 'fixture-image.jpg');
+  assert.equal(created.data.isActive, true);
+  assert.equal(created.data.sortOrder, 2);
+  await assert.rejects(ownerCall(input('categoryCreate', { category: { name: ' owner drinks ', imageAssetKey: 'fixture-image.jpg' } })), code('already-exists'));
+  await assert.rejects(ownerCall(input('categoryCreate', { category: { name: 'Another', imageAssetKey: 'unapproved.jpg' } })), code('failed-precondition'));
+  await env.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    assert.equal((await getDoc(doc(db, 'shops/shop-a'))).data().menuVersion, 2);
+    assert.equal((await getDoc(doc(db, `shops/shop-a/menuCategories/${created.id}`))).exists(), true);
+  });
+});
+
+test('delivery cannot be enabled until an owner configures at least one active pincode zone', async () => {
+  const ownerCall = callable(owner);
+  const readShop = async () => {
+    let result;
+    await env.withSecurityRulesDisabled(async context => { result = (await getDoc(doc(context.firestore(), 'shops/shop-a'))).data(); });
+    return result;
+  };
+  const initial = await readShop();
+  const disabled = (await ownerCall(input('shop', { expectedUpdatedAt: initial.updatedAt, patch: { deliveryEnabled: false } }))).data;
+  await assert.rejects(ownerCall(input('shop', { expectedUpdatedAt: disabled.data.updatedAt, patch: { deliveryEnabled: true } })), code('failed-precondition'));
+  const withZone = (await ownerCall(input('shop', { expectedUpdatedAt: disabled.data.updatedAt, patch: { deliveryZones: [
+    { id: 'owner-zone', name: 'Owner configured zone', pincodes: ['560001'], feePaise: 0,
+      freeDeliveryThresholdPaise: null, minimumOrderPaise: null, isActive: true },
+  ] } }))).data;
+  const enabled = (await ownerCall(input('shop', { expectedUpdatedAt: withZone.data.updatedAt, patch: { deliveryEnabled: true } }))).data;
+  assert.equal(enabled.data.deliveryEnabled, true);
+  assert.equal(enabled.data.deliveryZones[0].pincodes[0], '560001');
+});

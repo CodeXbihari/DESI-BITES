@@ -10,7 +10,7 @@ export function LiveLocationAdminScreen({ uid }: { uid: string }) {
   const [busy, setBusy] = useState(true), [error, setError] = useState(''), [reloadKey, setReloadKey] = useState(0);
   const refresh = useCallback(async (active: () => boolean) => {
     try {
-      const module = Platform.OS === 'android' ? await import('../location/locationApi.native') : await import('../location/locationApi.web');
+      const module = Platform.OS === 'web' ? await import('../location/locationApi.web') : await import('../location/locationApi.native');
       const api = module.createLocationApi(uid);
       const [deliveryRows, pickupRows] = await Promise.all([api.list('delivery'), api.list('pickup')]);
       if (!active()) return;

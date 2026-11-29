@@ -1,4 +1,24 @@
-# Stage 4 — emulator-only trusted quotes and order confirmation
+# Desi Bites Cloud Functions backend
+
+## Current production implementation status
+
+The historical Stage 4 notes below describe the earlier emulator-only milestone
+and are retained as a record. The current implementation also contains the
+project-pinned production runtime, App Check protected customer/owner/staff/
+location callables, server-authoritative order quotes, Razorpay-isolated payment
+verification and webhook handlers, payment ledger/refunds/reconciliation,
+trusted notification outbox/FCM dispatch, rate limits, and redacted operational
+logging. The production Firebase config is `firebase.production.json`; the
+candidate production rules are `firestore.production.rules`. Neither is deployed
+from this repository without a separately approved release.
+
+Validate local Firebase artifacts with `npm run validate:firebase`. Run the
+isolated end-to-end suite with `npm run test:emulator:stage5` and Java 21+; it
+uses a dedicated synthetic project and dedicated loopback ports. The legacy
+Stage 1 runner uses ports 8080/5001/9099 and refuses to start if those ports are
+occupied.
+
+## Historical Stage 4 emulator-only milestone
 
 Phase 1B's pure TypeScript domain foundation is preserved. Phase 2 adds one
 authenticated callable, `createCustomerQuote`, and its Admin Firestore adapter.

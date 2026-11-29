@@ -1,11 +1,12 @@
 import { Platform } from 'react-native';
 import { getApp } from '@react-native-firebase/app';
 import { getAuth } from '@react-native-firebase/auth';
-import { deleteToken, getMessaging, getToken, onMessage, onTokenRefresh, registerDeviceForRemoteMessages } from '@react-native-firebase/messaging';
-import notifee, { AndroidImportance, AuthorizationStatus } from '@notifee/react-native';
+import { deleteToken, getInitialNotification, getMessaging, getToken, onMessage, onNotificationOpenedApp, onTokenRefresh, registerDeviceForRemoteMessages } from '@react-native-firebase/messaging';
+import notifee, { AndroidImportance, AuthorizationStatus, EventType } from '@notifee/react-native';
 import { invokeNotificationCallable, type NotificationRequest } from './notificationCallable';
 import { getNativeAppCheckToken } from './nativeAppCheck';
 import { replaceNotificationTokens } from './notificationTokenLifecycle';
+import { publishNotificationOpen } from './notificationOpen';
 
 export type NotificationPreferences = { customerOrderUpdates: boolean; staffDeliveryAssignments: boolean };
 const DEFAULTS: NotificationPreferences = { customerOrderUpdates: false, staffDeliveryAssignments: false };
@@ -70,6 +71,8 @@ export async function removeNotificationDevice() {
   stopTokenRefresh = null;
   await tokenRefreshWrites;
   const messaging = nativeMessaging();
+  const currentToken = await getToken(messaging).catch(() => null);
+  if (currentToken) registeredTokens.add(currentToken);
   for (const token of [...registeredTokens]) await invoke({ op: 'unregister', token });
   await deleteToken(messaging).catch(() => undefined);
   registeredTokens.clear();
@@ -105,9 +108,16 @@ export async function startNotificationsForUser(uid: string): Promise<() => void
     if (!title && !body) return;
     await notifee.displayNotification({ title: title ?? 'Order update', body: body ?? 'There is a new update on your order.', data: message.data, android: { channelId: 'order_updates', pressAction: { id: 'default' } } });
   });
+  const stopOpened = onNotificationOpenedApp(messaging, message => publishNotificationOpen(message.data));
+  void getInitialNotification(messaging).then(message => { if (message) publishNotificationOpen(message.data); }).catch(() => undefined);
+  const stopNotifee = notifee.onForegroundEvent(({ type, detail }) => {
+    if (type === EventType.PRESS) publishNotificationOpen(detail.notification?.data);
+  });
   return () => {
     stopRefresh();
     if (stopTokenRefresh === stopRefresh) stopTokenRefresh = null;
     stopMessage();
+    stopOpened();
+    stopNotifee();
   };
 }

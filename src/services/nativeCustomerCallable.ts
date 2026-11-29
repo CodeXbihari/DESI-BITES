@@ -1,10 +1,11 @@
 import { getApp } from '@react-native-firebase/app';
 import { getNativeAppCheckToken } from './nativeAppCheck.ts';
 import { appCheckHeaders } from './appCheckPolicy.ts';
+import { requireProductionProject } from '../config/firebaseTarget.ts';
 
-export async function invokeCustomerOtpCallable<T>(name: 'customerOtpSend' | 'customerOtpResend' | 'customerOtpVerify', data: Record<string, unknown>, fetcher: typeof fetch = fetch, getCheckToken: () => Promise<string | null> = getNativeAppCheckToken): Promise<T> {
+export async function invokeCustomerOtpCallable<T>(name: 'customerOtpSend' | 'customerOtpResend' | 'customerOtpVerify' | 'createCustomerPaymentOrder' | 'verifyCustomerPayment', data: Record<string, unknown>, fetcher: typeof fetch = fetch, getCheckToken: () => Promise<string | null> = getNativeAppCheckToken): Promise<T> {
   const projectId = getApp().options.projectId;
-  if (!projectId || !/^[a-z][a-z0-9-]{4,62}$/.test(projectId)) throw new Error('Firebase project configuration is missing.');
+  requireProductionProject(projectId);
   const appCheckToken = await getCheckToken();
   if (!appCheckToken) throw new Error('App verification could not be completed. Update and reopen the app.');
   let response: Response;

@@ -1,5 +1,6 @@
 import { requireNativeStage1 } from '../config/nativeStage1.ts';
 import { nativeAppCheckProviders } from './appCheckPolicy.ts';
+import { requireProductionProject } from '../config/firebaseTarget.ts';
 
 type NativeAppCheckInstance = unknown;
 let initialization: Promise<NativeAppCheckInstance | null> | null = null;
@@ -23,6 +24,7 @@ export function initializeNativeAppCheck(): Promise<NativeAppCheckInstance | nul
     const { getApp } = require('@react-native-firebase/app') as typeof import('@react-native-firebase/app');
     const { getToken, initializeAppCheck, ReactNativeFirebaseAppCheckProvider } = require('@react-native-firebase/app-check') as typeof import('@react-native-firebase/app-check');
     const app = getApp();
+    requireProductionProject(app.options.projectId);
     const provider = new ReactNativeFirebaseAppCheckProvider();
     provider.configure(nativeAppCheckProviders(__DEV__));
     // RNFirebase's modular facade returns before its native provider setup has

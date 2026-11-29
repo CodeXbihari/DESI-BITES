@@ -45,12 +45,15 @@ TTL deletion is asynchronous; server-side expiry checks remain authoritative.
 
 ## App Check and rollout
 
-The app does not currently initialize Firebase App Check for its web and native
-targets, so these callables do not enforce App Check yet. The endpoints apply
-per-phone/IP rate limits and bounded challenge attempts. Before production use,
-configure App Check providers for the website and Android app, wire their client
-SDKs, and then enable callable App Check enforcement. No production Firebase
-settings were changed here.
+Web and native clients initialize App Check in production builds, and the
+customer OTP callables use the shared production App Check enforcement policy.
+The Android release provider uses platform attestation; web uses the configured
+reCAPTCHA site key. Register the production web and Android apps/providers,
+configure the site key and Android attestation in Firebase Console, and review
+App Check metrics before enforcing or releasing. Client initialization and
+callable enforcement code are implemented; Console registration and real token
+verification have not been performed here. No production Firebase settings
+were changed.
 
 ## Controlled real-phone verification
 

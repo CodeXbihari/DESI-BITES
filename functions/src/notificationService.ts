@@ -66,7 +66,7 @@ export function createNotificationHandler(db: any, timestamp: () => unknown = ()
     if (data.op === 'register') {
       if (Object.keys(data).some(key => !['op', 'token', 'platform'].includes(key))) throw new HttpsError('invalid-argument', 'Invalid device registration.');
       if (typeof data.token !== 'string' || data.token.length < 20 || data.token.length > 4096 || /\s/.test(data.token)) throw new HttpsError('invalid-argument', 'Invalid device token.');
-      if (!['android', 'ios'].includes(data.platform)) throw new HttpsError('invalid-argument', 'Unsupported device platform.');
+      if (!['android', 'ios', 'web'].includes(data.platform)) throw new HttpsError('invalid-argument', 'Unsupported device platform.');
       const id = notificationTokenId(data.token), ref = db.doc(`notificationTokens/${id}`);
       await db.runTransaction(async (tx: any) => {
         const rateRef = db.doc(`users/${uid}/notificationRateLimits/register`);
@@ -210,7 +210,7 @@ export function createNotificationDispatcher(db: any, messaging: { send(message:
       });
       if (!claimed) continue;
       try {
-        await messaging.send({ token: token.token, notification: copy, data: { eventId: event.id, eventType: event.type, orderId: event.orderId }, android: { priority: 'high', notification: { channelId: 'order_updates' } }, apns: { payload: { aps: { sound: 'default' } } } });
+        await messaging.send({ token: token.token, notification: copy, data: { eventId: event.id, eventType: event.type, audience: event.audience, orderId: event.orderId }, android: { priority: 'high', notification: { channelId: 'order_updates' } }, apns: { payload: { aps: { sound: 'default' } } } });
         await receiptRef.set({ uid: event.recipientUid, status: 'sent', updatedAt: new Date(now()) }, { merge: true });
         sent += 1;
       } catch (error) {

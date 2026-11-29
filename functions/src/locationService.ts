@@ -4,6 +4,7 @@ import type { Firestore, Transaction } from 'firebase-admin/firestore';
 import type { DeliveryStatus, Order, ShopMembership } from '../../src/backend/types.ts';
 import { exact, id, integer, record, validateMembership, validateOrder, validateShop } from '../../src/backend/validation.ts';
 import type { QuoteRequest } from './quoteService.ts';
+import { logOperationalFailure } from './safeLog.ts';
 
 export const LOCATION_SESSION_TTL_MS = 90_000;
 export const LOCATION_STALE_MS = 45_000;
@@ -49,7 +50,7 @@ function activeMembership(value: unknown, role: 'owner' | 'delivery'): ShopMembe
   return membership;
 }
 
-export function createLocationHandler(db: Firestore, now: () => Timestamp = () => Timestamp.now()) {
+export function createLocationHandler(db: Firestore, now: () => Timestamp = () => Timestamp.now(), options: { requirePaidOrders?: boolean } = {}) {
   return async (request: QuoteRequest): Promise<unknown> => {
     if (!request.auth?.uid) throw new HttpsError('unauthenticated', 'Sign in to access live location.');
     let input: Record<string, unknown>, uid: string, shopId: string, op: string;
@@ -72,6 +73,7 @@ export function createLocationHandler(db: Firestore, now: () => Timestamp = () =
           if (!orderDoc.exists) throw new HttpsError('not-found', 'Order not found.');
           const order = orderDoc.data() as Order; validateOrder(order);
           if (order.shopId !== shopId || !activeOrder(order, kind)) throw new HttpsError('failed-precondition', 'Location sharing is available only for an active matching order.');
+          if (options.requirePaidOrders && order.payment.status !== 'paid') throw new HttpsError('failed-precondition', 'Location sharing requires a verified paid order.');
           const savedEstimate = kind === 'pickup' && order.estimatedPickupAt ? timestamp(order.estimatedPickupAt) : null;
           if (savedEstimate && requestedEstimate && savedEstimate.toMillis() !== requestedEstimate.toMillis()) throw new HttpsError('failed-precondition', 'Use the collection estimate saved with this order.');
           const estimate = savedEstimate ?? (requestedEstimate ? validatePickupEstimate(requestedEstimate, now()) : null);
@@ -103,6 +105,7 @@ export function createLocationHandler(db: Firestore, now: () => Timestamp = () =
           if (!orderDoc.exists || !shareDoc.exists) throw new HttpsError('not-found', 'Active location sharing was not found.');
           const order = orderDoc.data() as Order; validateOrder(order);
           const share = shareDoc.data()!;
+          if (options.requirePaidOrders && order.payment.status !== 'paid') throw new HttpsError('failed-precondition', 'Location sharing requires a verified paid order.');
           if (order.shopId !== shopId || !activeOrder(order, kind) || share.active !== true || share.ownerUid !== uid
             || (share.expiresAt as Timestamp).toMillis() <= now().toMillis()) throw new HttpsError('permission-denied', 'Location session is no longer active.');
           if (kind === 'delivery') {
@@ -133,6 +136,7 @@ export function createLocationHandler(db: Firestore, now: () => Timestamp = () =
         if (!orderDoc.exists) throw new HttpsError('not-found', 'Order not found.');
         const order = orderDoc.data() as Order; validateOrder(order);
         if (order.shopId !== shopId || !activeOrder(order, kind)) return { active: false, expiresAt: null, updatedAt: null };
+        if (options.requirePaidOrders && order.payment.status !== 'paid') return { active: false, expiresAt: null, updatedAt: null };
         if (kind === 'pickup' && order.customerUid !== uid) throw new HttpsError('permission-denied', 'Only the customer can view this pickup session.');
         if (kind === 'delivery') {
           if (order.delivery?.partnerUid !== uid) throw new HttpsError('permission-denied', 'This order is not assigned to your account.');
@@ -151,6 +155,7 @@ export function createLocationHandler(db: Firestore, now: () => Timestamp = () =
         if (!orderDoc.exists) throw new HttpsError('not-found', 'Order not found.');
         const order = orderDoc.data() as Order; validateOrder(order);
         if (order.shopId !== shopId || order.fulfillment !== 'delivery' || order.customerUid !== uid) throw new HttpsError('not-found', 'Delivery location is not available.');
+        if (options.requirePaidOrders && order.payment.status !== 'paid') throw new HttpsError('not-found', 'Delivery location is not available.');
         const shopDoc = await db.doc(shopPath).get();
         if (!shopDoc.exists) throw new HttpsError('not-found', 'Shop location is unavailable.');
         const shop = shopDoc.data()!; validateShop(shop);
@@ -177,6 +182,7 @@ export function createLocationHandler(db: Firestore, now: () => Timestamp = () =
         const values = await Promise.all(orders.docs.map(async orderDoc => {
           const order = orderDoc.data() as Order; validateOrder(order);
           if (order.shopId !== shopId || !activeOrder(order, kind) || (kind === 'pickup' && ['collected', 'cancelled'].includes(order.pickupStatus ?? ''))) return null;
+          if (options.requirePaidOrders && order.payment.status !== 'paid') return null;
           const orderId = id(orderDoc.id), ref = db.doc(sharePath(shopId, kind, orderId)), shareDoc = await ref.get(), share = shareDoc.data();
           let location: { latitude: number; longitude: number; accuracyM: number; stale: boolean } | null = null;
           let updatedAt: { seconds: number; nanoseconds: number } | null = null;
@@ -209,6 +215,7 @@ export function createLocationHandler(db: Firestore, now: () => Timestamp = () =
     } catch (error) {
       if (error instanceof HttpsError) throw error;
       if (!(error as { code?: unknown }).code) throw new HttpsError('invalid-argument', (error as Error).message);
+      logOperationalFailure('location_operation_failed', error);
       throw new HttpsError('unavailable', 'Location request failed. Retry.');
     }
   };

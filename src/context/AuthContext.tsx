@@ -111,6 +111,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => { active = false; stop(); };
   }, [user?.uid, isMockAuthMode]);
 
+  useEffect(() => {
+    if (!user || isMockAuthMode || Platform.OS !== 'web') return;
+    let active = true;
+    let stop = () => {};
+    void import('../services/notifications.web').then(service => service.startNotificationsForUser(user.uid)).then(cleanup => {
+      if (active) stop = cleanup; else cleanup();
+    }).catch(() => { /* Web push setup is optional until project VAPID settings are configured. */ });
+    return () => { active = false; stop(); };
+  }, [user?.uid, isMockAuthMode]);
+
   async function exclusive(action: () => Promise<void>) {
     if (lock.current) throw new Error('Please wait for the current request to finish.');
     lock.current = true;
@@ -184,8 +194,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         authenticatedUid.current = null;
         setUser(null);
       } else {
-        if (!isCustomerEmulatorMode && Platform.OS !== 'web') {
-          const notifications = await import('../services/notifications.native');
+        if (!isCustomerEmulatorMode) {
+          const notifications = Platform.OS === 'web'
+            ? await import('../services/notifications.web')
+            : await import('../services/notifications.native');
           await notifications.removeNotificationDevice();
         }
         const service = await import('../services/authService');

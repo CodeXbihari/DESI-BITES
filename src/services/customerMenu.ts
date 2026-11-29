@@ -1,10 +1,11 @@
-import type { SearchMenuItem } from '../data/searchMenuData';
-import type { DemoMenuSeed } from '../backend/demoRepositories';
-import type { Repositories } from '../backend/repositories';
+import type { SearchMenuItem } from '../data/searchMenuData.ts';
+import type { DemoMenuSeed } from '../backend/demoRepositories.ts';
+import type { Repositories } from '../backend/repositories.ts';
 import { menuEntity } from '../backend/firestore/mappers.ts';
 import { validateCategory } from '../backend/validation.ts';
+import { DEMO_SHOP_ID } from '../config/shopIds.ts';
 
-export const DEMO_MENU_SHOP = 'demo-desi-bites';
+export const DEMO_MENU_SHOP = DEMO_SHOP_ID;
 export type CustomerMenuRepository = Pick<Repositories, 'kind' | 'menu' | 'shop'>;
 
 // JSON uses image paths; repository documents use the same paths as asset keys.

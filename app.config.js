@@ -2,8 +2,10 @@ const fs = require('fs');
 
 module.exports = ({ config }) => {
   const target = process.env.DESII_BUILD_TARGET;
-  if (target && target !== 'stage1') throw new Error('Unknown DESII_BUILD_TARGET.');
+  if (target && !['stage1', 'production', 'web-production'].includes(target)) throw new Error('Unknown DESII_BUILD_TARGET.');
   const stage1 = target === 'stage1';
+  const production = target === 'production';
+  const webProduction = target === 'web-production';
   if (stage1 && (process.env.EXPO_PUBLIC_AUTH_MODE === 'mock' || process.env.EXPO_PUBLIC_ADMIN_PREVIEW === '1')) {
     throw new Error('Stage 1 cannot use mock authentication or the admin preview.');
   }
@@ -12,6 +14,21 @@ module.exports = ({ config }) => {
   const hasAndroid = fs.existsSync(androidConfig);
   const hasIos = fs.existsSync(iosConfig);
   const androidApiKey = process.env.EXPO_PUBLIC_GOOGLE_MAPS_ANDROID_API_KEY;
+  if (production || webProduction) {
+    if (!process.env.EXPO_PUBLIC_DESII_SHOP_ID || process.env.EXPO_PUBLIC_DESII_SHOP_ID === 'demo-desi-bites') throw new Error('Production builds require the owner-provisioned EXPO_PUBLIC_DESII_SHOP_ID.');
+  }
+  if (webProduction) {
+    const requiredWebConfig = ['EXPO_PUBLIC_FIREBASE_API_KEY', 'EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN', 'EXPO_PUBLIC_FIREBASE_APP_ID', 'EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID', 'EXPO_PUBLIC_FIREBASE_APPCHECK_SITE_KEY', 'EXPO_PUBLIC_FIREBASE_VAPID_KEY', 'EXPO_PUBLIC_GOOGLE_MAPS_WEB_API_KEY'];
+    const missing = requiredWebConfig.filter(name => !process.env[name]);
+    if (missing.length) throw new Error(`Production builds require configured public web values: ${missing.join(', ')}.`);
+    if (process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID !== 'desi-bytes-dbc89') throw new Error('Production web builds require EXPO_PUBLIC_FIREBASE_PROJECT_ID=desi-bytes-dbc89.');
+  }
+  if (production) {
+    if (!hasAndroid) throw new Error('Production Android builds require the registered google-services.json file.');
+    const nativeFirebase = JSON.parse(fs.readFileSync(androidConfig, 'utf8'));
+    if (nativeFirebase.project_info?.project_id !== 'desi-bytes-dbc89') throw new Error('google-services.json must belong to the configured Desi Bytes production project.');
+    if (!process.env.EXPO_PUBLIC_GOOGLE_MAPS_ANDROID_API_KEY) throw new Error('Production Android builds require a restricted Google Maps Android key.');
+  }
   return {
     ...config,
     ios: {

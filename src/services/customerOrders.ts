@@ -2,18 +2,27 @@ import type { Entity, Order } from '../backend/types';
 import type { Repositories } from '../backend/repositories';
 import type { OrderSubmission, ConfirmationSubmission } from '../../functions/src/domain/submission';
 import type { TrustedDemoQuote } from '../../functions/src/domain/quote';
-import { exact, id, instant, text, validateOrder } from '../backend/validation.ts';
+import { exact, id, instant, integer, text, validateOrder } from '../backend/validation.ts';
 
 export type QuoteReview = Pick<TrustedDemoQuote, 'policyId' | 'expiresAt'> & { quoteId: string } &
   Pick<Order, 'items' | 'currency' | 'fulfillment' | 'addressSnapshot' | 'subtotalPaise' | 'discountPaise' | 'deliveryFeePaise' | 'totalPaise'> &
   Pick<Partial<Order>, 'estimatedPickupAt' | 'pickupStatus'>;
 export type { OrderSubmission, ConfirmationSubmission };
+export interface PaymentCheckout {
+  intentId: string; providerId: string; amountPaise: number; currency: 'INR'; status: 'creating' | 'pending' | 'failed' | 'paid';
+  checkoutData: Record<string, string | number | boolean>;
+}
+export interface PaymentVerification { intentId: string; status: 'pending' | 'paid' | 'failed' | 'refunded'; verified: boolean }
 export interface CustomerOrderApi {
   uid: string;
+  /** Production confirmation is gated on a real, configured payment provider. */
+  paymentRequired: boolean;
   quote(input: OrderSubmission): Promise<QuoteReview>;
   confirm(input: ConfirmationSubmission): Promise<Entity<Order>>;
   get(orderId: string): Promise<Entity<Order>>;
   history(afterId?: string): Promise<Entity<Order>[]>;
+  createPaymentOrder(quoteId: string): Promise<PaymentCheckout>;
+  verifyPaymentResult(input: { intentId: string; providerPaymentId: string; providerSignature: string }): Promise<PaymentVerification>;
   newKey(): string;
 }
 export function validateQuoteReview(value: unknown, uid: string, shopId: string): QuoteReview {
@@ -32,16 +41,47 @@ export function validateCustomerOrder(value: unknown, uid: string): Entity<Order
   if ((entity.data as Order).customerUid !== uid) throw new Error('Order identity mismatch.');
   return entity as unknown as Entity<Order>;
 }
+function validatePaymentCheckout(value: unknown): PaymentCheckout {
+  const raw = exact(value, ['intentId', 'providerId', 'amountPaise', 'currency', 'status', 'checkoutData']);
+  id(raw.intentId); text(raw.providerId, 1, 64); integer(raw.amountPaise, 1);
+  if (raw.currency !== 'INR') throw new Error('Unsupported payment currency.');
+  if (!['creating', 'pending', 'failed', 'paid'].includes(raw.status as string)) throw new Error('Invalid payment order state.');
+  const checkoutData = raw.checkoutData as Record<string, unknown>;
+  if (!checkoutData || typeof checkoutData !== 'object' || Array.isArray(checkoutData) || Object.keys(checkoutData).length > 32) throw new Error('Invalid payment checkout data.');
+  const clean: Record<string, string | number | boolean> = {};
+  for (const [key, item] of Object.entries(checkoutData)) {
+    if (!/^[A-Za-z][A-Za-z0-9_-]{0,63}$/.test(key) || /secret|private|webhook|authorization|credential|access.?token/i.test(key)) throw new Error('Unsafe payment checkout data.');
+    if (typeof item === 'string' && item.length <= 2048 || typeof item === 'boolean' || typeof item === 'number' && Number.isFinite(item)) clean[key] = item as string | number | boolean;
+    else throw new Error('Invalid payment checkout value.');
+  }
+  if (!Object.keys(clean).length) throw new Error('Payment checkout data is empty.');
+  return { intentId: raw.intentId as string, providerId: raw.providerId as string, amountPaise: raw.amountPaise as number, currency: 'INR', status: raw.status as PaymentCheckout['status'], checkoutData: clean };
+}
+function validatePaymentVerification(value: unknown): PaymentVerification {
+  const raw = exact(value, ['intentId', 'status', 'verified']); id(raw.intentId);
+  if (!['pending', 'paid', 'failed', 'refunded'].includes(raw.status as string) || typeof raw.verified !== 'boolean' || raw.verified !== (raw.status === 'paid')) throw new Error('Invalid payment status response.');
+  return raw as unknown as PaymentVerification;
+}
 export function createCustomerOrderApi(uid: string, getUid: () => string | null,
   repository: Pick<Repositories, 'kind' | 'orders'>,
-  call: (name: 'createCustomerQuote' | 'confirmCustomerOrder' | 'getCustomerOrder', data: unknown) => Promise<unknown>,
+  call: (name: 'createCustomerQuote' | 'confirmCustomerOrder' | 'getCustomerOrder' | 'createCustomerPaymentOrder' | 'verifyCustomerPayment', data: unknown) => Promise<unknown>,
   newKey: () => string, shopId = 'demo-desi-bites'): CustomerOrderApi {
-  const identity = () => { if (repository.kind !== 'emulator' || getUid() !== uid) throw new Error('An authenticated emulator session is required.'); };
+  const identity = () => { if (!['emulator', 'production'].includes(repository.kind) || getUid() !== uid) throw new Error('A matching authenticated Firebase session is required.'); };
   async function request(name: Parameters<typeof call>[0], data: unknown) { identity(); const result = await call(name, data); identity(); return result; }
-  return { uid, newKey,
+  return { uid, paymentRequired: repository.kind === 'production', newKey,
     async quote(input) { return validateQuoteReview(await request('createCustomerQuote', input), uid, input.shopId); },
     async confirm(input) { return validateCustomerOrder(await request('confirmCustomerOrder', input), uid); },
     async get(orderId) { return validateCustomerOrder(await request('getCustomerOrder', { orderId: id(orderId) }), uid); },
+    async createPaymentOrder(quoteId) {
+      identity(); if (repository.kind !== 'production') throw new Error('Online payments are only available through the production gateway.');
+      return validatePaymentCheckout(await request('createCustomerPaymentOrder', { quoteId: id(quoteId) }));
+    },
+    async verifyPaymentResult(input) {
+      identity(); if (repository.kind !== 'production') throw new Error('Online payments are only available through the production gateway.');
+      return validatePaymentVerification(await request('verifyCustomerPayment', {
+        intentId: id(input.intentId), providerPaymentId: id(input.providerPaymentId), providerSignature: text(input.providerSignature, 8, 2048),
+      }));
+    },
     async history(afterId) {
       identity(); const list = await repository.orders.mine(shopId, { limit: 20, ...(afterId ? { afterId } : {}) }); identity();
       return list.map(item => validateCustomerOrder(item, uid));

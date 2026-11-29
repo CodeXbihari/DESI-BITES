@@ -135,7 +135,8 @@ test('dispatcher validates customer ownership, delivery fulfillment, active staf
   const customerEvent = { id: 'e1', audience: 'customer', recipientUid: 'customer', type: 'order_accepted', orderId: 'o1', shopId: 'shop' };
   assert.deepEqual(await dispatch({ ...customerEvent, recipientUid: 'other' }), { status: 'unauthorized', sent: 0 });
   assert.equal((await dispatch(customerEvent)).sent, 1);
-  assert.deepEqual(Object.keys(sent[0].data).sort(), ['eventId', 'eventType', 'orderId']);
+  assert.deepEqual(Object.keys(sent[0].data).sort(), ['audience', 'eventId', 'eventType', 'orderId']);
+  assert.equal(sent[0].data.audience, 'customer');
   assert.equal(JSON.stringify(sent[0]).includes('address'), false);
   assert.equal((await dispatch(customerEvent)).sent, 0); // deterministic receipt deduplicates retry
   assert.equal((await dispatch({ id: 'e3', audience: 'staff', recipientUid: 'driver', type: 'delivery_assigned', orderId: 'o1', shopId: 'shop' })).sent, 1);
@@ -160,4 +161,23 @@ test('emulator dispatch never calls FCM and invalid tokens are removed safely', 
   // The invalid token was removed, so only assert transient errors on a fresh token.
   db.docs.set('notificationTokens/t2', { uid: 'customer', token: 'good' });
   await assert.rejects(transient({ ...event, id: 'e2' }), /temporary/);
+});
+
+test('transient FCM failures are retryable while successful retries remain deduplicated', async () => {
+  const db = fakeDb({
+    'orders/o1': { shopId: 'shop', customerUid: 'customer' },
+    'users/customer/notificationPreferences/current': { preferences: { customerOrderUpdates: true, staffDeliveryAssignments: false } },
+    'notificationTokens/device': { uid: 'customer', token: 'retryable-token' },
+  });
+  const event = { id: 'retry-event', audience: 'customer', recipientUid: 'customer', type: 'order_accepted', orderId: 'o1', shopId: 'shop' };
+  let attempts = 0;
+  const dispatch = createNotificationDispatcher(db, { send: async () => {
+    attempts += 1;
+    if (attempts === 1) { const error = new Error('temporary network failure'); error.code = 'messaging/server-unavailable'; throw error; }
+  } }, { now: () => 10_000 });
+  await assert.rejects(dispatch(event), /temporary network failure/);
+  assert.equal(db.docs.get('notificationOutbox/retry-event/deliveries/device').status, 'failed');
+  assert.deepEqual(await dispatch(event), { status: 'sent', sent: 1 });
+  assert.deepEqual(await dispatch(event), { status: 'sent', sent: 0 });
+  assert.equal(attempts, 2);
 });

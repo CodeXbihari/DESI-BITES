@@ -49,7 +49,9 @@ keys are public client configuration and must be restricted by platform and
 origin/package. No route or ETA request is made, and delivery addresses are not
 sent to Google for geocoding.
 
-`locationManage` remains emulator-only. It accepts `start`, `update`, `stop`,
+`locationManage` uses the exact isolated emulator runtime during emulator tests
+and the project-pinned production runtime after an approved Functions release.
+It accepts `start`, `update`, `stop`,
 customer `delivery` lookup, owner `list`, and the authorized sharer's `mine`
 operations. Server checks the Firebase UID, active order, current assignment or
 customer ownership, active owner membership for shop lists, and explicit
@@ -72,6 +74,6 @@ foreground-service location permissions disabled. If background tracking is
 needed, review permissions, Android foreground service requirements, store
 policy, user disclosure, and privacy retention before adding it.
 
-The callable backend is still guarded to the local emulator suite. No production
-deployment, Firebase resource changes, billing changes, or device runtime test
-were performed. An Expo export is not runtime proof.
+The production code is connected but has not been deployed or verified against a
+real account. No production Firebase resource changes, billing changes, or
+physical-device runtime test were performed. An Expo export is not runtime proof.

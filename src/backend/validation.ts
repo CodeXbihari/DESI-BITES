@@ -49,8 +49,8 @@ const auditKeys = ['createdAt', 'updatedAt'];
 function audit(d: Record<string, unknown>): void { instant(d.createdAt); instant(d.updatedAt); }
 export function validateShop(value: unknown): void {
   const raw = record(value);
-  const d = exact(raw, ['name', 'contactEmail', 'currency', 'timezone', 'acceptsOrders', 'deliveryEnabled', 'fulfillmentOptions', 'menuVersion', ...(Object.hasOwn(raw, 'shopLocation') ? ['shopLocation'] : []), ...auditKeys]);
-  text(d.name, 1, 200); text(d.contactEmail, 1, 254); audit(d); integer(d.menuVersion, 1);
+  const d = exact(raw, ['name', ...(Object.hasOwn(raw, 'contactEmail') ? ['contactEmail'] : []), 'currency', 'timezone', 'acceptsOrders', 'deliveryEnabled', 'fulfillmentOptions', 'menuVersion', ...(Object.hasOwn(raw, 'shopLocation') ? ['shopLocation'] : []), ...(Object.hasOwn(raw, 'deliveryZones') ? ['deliveryZones'] : []), ...auditKeys]);
+  text(d.name, 1, 200); if (d.contactEmail !== undefined) text(d.contactEmail, 1, 254); audit(d); integer(d.menuVersion, 1);
   if (d.currency !== 'INR' || d.timezone !== 'Asia/Kolkata' || typeof d.acceptsOrders !== 'boolean' || typeof d.deliveryEnabled !== 'boolean'
     || !Array.isArray(d.fulfillmentOptions) || !d.fulfillmentOptions.length
     || new Set(d.fulfillmentOptions).size !== d.fulfillmentOptions.length
@@ -59,6 +59,28 @@ export function validateShop(value: unknown): void {
     const point = exact(d.shopLocation, ['latitude', 'longitude']);
     if (typeof point.latitude !== 'number' || !Number.isFinite(point.latitude) || point.latitude < -90 || point.latitude > 90
       || typeof point.longitude !== 'number' || !Number.isFinite(point.longitude) || point.longitude < -180 || point.longitude > 180) throw new Error('Invalid shop location.');
+  }
+  if (d.deliveryZones !== undefined) validateDeliveryZones(d.deliveryZones);
+}
+export function validateDeliveryZones(value: unknown): void {
+  if (!Array.isArray(value) || value.length > 200) throw new Error('Invalid delivery zones.');
+  const ids = new Set<string>(), assignedPincodes = new Set<string>();
+  for (const raw of value) {
+    const zone = exact(raw, ['id', 'name', 'pincodes', 'feePaise', 'freeDeliveryThresholdPaise', 'minimumOrderPaise', 'isActive']);
+    const zoneId = id(zone.id); text(zone.name, 1, 120);
+    if (ids.has(zoneId)) throw new Error('Duplicate delivery zone ID.'); ids.add(zoneId);
+    if (!Array.isArray(zone.pincodes) || !zone.pincodes.length || zone.pincodes.length > 500) throw new Error('Every delivery zone needs one or more service pincodes.');
+    const local = new Set<string>();
+    for (const pincode of zone.pincodes) {
+      if (typeof pincode !== 'string' || !/^[1-9][0-9]{5}$/.test(pincode) || local.has(pincode)) throw new Error('Invalid or duplicate service pincode.');
+      local.add(pincode);
+      if (zone.isActive === true) { if (assignedPincodes.has(pincode)) throw new Error('Active delivery zones cannot overlap.'); assignedPincodes.add(pincode); }
+    }
+    integer(zone.feePaise);
+    for (const key of ['freeDeliveryThresholdPaise', 'minimumOrderPaise']) {
+      if (zone[key] !== null) integer(zone[key]);
+    }
+    if (typeof zone.isActive !== 'boolean') throw new Error('Invalid delivery zone state.');
   }
 }
 export function validateCategory(value: unknown): void {
@@ -101,7 +123,7 @@ export function validateOrder(value: unknown): void {
   const d = exact(raw, allowed);
   id(d.shopId); id(d.customerUid); validateOrderStatus(d.status);
   const payment = exact(d.payment, ['status']);
-  if (payment.status !== 'unpaid') throw new Error('Payment status must be unpaid.');
+  if (!['unpaid', 'pending', 'paid', 'failed', 'refunded'].includes(payment.status as string)) throw new Error('Invalid payment state.');
   if (d.currency !== 'INR') throw new Error('Unsupported currency.');
   for (const k of ['subtotalPaise', 'discountPaise', 'deliveryFeePaise', 'totalPaise']) integer(d[k]);
   integer(d.statusVersion, 1); instant(d.createdAt); instant(d.updatedAt);

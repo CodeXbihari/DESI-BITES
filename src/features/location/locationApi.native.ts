@@ -2,14 +2,16 @@ import { getAuth } from '@react-native-firebase/auth';
 import type { Fulfillment } from '../../backend/types';
 import { invokeNativeCallable } from '../staff/nativeCallable';
 import type { LocationPoint, LocationShare } from './locationContracts';
-import { LOCATION_SHOP_ID } from './locationContracts';
+import { DEMO_SHOP_ID, requireProductionShopId } from '../../config/shopIds';
 
 export function createLocationApi(uid: string) {
   const auth = getAuth();
+  const { NativeModules } = require('react-native') as typeof import('react-native');
+  const shopId = NativeModules.DesiiStage1Runtime != null ? DEMO_SHOP_ID : requireProductionShopId();
   if (auth.currentUser?.uid !== uid) throw new Error('Firebase identity differs from the signed-in session.');
   const call = async <T = unknown>(input: Record<string, unknown>): Promise<T> => {
     if (auth.currentUser?.uid !== uid) throw new Error('Your sign-in changed. Sign in again to continue.');
-    return invokeNativeCallable<T>('locationManage', { shopId: LOCATION_SHOP_ID, ...input }, () => {
+    return invokeNativeCallable<T>('locationManage', { shopId, ...input }, () => {
       const user = auth.currentUser;
       return user ? { uid: user.uid, getIdToken: () => user.getIdToken() } : null;
     });

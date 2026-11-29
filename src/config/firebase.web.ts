@@ -1,9 +1,11 @@
 import { getApp, getApps, initializeApp } from 'firebase/app';
 import { getAuth } from 'firebase/auth';
+import { getFunctions, type Functions } from 'firebase/functions';
 import { initializeAppCheck, ReCaptchaV3Provider } from 'firebase/app-check';
 import type { FirebaseApp } from 'firebase/app';
 import { customerEmulatorEnabled, getCustomerEmulator } from './customerEmulator.web.ts';
 import { webAppCheckSiteKey } from '../services/appCheckPolicy.ts';
+import { PRODUCTION_PROJECT_ID } from './firebaseTarget.ts';
 
 const appCheckInitialized = new WeakSet<FirebaseApp>();
 
@@ -20,9 +22,14 @@ export function getWebAuth() {
     authDomain: process.env.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN,
     projectId: process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID,
     appId: process.env.EXPO_PUBLIC_FIREBASE_APP_ID,
+    messagingSenderId: process.env.EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
   };
-  if (Object.values(config).some(value => !value)) {
+  if (Object.entries(config).some(([key, value]) => !value && key !== 'messagingSenderId')) {
     throw new Error('Firebase web configuration is missing. Fill in .env using .env.example and restart Expo.');
+  }
+  if (config.projectId !== PRODUCTION_PROJECT_ID) throw new Error('Firebase web project does not match the configured Desi Bytes production project.');
+  if (typeof __DEV__ !== 'undefined' && !__DEV__ && !webAppCheckSiteKey(process.env.EXPO_PUBLIC_FIREBASE_APPCHECK_SITE_KEY)) {
+    throw new Error('Production App Check is not configured. Add the approved reCAPTCHA site key and restart the app.');
   }
   const app = getApps().length ? getApp() : initializeApp(config);
   // Web SDK callables attach the verified App Check token automatically.
@@ -30,4 +37,10 @@ export function getWebAuth() {
   // fail closed at Functions until the owner supplies the public site key.
   initializeWebAppCheck(app);
   return getAuth(app);
+}
+
+export function getWebFunctions(): Functions {
+  if (customerEmulatorEnabled()) return getCustomerEmulator().functions;
+  const auth = getWebAuth();
+  return getFunctions(auth.app, 'us-central1');
 }

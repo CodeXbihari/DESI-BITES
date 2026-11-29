@@ -19,11 +19,12 @@ test('order decision, kitchen and terminal statuses are validated', () => {
   for (const status of ['placed', 'accepted', 'rejected', 'preparing', 'packed', 'food_ready', 'completed', 'cancelled']) assert.doesNotThrow(() => validateOrder({ ...order(), status }));
   for (const status of ['paid', 'ready', 'out_for_delivery', '', null]) assert.throws(() => validateOrderStatus(status));
 });
-test('order contracts require exactly unpaid and reject every payment method', () => {
+test('order contracts accept server payment states and reject malformed payment data', () => {
   assert.doesNotThrow(() => validateOrder(order()));
-  for (const payment of [{ status: 'paid' }, { status: 'unpaid', method: 'cash' }, { status: 'pending' }, {}, null]) assert.throws(() => validateOrder({ ...order(), payment }));
+  for (const status of ['pending', 'paid', 'failed', 'refunded']) assert.doesNotThrow(() => validateOrder({ ...order(), payment: { status } }));
+  for (const payment of [{ status: 'bogus' }, { status: 'unpaid', method: 'cash' }, {}, null]) assert.throws(() => validateOrder({ ...order(), payment }));
   assert.throws(() => validateOrder({ ...order(), paymentMethod: 'cash' }));
-  assert.throws(() => orderEntity('fixture', { ...order(), payment: { status: 'paid' } }));
+  assert.doesNotThrow(() => orderEntity('fixture', { ...order(), payment: { status: 'paid' } }));
 });
 test('pickup and delivery have distinct address contracts', () => {
   assert.doesNotThrow(() => validateOrder({ ...order(), fulfillment: 'delivery', addressSnapshot: address }));

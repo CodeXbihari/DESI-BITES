@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { HttpsError } from 'firebase-functions/v2/https';
-import { createAdminHandler, validateAdminMenuCreate, validateAdminMenuPatch, validateAdminShopPatch, validateAdminTransition } from '../src/adminService.ts';
+import { createAdminHandler, validateAdminCategoryCreate, validateAdminMenuCreate, validateAdminMenuPatch, validateAdminShopPatch, validateAdminTransition } from '../src/adminService.ts';
 
 test('Admin decision and kitchen progression permits accept or reject, then only the next state', () => {
   assert.equal(validateAdminTransition('placed', 'accepted'), 'accepted');
@@ -26,6 +26,14 @@ test('new menu item contract requires an existing category reference and valid c
     { name: 'Dish', description: '', pricePaise: 100, availabilityNote: '', isVeg: 'yes', available: false, categoryId: 'category' },
     { name: 'Dish', description: '', pricePaise: 100, availabilityNote: '', isVeg: true, available: false, categoryId: '../foreign' },
   ]) assert.throws(() => validateAdminMenuCreate(patch));
+});
+
+test('new category contract accepts only an owner-entered name and existing image key', () => {
+  assert.deepEqual(validateAdminCategoryCreate({ name: 'Drinks', imageAssetKey: 'approved-image.jpg' }),
+    { name: 'Drinks', imageAssetKey: 'approved-image.jpg' });
+  assert.throws(() => validateAdminCategoryCreate({ name: ' ', imageAssetKey: 'approved-image.jpg' }));
+  assert.throws(() => validateAdminCategoryCreate({ name: 'Drinks', imageAssetKey: '' }));
+  assert.throws(() => validateAdminCategoryCreate({ name: 'Drinks', imageAssetKey: 'approved-image.jpg', sortOrder: 100 }));
 });
 
 test('Admin menu patches accept editable fields and reject IDs, images, publication and ordering', () => {

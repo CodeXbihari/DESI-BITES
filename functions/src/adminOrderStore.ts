@@ -28,6 +28,7 @@ export function adminOrderStore(db: Firestore): OrderStore {
       createReceipt(receiptId, receipt) {
         tx.create(db.doc(`${SUBMISSIONS_COLLECTION}/${receiptId}`), { ...receipt, createdAt: time(receipt.createdAt) });
       },
+      consumePayment(intentId, orderId) { tx.update(db.doc(`paymentIntents/${intentId}`), { orderId, consumedAt: Timestamp.now(), updatedAt: Timestamp.now() }); },
     })),
   };
 }

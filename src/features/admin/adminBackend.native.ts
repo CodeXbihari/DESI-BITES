@@ -1,14 +1,18 @@
 import { getAuth } from '@react-native-firebase/auth';
-import { DEMO_ADMIN_SHOP_ID, type AdminBootstrap, type AdminCategory, type AdminMenuCreate, type AdminMenuItem, type AdminOrder, type AdminOrderDetails, type AdminOrderPage, type AdminShop, type ShopStatus } from './adminBackend.web';
+import type { AdminBootstrap, AdminCategory, AdminCategoryCreate, AdminMenuCreate, AdminMenuItem, AdminOrder, AdminOrderDetails, AdminOrderPage, AdminShop, ShopStatus } from './adminBackend.web';
 import type { AdminSnapshot } from './adminBackend.web';
 import { invokeNativeCallable } from '../staff/nativeCallable';
+import { DEMO_SHOP_ID } from '../../config/shopIds';
+import { requireProductionShopId } from '../../config/shopIds';
 
 export function createAdminApi(uid: string) {
   const auth = getAuth();
+  const { NativeModules } = require('react-native') as typeof import('react-native');
+  const shopId = NativeModules.DesiiStage1Runtime != null ? DEMO_SHOP_ID : requireProductionShopId();
   if (auth.currentUser?.uid !== uid) throw new Error('Firebase identity differs from the signed-in session.');
   const call = async <T>(input: Record<string, unknown>): Promise<T> => {
     if (auth.currentUser?.uid !== uid) throw new Error('Your sign-in changed. Sign in again to continue.');
-    return invokeNativeCallable<T>('adminManage', { shopId: DEMO_ADMIN_SHOP_ID, ...input }, () => {
+    return invokeNativeCallable<T>('adminManage', { shopId, ...input }, () => {
       const user = auth.currentUser;
       return user ? { uid: user.uid, getIdToken: () => user.getIdToken() } : null;
     });
@@ -23,8 +27,18 @@ export function createAdminApi(uid: string) {
     menu: (item: AdminSnapshot<AdminMenuItem>, patch: Partial<Pick<AdminMenuItem, 'name' | 'description' | 'pricePaise' | 'available' | 'isVeg' | 'availabilityNote' | 'categoryId'>>) => call<AdminSnapshot<AdminMenuItem>>({ op: 'menu', itemId: item.id, expectedRevision: item.data.revision, patch }),
     menuCreate: (item: AdminMenuCreate) => call<AdminSnapshot<AdminMenuItem>>({ op: 'menuCreate', item }),
     category: (category: AdminSnapshot<AdminCategory>, patch: Partial<Pick<AdminCategory, 'name' | 'isActive'>>) => call<AdminSnapshot<AdminCategory>>({ op: 'category', categoryId: category.id, expectedUpdatedAt: category.data.updatedAt, patch }),
-    shop: (shop: AdminSnapshot<AdminShop>, patch: Partial<Pick<AdminShop, 'acceptsOrders' | 'deliveryEnabled' | 'shopLocation'>>) => call<AdminSnapshot<AdminShop>>({ op: 'shop', expectedUpdatedAt: shop.data.updatedAt, patch }),
+    categoryCreate: (category: AdminCategoryCreate) => call<AdminSnapshot<AdminCategory>>({ op: 'categoryCreate', category }),
+    shop: (shop: AdminSnapshot<AdminShop>, patch: Partial<Pick<AdminShop, 'acceptsOrders' | 'deliveryEnabled' | 'shopLocation' | 'deliveryZones'>>) => call<AdminSnapshot<AdminShop>>({ op: 'shop', expectedUpdatedAt: shop.data.updatedAt, patch }),
     pickupLifecycle: (orderId: string, status: 'collected' | 'cancelled') => call<{ order: AdminSnapshot<AdminOrder>; alreadyApplied: boolean }>({ op: 'pickupLifecycle', orderId, expectedStatus: 'awaiting_collection', status }),
     cancelDelivery: (orderId: string, expectedVersion: number) => call<{ order: AdminSnapshot<AdminOrder>; alreadyApplied: boolean }>({ op: 'deliveryCancel', orderId, expectedVersion }),
+    paymentLedger: (afterId: string | null = null) => invokeNativeCallable<{ payments: Array<Record<string, unknown>>; nextCursor: string | null; more: boolean }>('ownerPaymentLedger', { shopId, afterId }, () => {
+      const user = auth.currentUser; return user ? { uid: user.uid, getIdToken: () => user.getIdToken() } : null;
+    }),
+    reconcilePayment: (intentId: string) => invokeNativeCallable<Record<string, unknown>>('reconcileOwnerPayment', { shopId, intentId }, () => {
+      const user = auth.currentUser; return user ? { uid: user.uid, getIdToken: () => user.getIdToken() } : null;
+    }),
+    refundPayment: (intentId: string, amountPaise: number, idempotencyKey: string) => invokeNativeCallable<Record<string, unknown>>('requestPaymentRefund', { intentId, amountPaise, idempotencyKey }, () => {
+      const user = auth.currentUser; return user ? { uid: user.uid, getIdToken: () => user.getIdToken() } : null;
+    }),
   };
 }

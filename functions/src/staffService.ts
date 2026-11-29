@@ -3,6 +3,7 @@ import type { Firestore, Transaction } from 'firebase-admin/firestore';
 import type { Order, DeliveryStatus, ShopMembership } from '../../src/backend/types.ts';
 import { exact, id, integer, record, text, validateMembership, validateOrder } from '../../src/backend/validation.ts';
 import type { QuoteRequest } from './quoteService.ts';
+import { logOperationalFailure } from './safeLog.ts';
 
 const DELIVERY_NEXT: Partial<Record<DeliveryStatus, DeliveryStatus>> = {
   assigned: 'accepted', accepted: 'picked_up', picked_up: 'out_for_delivery', out_for_delivery: 'delivered',
@@ -42,7 +43,7 @@ async function stopPartnerLocations(db: Firestore, shopPath: string, staffUid: s
 }
 function snapshot(doc: { id: string; data(): unknown }) { return { id: doc.id, data: doc.data() }; }
 
-export function createStaffHandler(db: Firestore, getUser: (uid: string) => Promise<UserRecord>, now: () => unknown) {
+export function createStaffHandler(db: Firestore, getUser: (uid: string) => Promise<UserRecord>, now: () => unknown, options: { requirePaidOrders?: boolean } = {}) {
   return async (request: QuoteRequest): Promise<unknown> => {
     if (!request.auth?.uid) throw new HttpsError('unauthenticated', 'Sign in to access delivery operations.');
     let input: Record<string, unknown>, uid: string, shopId: string, op: string;
@@ -94,6 +95,7 @@ export function createStaffHandler(db: Firestore, getUser: (uid: string) => Prom
           const [doc, prior, location] = await Promise.all([tx.get(ref), tx.get(event), tx.get(locationRef)]);
           if (!doc.exists) throw new HttpsError('not-found', 'Assigned order is unavailable.');
           const order = doc.data() as Order; validateOrder(order);
+          if (options.requirePaidOrders && order.payment.status !== 'paid') throw new HttpsError('failed-precondition', 'Only verified paid orders can enter delivery.');
           const delivery = order.delivery;
           if (order.shopId !== shopId || order.fulfillment !== 'delivery' || !delivery || delivery.partnerUid !== uid) throw new HttpsError('permission-denied', 'This order is not assigned to your account.');
           const expected = input.expectedVersion as number, target = input.status as DeliveryStatus;
@@ -188,6 +190,7 @@ export function createStaffHandler(db: Firestore, getUser: (uid: string) => Prom
           validateStaff(staffDoc.data());
           const order = orderDoc.data() as Order; validateOrder(order);
           if (order.shopId !== shopId || order.fulfillment !== 'delivery' || order.status !== 'food_ready') throw new HttpsError('failed-precondition', 'Only ready delivery orders can be assigned.');
+          if (options.requirePaidOrders && order.payment.status !== 'paid') throw new HttpsError('failed-precondition', 'Only verified paid orders can be assigned.');
           let priorMember = null;
           if (order.delivery && order.delivery.status !== 'delivered') priorMember = await tx.get(db.doc(`${shopPath}/members/${order.delivery.partnerUid}`));
           if (order.delivery && order.delivery.status !== 'delivered' && priorMember?.exists) {
@@ -207,6 +210,7 @@ export function createStaffHandler(db: Firestore, getUser: (uid: string) => Prom
     } catch (error) {
       if (error instanceof HttpsError) throw error;
       if (!(error as { code?: unknown }).code) throw new HttpsError('invalid-argument', (error as Error).message);
+      logOperationalFailure('staff_operation_failed', error);
       throw new HttpsError('unavailable', 'Staff request failed. Refresh and retry.');
     }
   };

@@ -54,6 +54,18 @@
       { "fieldPath": "shopId", "order": "ASCENDING" },
       { "fieldPath": "fulfillment", "order": "ASCENDING" },
       { "fieldPath": "status", "order": "ASCENDING" }
+    ] },
+    { "collectionGroup": "paymentIntents", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "shopId", "order": "ASCENDING" },
+      { "fieldPath": "createdAt", "order": "DESCENDING" },
+      { "fieldPath": "__name__", "order": "ASCENDING" }
+    ] },
+    { "collectionGroup": "paymentRefunds", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "intentId", "order": "ASCENDING" },
+      { "fieldPath": "createdAt", "order": "DESCENDING" }
+    ] },
+    { "collectionGroup": "paymentRefunds", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "providerRefundId", "order": "ASCENDING" }
     ] }
   ],
   "fieldOverrides": [
@@ -63,6 +75,8 @@
     { "collectionGroup": "customerOtpRateLimits", "fieldPath": "expiresAt", "ttl": true, "indexes": [] },
     { "collectionGroup": "locationShares", "fieldPath": "expiresAt", "ttl": true, "indexes": [] },
     { "collectionGroup": "notificationOutbox", "fieldPath": "expiresAt", "ttl": true, "indexes": [] },
+    { "collectionGroup": "customerQuotes", "fieldPath": "expiresAt", "ttl": true, "indexes": [] },
+    { "collectionGroup": "serverRateLimits", "fieldPath": "expiresAt", "ttl": true, "indexes": [] },
     { "collectionGroup": "deliveries", "fieldPath": "expiresAt", "ttl": true, "indexes": [] }
   ]
 }

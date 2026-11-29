@@ -27,7 +27,7 @@ export function fixtureDocuments() {
     ['shops/shop-a/members/inactive-owner', { ...membership, active: false }],
     ['shops/shop-b/members/owner-b', membership],
     ['shops/shop-a/menuCategories/fixture-category', { name: 'Synthetic category', isActive: true, sortOrder: 0, imageAssetKey: 'fixture-image.jpg', createdAt: time, updatedAt: time }],
-    ['shops/shop-a/menuCategories/inactive', { name: 'Inactive', isActive: false, sortOrder: 1 }],
+    ['shops/shop-a/menuCategories/inactive', { name: 'Inactive', isActive: false, sortOrder: 1, imageAssetKey: 'fixture-image.jpg', createdAt: time, updatedAt: time }],
     ['shops/shop-a/menuItems/fixture-item', item],
     ['shops/shop-a/menuItems/unpublished', { ...item, published: false, sortOrder: 1 }],
     ['users/customer-a', profile], ['users/customer-b', profile],

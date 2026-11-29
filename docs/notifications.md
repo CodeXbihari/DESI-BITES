@@ -5,15 +5,17 @@
 Native Android/iOS users can opt in from Profile → Order Notifications. The
 screen explains the data use before requesting operating-system permission.
 Customer order updates and delivery assignment alerts have separate preferences;
-both default to off. Push registration is disabled in mock and local customer
-emulator sessions. Web push is not implemented.
+both default to off. Web users can opt in from the same settings. Push
+registration is disabled in mock and local customer emulator sessions.
 
 The app requests the FCM registration token only after opt-in, sends it with the
 Firebase ID token to `notificationManage`, and never submits a notification
 event or recipient UID. The callable takes the UID from verified Firebase Auth,
 hashes the token for its server-only document key, and associates the token with
-one account at a time. Token refresh replaces the association. Logout removes
-the server association before Firebase sign-out and deletes the local FCM token.
+one account at a time. Native token refresh replaces the association; Web
+refreshes the token on sign-in and when notification settings are opened. Logout
+removes all server associations for that account before Firebase sign-out and
+deletes the local FCM token.
 If the server cannot confirm removal, logout stays signed in and reports the
 error so the device is not silently left registered.
 
@@ -38,6 +40,14 @@ assignment changed/cancelled alerts. A pickup order cannot emit a staff delivery
 assignment event and is rejected again by dispatch authorization if malformed
 data reaches the outbox.
 
+Foreground, background and cold-start notification taps now carry a validated
+event audience and order ID into app navigation. Customer notifications open
+the authenticated customer's order details; staff notifications open the
+delivery dashboard and highlight the assignment. The backend remains the
+authority for order access, so an unrelated or stale order still fails its
+server-side customer/staff authorization. Runtime tap behavior remains part of
+the physical-device and browser verification checklist.
+
 Exactly-once delivery cannot be guaranteed across an FCM success followed by a
 process crash before the receipt write. Event IDs and receipt leases make normal
 trigger retries idempotent; a lease that expires after an ambiguous network
@@ -56,6 +66,20 @@ safe and non-sensitive if shown more than once.
 - Test foreground display, background delivery, app termination, permission
   denial, token refresh, and logout on a real device.
 
+## Web setup
+
+- Set `EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID` to the matching Firebase Web
+  app messaging sender ID and `EXPO_PUBLIC_FIREBASE_VAPID_KEY` to the public Web
+  Push certificate key from Firebase Console. These are public client values;
+  never put a private VAPID key in the web app.
+- Deploy Hosting from an approved release so `public/firebase-messaging-sw.js`
+  is served from the site root. FCM web push needs a secure HTTPS origin and a
+  browser that supports the Push API and service workers. The user grants browser
+  notification permission only after enabling a preference.
+- Keep the service-worker script fresh: Hosting sends `no-cache` for this file.
+  Test foreground, background, closed-tab delivery, permission denial, account
+  switching, token refresh, and logout in the separate web test milestone.
+
 ## iOS setup
 
 - Register the iOS bundle ID and include the matching `GoogleService-Info.plist`.
@@ -72,8 +96,8 @@ safe and non-sensitive if shown more than once.
 The notification callable and Firestore triggers are source code only; they were
 not deployed. Production notifications require a separately approved Functions
 deployment, a production-ready order backend/rules review, App Check and abuse
-controls, Firebase Messaging enabled for the project, and the Android/iOS
-configuration above. The native preference UI will show a setup error until
+controls, Firebase Messaging enabled for the project, and the platform
+configuration above. The preference UI will show a setup error until
 `notificationManage` is available. No production Firebase resources were
 changed here.
 
@@ -81,6 +105,9 @@ changed here.
 
 - Unit coverage: `functions/tests/notificationService.test.mjs` and
   `tests/notificationCallable.test.mjs`.
+- Dispatcher tests verify stable-event deduplication, suppression in emulator
+  mode, removal of invalid tokens, and a transient FCM failure followed by a
+  successful retry that is not resent on a duplicate invocation.
 - Rules and end-to-end coverage: `tests/emulator/firestoreRules.test.mjs` and
   `functions/tests/emulator/notification.test.mjs`.
 - The isolated integration runner is `npm run test:emulator:stage5`. It uses

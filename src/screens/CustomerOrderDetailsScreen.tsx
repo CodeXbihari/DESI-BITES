@@ -23,7 +23,7 @@ export function CustomerOrderDetailsScreen({ orderId, confirmation = false, onBa
     if (!order || order.data.fulfillment !== 'delivery' || !['picked_up', 'out_for_delivery'].includes(order.data.delivery?.status ?? '')) { setTracking(null); return () => { alive = false; }; }
     const refresh = async () => {
       try {
-        const module = Platform.OS === 'android' ? await import('../features/location/locationApi.native') : await import('../features/location/locationApi.web');
+        const module = Platform.OS === 'web' ? await import('../features/location/locationApi.web') : await import('../features/location/locationApi.native');
         const result = await module.createLocationApi(order.data.customerUid).delivery(orderId);
         if (alive) setTracking({ location: result.location, shopLocation: result.shopLocation });
       } catch { if (alive) setTracking(null); }

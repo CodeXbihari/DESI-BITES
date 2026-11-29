@@ -13,13 +13,14 @@ export function NotificationSettings() {
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const canPush = !!user && !isMockAuth && !customerEmulatorEnabled() && (Platform.OS === 'android' || Platform.OS === 'ios');
+  const canPush = !!user && !isMockAuth && !customerEmulatorEnabled() && (Platform.OS === 'web' || Platform.OS === 'android' || Platform.OS === 'ios');
 
   useEffect(() => {
     if (!canPush) { setLoading(false); return; }
     let active = true;
     setLoading(true);
-    void import('../services/notifications.native').then(service => service.getNotificationPreferences()).then(value => { if (active) setPreferences(value); }).catch(() => {
+    const servicePromise = Platform.OS === 'web' ? import('../services/notifications.web') : import('../services/notifications.native');
+    void servicePromise.then(service => service.getNotificationPreferences()).then(value => { if (active) setPreferences(value); }).catch(() => {
       if (active) setError('Notification settings are not connected yet. Check Firebase Functions configuration.');
     }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
@@ -29,7 +30,7 @@ export function NotificationSettings() {
     if (!canPush || busy || loading) return;
     setBusy(true); setError(null);
     try {
-      const service = await import('../services/notifications.native');
+      const service = Platform.OS === 'web' ? await import('../services/notifications.web') : await import('../services/notifications.native');
       await service.saveNotificationPreferences(next);
       setPreferences(next);
     } catch (reason) {
@@ -52,7 +53,7 @@ export function NotificationSettings() {
       </View>
       {busy || loading ? <ActivityIndicator color={homeTheme.primary} /> : null}
     </> : <Text style={{ color: homeTheme.muted, fontSize: 11 }}>
-      Push notifications are available in a configured Android or iOS build after Firebase Functions, FCM and platform push credentials are set up.
+      Push notifications are available in a configured Web or Android build after Firebase Functions, FCM and platform push credentials are set up.
     </Text>}
     {error ? <Text accessibilityRole="alert" style={{ color: '#B42318', fontSize: 11 }}>{error}</Text> : null}
   </View>;

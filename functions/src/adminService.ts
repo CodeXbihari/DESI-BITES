@@ -1,10 +1,12 @@
+import { createHash } from 'node:crypto';
 import { HttpsError } from 'firebase-functions/v2/https';
 import { Timestamp } from 'firebase-admin/firestore';
 import type { Firestore, Transaction } from 'firebase-admin/firestore';
-import type { Entity, MenuCategory, MenuItem, Order, OrderStatus, Instant } from '../../src/backend/types.ts';
-import { exact, record, id, integer, instant, text, validateCategory, validateHistory, validateMembership, validateOrder, validateShop } from '../../src/backend/validation.ts';
+import type { Entity, MenuCategory, MenuItem, Order, OrderStatus, Instant, Shop } from '../../src/backend/types.ts';
+import { exact, record, id, integer, instant, text, validateCategory, validateDeliveryZones, validateHistory, validateMembership, validateOrder, validateShop } from '../../src/backend/validation.ts';
 import { normalize, menuEntity } from '../../src/backend/firestore/mappers.ts';
 import type { QuoteRequest } from './quoteService.ts';
+import { logOperationalFailure } from './safeLog.ts';
 
 const NEXT: Partial<Record<OrderStatus, OrderStatus>> = { placed: 'accepted', accepted: 'preparing', preparing: 'packed', packed: 'food_ready' };
 export function validateAdminTransition(from: OrderStatus, to: unknown): OrderStatus {
@@ -30,22 +32,28 @@ export function validateAdminMenuCreate(value: unknown) {
   if (typeof data.isVeg !== 'boolean' || typeof data.available !== 'boolean') throw new Error('Invalid menu item state.');
   return data as { name: string; description: string; pricePaise: number; availabilityNote: string; isVeg: boolean; available: boolean; categoryId: string };
 }
+export function validateAdminCategoryCreate(value: unknown) {
+  const data = exact(value, ['name', 'imageAssetKey']);
+  text(data.name, 1, 120); text(data.imageAssetKey, 1, 300);
+  return data as { name: string; imageAssetKey: string };
+}
 export function validateAdminShopPatch(value: unknown) {
   const patch = record(value), keys = Object.keys(patch);
-  if (!keys.length || keys.some(key => !['acceptsOrders', 'deliveryEnabled', 'shopLocation'].includes(key))) throw new Error('Invalid shop state.');
+  if (!keys.length || keys.some(key => !['acceptsOrders', 'deliveryEnabled', 'shopLocation', 'deliveryZones'].includes(key))) throw new Error('Invalid shop state.');
   for (const key of ['acceptsOrders', 'deliveryEnabled']) if (key in patch && typeof patch[key] !== 'boolean') throw new Error('Invalid shop state.');
   if ('shopLocation' in patch && patch.shopLocation !== null) {
     const point = exact(patch.shopLocation, ['latitude', 'longitude']);
     if (typeof point.latitude !== 'number' || !Number.isFinite(point.latitude) || point.latitude < -90 || point.latitude > 90
       || typeof point.longitude !== 'number' || !Number.isFinite(point.longitude) || point.longitude < -180 || point.longitude > 180) throw new Error('Invalid shop location.');
   }
-  return patch as { acceptsOrders?: boolean; deliveryEnabled?: boolean; shopLocation?: { latitude: number; longitude: number } | null };
+  if ('deliveryZones' in patch) validateDeliveryZones(patch.deliveryZones);
+  return patch as { acceptsOrders?: boolean; deliveryEnabled?: boolean; shopLocation?: { latitude: number; longitude: number } | null; deliveryZones?: import('../../src/backend/types.ts').DeliveryZone[] };
 }
 function snapshot(doc: { id: string; data(): unknown }) { return { id: doc.id, data: normalize(doc.data()) }; }
 function conflict(): never { throw new HttpsError('aborted', 'Data changed. Refresh before trying again.'); }
 function sameTime(a: unknown, b: unknown) { instant(a); instant(b); return (a as Instant).seconds === (b as Instant).seconds && (a as Instant).nanoseconds === (b as Instant).nanoseconds; }
 
-export function createAdminHandler(db: Firestore, customer: (uid: string) => Promise<{ displayName?: string | null; phoneNumber?: string | null }>) {
+export function createAdminHandler(db: Firestore, customer: (uid: string) => Promise<{ displayName?: string | null; phoneNumber?: string | null }>, options: { requirePaidOrders?: boolean } = {}) {
   return async (request: QuoteRequest): Promise<unknown> => {
     if (!request.auth?.uid) throw new HttpsError('unauthenticated', 'Sign in to access shop management.');
     let input: Record<string, unknown>, uid: string, shopId: string, op: string;
@@ -154,6 +162,7 @@ export function createAdminHandler(db: Firestore, customer: (uid: string) => Pro
           const [doc, previousEvent] = await Promise.all([tx.get(ref), tx.get(event)]);
           if (!doc.exists || doc.data()?.shopId !== shopId) throw new HttpsError('not-found', 'Order not found in this shop.');
           const order = normalize(doc.data()) as Order; validateOrder(order);
+          if (options.requirePaidOrders && toStatus !== 'rejected' && order.payment.status !== 'paid') throw new HttpsError('failed-precondition', 'Only a verified paid order can enter kitchen preparation.');
           if (previousEvent.exists) {
             const history = normalize(previousEvent.data()) as { actorUid: string; toStatus: string; statusVersion: number }; validateHistory(history);
             if (history.actorUid === uid && history.toStatus === toStatus && history.statusVersion === expected + 1) return { order: snapshot(doc), alreadyApplied: true };
@@ -249,6 +258,41 @@ export function createAdminHandler(db: Firestore, customer: (uid: string) => Pro
           return { id: itemRef.id, data: normalize(data) };
         });
       }
+      if (op === 'categoryCreate') {
+        exact(input, ['op', 'shopId', 'category']);
+        const category = validateAdminCategoryCreate(input.category);
+        const normalizedName = category.name.trim().normalize('NFKC').toLocaleLowerCase('en-IN');
+        const categoryId = `cat-${createHash('sha256').update(normalizedName).digest('hex')}`;
+        const shopRef = db.doc(shopPath), categoryRef = db.doc(`${shopPath}/menuCategories/${categoryId}`);
+        return await db.runTransaction(async tx => {
+          await authorize(tx);
+          const [shopDoc, categories] = await Promise.all([
+            tx.get(shopRef), tx.get(db.collection(`${shopPath}/menuCategories`)),
+          ]);
+          if (!shopDoc.exists) throw new HttpsError('not-found', 'Shop not found.');
+          const shop = normalize(shopDoc.data()) as { menuVersion: number };
+          validateShop(normalize(shopDoc.data()));
+          const existing = categories.docs.map(doc => ({ id: doc.id, data: normalize(doc.data()) as MenuCategory }));
+          existing.forEach(item => validateCategory(item.data));
+          if (existing.some(item => item.data.name.trim().normalize('NFKC').toLocaleLowerCase('en-IN') === normalizedName)) {
+            throw new HttpsError('already-exists', 'A menu category with this name already exists.');
+          }
+          if (!existing.some(item => item.data.imageAssetKey === category.imageAssetKey)) {
+            throw new HttpsError('failed-precondition', 'Choose an image mapping already used by this shop.');
+          }
+          const sortOrder = existing.reduce((highest, item) => Math.max(highest, item.data.sortOrder), -1) + 1;
+          integer(sortOrder); integer(shop.menuVersion + 1, 1);
+          const now = Timestamp.now();
+          const data: MenuCategory = { name: category.name.trim(), sortOrder, isActive: true,
+            imageAssetKey: category.imageAssetKey, createdAt: now, updatedAt: now };
+          validateCategory(normalize(data));
+          // A deterministic, server-generated document ID prevents concurrent
+          // duplicate names from creating separate documents.
+          tx.create(categoryRef, data);
+          tx.update(shopRef, { menuVersion: shop.menuVersion + 1, updatedAt: now });
+          return { id: categoryRef.id, data: normalize(data) };
+        });
+      }
       if (op === 'menu' || op === 'category' || op === 'shop') {
         if (op === 'menu') exact(input, ['op', 'shopId', 'itemId', 'expectedRevision', 'patch']);
         else if (op === 'category') exact(input, ['op', 'shopId', 'categoryId', 'expectedUpdatedAt', 'patch']);
@@ -265,11 +309,17 @@ export function createAdminHandler(db: Firestore, customer: (uid: string) => Pro
           await authorize(tx);
           const shopRef = db.doc(shopPath), shopDoc = await tx.get(shopRef);
           if (!shopDoc.exists) throw new HttpsError('not-found', 'Shop not found.');
-          const shop = normalize(shopDoc.data()) as { menuVersion: number; updatedAt: Instant }; validateShop(shop);
+          const shop = normalize(shopDoc.data()) as Shop; validateShop(shop);
           const ref = op === 'shop' ? shopRef : db.doc(`${shopPath}/${op === 'menu' ? 'menuItems' : 'menuCategories'}/${id(op === 'menu' ? input.itemId : input.categoryId)}`);
           const doc = op === 'shop' ? shopDoc : await tx.get(ref);
           if (!doc.exists) throw new HttpsError('not-found', 'Existing catalog record required.');
           const current = normalize(doc.data()) as Record<string, unknown>;
+          if (op === 'shop' && patch.deliveryEnabled === true) {
+            const zones = (patch.deliveryZones ?? shop.deliveryZones ?? []) as import('../../src/backend/types.ts').DeliveryZone[];
+            if (!shop.fulfillmentOptions.includes('delivery') || !zones.some(zone => zone.isActive)) {
+              throw new HttpsError('failed-precondition', 'Configure at least one active delivery zone before enabling delivery.');
+            }
+          }
           if (op === 'menu') {
             menuEntity(doc.id, current);
             if (current.revision !== input.expectedRevision) conflict();
@@ -292,6 +342,7 @@ export function createAdminHandler(db: Firestore, customer: (uid: string) => Pro
       if (error instanceof HttpsError) throw error;
       // Request validation errors remain distinct from transient SDK failures.
       if (!(error as { code?: unknown }).code) throw new HttpsError('invalid-argument', (error as Error).message);
+      logOperationalFailure('owner_operation_failed', error);
       throw new HttpsError('unavailable', 'Shop management request failed. Refresh and retry.');
     }
   };

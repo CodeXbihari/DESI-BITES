@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Emulator-only Stage 4 quote callable and domain foundation.",
+  "description": "Desi Bites production and emulator Cloud Functions backend.",
   "main": "lib/functions/src/index.js",
   "engines": { "node": "24" },
   "scripts": {

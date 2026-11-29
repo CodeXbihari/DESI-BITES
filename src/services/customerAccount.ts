@@ -68,7 +68,7 @@ export function createCustomerAccountSession(
     identity();
     if (!binding) binding = await loadBinding();
     identity();
-    if (!['demo', 'emulator'].includes(binding.repository.kind)) throw new Error('Unsupported customer repository.');
+    if (!['demo', 'emulator', 'production'].includes(binding.repository.kind)) throw new Error('Unsupported customer repository.');
     const [profile, addresses] = await Promise.all([binding.repository.profile.get(), binding.repository.addresses.list()]);
     identity();
     if (profile) {

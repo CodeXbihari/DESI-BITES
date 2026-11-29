@@ -9,6 +9,7 @@ import { startCustomerMenuRequest, type CustomerMenuSnapshot } from '../services
 
 interface MenuState extends CustomerMenuSnapshot {
   retry: () => void;
+  shopId: string;
 }
 const Context = createContext<MenuState | null>(null);
 
@@ -18,10 +19,10 @@ export function CustomerMenuProvider({ children, repository, shopId = DEMO_MENU_
   children: React.ReactNode; repository?: CustomerMenuRepository; shopId?: string;
 }) {
   const [attempt, setAttempt] = useState(0);
-  const [state, setState] = useState<Omit<MenuState, 'retry'>>({ items: [], loading: true, error: null, source: repository?.kind ?? 'demo' });
+  const [state, setState] = useState<Omit<MenuState, 'retry' | 'shopId'>>({ items: [], loading: true, error: null, source: repository?.kind ?? 'demo' });
   useEffect(() => {
     return startCustomerMenuRequest(async () => {
-      if (!__DEV__) throw new Error('Customer menu integration currently supports development demo/emulator mode only.');
+      if (!__DEV__ && !repository) throw new Error('A production Firebase menu repository is required in release builds.');
       const selected = repository ?? await createRepositories({ authMode: 'mock', platform: Platform.OS === 'android' ? 'android' : 'web', demoMenu: catalogMenuSeed(catalog) });
       const [items, shopState] = await Promise.all([loadCustomerMenu(selected, shopId, key => {
         if (!Object.hasOwn(MENU_IMAGES, key)) throw new Error(`Unknown bundled menu image: ${key}`);
@@ -47,7 +48,7 @@ export function CustomerMenuProvider({ children, repository, shopId = DEMO_MENU_
     const timer = setInterval(() => { void refreshShop(); }, 10_000);
     return () => { active = false; clearInterval(timer); };
   }, [repository, shopId, state.menuVersion]);
-  return <Context.Provider value={{ ...state, retry: () => setAttempt(value => value + 1) }}>{children}</Context.Provider>;
+  return <Context.Provider value={{ ...state, shopId, retry: () => setAttempt(value => value + 1) }}>{children}</Context.Provider>;
 }
 
 export function useCustomerMenu() {

@@ -20,7 +20,7 @@ export function ForegroundLocationShare({ uid, orderId, kind, enabled = true, es
   const watch = useCallback(async () => {
     const permission = await Location.requestForegroundPermissionsAsync();
     if (!permission.granted) { setMessage('Location permission was not granted. Nothing was shared.'); return; }
-    const module = Platform.OS === 'android' ? await import('./locationApi.native') : await import('./locationApi.web');
+    const module = Platform.OS === 'web' ? await import('./locationApi.web') : await import('./locationApi.native');
     api.current ??= module.createLocationApi(uid);
     if (!active.current) {
       await api.current.start(orderId, kind, true, estimatedPickupAt);
@@ -46,7 +46,7 @@ export function ForegroundLocationShare({ uid, orderId, kind, enabled = true, es
     let alive = true;
     void (async () => {
       try {
-        const module = Platform.OS === 'android' ? await import('./locationApi.native') : await import('./locationApi.web');
+        const module = Platform.OS === 'web' ? await import('./locationApi.web') : await import('./locationApi.native');
         if (!alive) return;
         api.current = module.createLocationApi(uid);
         const session = await api.current.mine(orderId, kind);

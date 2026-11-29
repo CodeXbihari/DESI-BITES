@@ -10,6 +10,10 @@ web-build/
 # Native builds
 android/
 ios/
+*.apk
+*.aab
+*.ipa
+coverage/
 
 # Logs
 npm-debug.*
@@ -34,3 +38,14 @@ ui-debug.log*
 !.env.example
 google-services.json
 GoogleService-Info.plist
+
+# Private credentials and signing material (never checkpoint these files).
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+serviceAccount*.json
+*-service-account*.json
+firebase-adminsdk*.json

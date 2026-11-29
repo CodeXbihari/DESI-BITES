@@ -10,7 +10,7 @@ export interface GeoLocation { latitude: number; longitude: number }
 
 export interface Shop extends AuditFields {
   name: string;
-  contactEmail: string;
+  contactEmail?: string;
   currency: 'INR';
   timezone: 'Asia/Kolkata';
   acceptsOrders: boolean;
@@ -18,6 +18,16 @@ export interface Shop extends AuditFields {
   shopLocation?: GeoLocation | null;
   fulfillmentOptions: Fulfillment[];
   menuVersion: number;
+  deliveryZones?: DeliveryZone[];
+}
+export interface DeliveryZone {
+  id: string;
+  name: string;
+  pincodes: string[];
+  feePaise: number;
+  freeDeliveryThresholdPaise: number | null;
+  minimumOrderPaise: number | null;
+  isActive: boolean;
 }
 export interface MenuCategory extends AuditFields {
   name: string;
@@ -72,7 +82,7 @@ interface OrderBase extends AuditFields {
   totalPaise: number;
   status: OrderStatus;
   statusVersion: number;
-  payment: { status: 'unpaid' };
+  payment: { status: 'unpaid' | 'pending' | 'paid' | 'failed' | 'refunded' };
   delivery?: DeliveryAssignment | null;
   estimatedPickupAt?: Instant;
   pickupStatus?: PickupStatus;

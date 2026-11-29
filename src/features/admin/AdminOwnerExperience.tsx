@@ -1,21 +1,23 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, Alert, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { homeTheme as theme } from '../../theme/homeTheme';
 import { AdminButton, AdminEmptyState, AdminMetric, AdminPanel, AdminStatusPill } from './components/AdminUI';
-import { createAdminApi, type AdminBootstrap, type AdminCategory, type AdminEntity, type AdminMenuCreate, type AdminMenuItem, type AdminOrder, type AdminOrderDetails, type AdminOrderPage, type ShopStatus } from './adminBackend.web';
-import { createStaffApi, type StaffMember } from '../staff/staffApi.web';
+import type { createAdminApi as CreateAdminApi, AdminBootstrap, AdminCategory, AdminCategoryCreate, AdminEntity, AdminMenuCreate, AdminMenuItem, AdminOrder, AdminOrderDetails, AdminOrderPage, ShopStatus } from './adminBackend.web';
+import type { createStaffApi as CreateStaffApi, StaffMember } from '../staff/staffApi.web';
 import { StaffManagementScreen } from '../staff/StaffManagementScreen';
 import { LiveLocationAdminScreen } from './LiveLocationAdminScreen';
 
-type Api = ReturnType<typeof createAdminApi>;
-type Page = 'dashboard' | 'orders' | 'menu' | 'categories' | 'settings' | 'team' | 'locations';
+type Api = ReturnType<typeof CreateAdminApi>;
+type StaffApi = ReturnType<typeof CreateStaffApi>;
+type Page = 'dashboard' | 'orders' | 'menu' | 'categories' | 'settings' | 'team' | 'locations' | 'payments';
 const tabs: Array<{ id: Page; label: string; icon: React.ComponentProps<typeof Ionicons>['name'] }> = [
   { id: 'dashboard', label: 'Overview', icon: 'grid-outline' }, { id: 'orders', label: 'Orders', icon: 'receipt-outline' },
   { id: 'menu', label: 'Menu', icon: 'restaurant-outline' }, { id: 'categories', label: 'Categories', icon: 'pricetags-outline' },
   { id: 'settings', label: 'Orders setting', icon: 'settings-outline' }, { id: 'team', label: 'Staff', icon: 'people-outline' },
   { id: 'locations', label: 'Live locations', icon: 'navigate-outline' },
+  { id: 'payments', label: 'Payments', icon: 'card-outline' },
 ];
 const statuses: Array<'all' | ShopStatus> = ['all', 'placed', 'accepted', 'preparing', 'packed', 'food_ready', 'completed', 'rejected', 'cancelled'];
 const nextStatus: Partial<Record<ShopStatus, ShopStatus>> = { accepted: 'preparing', preparing: 'packed', packed: 'food_ready' };
@@ -29,9 +31,10 @@ const parsePricePaise = (value: string) => {
 };
 const date = (instant: { seconds: number }) => new Date(instant.seconds * 1000).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
 
-export function AdminOwnerExperience({ uid, onExit, adminApi, staffApi: providedStaffApi }: { uid: string; onExit: () => void; adminApi?: Api; staffApi?: ReturnType<typeof createStaffApi> }) {
-  const api = useMemo(() => adminApi ?? createAdminApi(uid), [adminApi, uid]);
-  const staffApi = useMemo(() => providedStaffApi ?? createStaffApi(uid), [providedStaffApi, uid]);
+export function AdminOwnerExperience({ uid, onExit, adminApi, staffApi: providedStaffApi }: { uid: string; onExit: () => void; adminApi?: Api; staffApi?: StaffApi }) {
+  const [api, setApi] = useState<Api | null>(adminApi ?? null);
+  const [staffApi, setStaffApi] = useState<StaffApi | null>(providedStaffApi ?? null);
+  const [clientRetry, setClientRetry] = useState(0);
   const [page, setPage] = useState<Page>('dashboard');
   const [bootstrap, setBootstrap] = useState<AdminBootstrap | null>(null);
   const [orderPage, setOrderPage] = useState<AdminOrderPage>({ orders: [], more: false });
@@ -50,36 +53,65 @@ export function AdminOwnerExperience({ uid, onExit, adminApi, staffApi: provided
   const [search, setSearch] = useState('');
   const [team, setTeam] = useState<StaffMember[]>([]);
   const [teamError, setTeamError] = useState<string | null>(null);
+  const [paymentRows, setPaymentRows] = useState<Array<Record<string, any>>>([]);
+  const [paymentCursor, setPaymentCursor] = useState<string | null>(null);
+  const [paymentMore, setPaymentMore] = useState(false);
+  const [refundAmounts, setRefundAmounts] = useState<Record<string, string>>({});
+  const [refundKeys, setRefundKeys] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    let active = true;
+    setApi(adminApi ?? null);
+    setStaffApi(providedStaffApi ?? null);
+    if (adminApi && providedStaffApi) return () => { active = false; };
+    const modules = Platform.OS === 'web'
+      ? Promise.all([import('./adminBackend.web'), import('../staff/staffApi.web')])
+      : Promise.all([import('./adminBackend.native'), import('../staff/staffApi.native')]);
+    void modules.then(([adminModule, staffModule]) => {
+      if (!active) return;
+      try {
+        setApi(adminApi ?? adminModule.createAdminApi(uid));
+        setStaffApi(providedStaffApi ?? staffModule.createStaffApi(uid));
+      } catch (cause) {
+        setError(message(cause)); setAccessChecked(true); setBusy(false);
+      }
+    }).catch(cause => {
+      if (active) { setError(message(cause)); setAccessChecked(true); setBusy(false); }
+    });
+    return () => { active = false; };
+  }, [uid, adminApi, providedStaffApi, clientRetry]);
 
   const load = useCallback(async (refresh = false) => {
+    if (!api) return;
     refresh ? setRefreshing(true) : setBusy(true); setError(null);
     try {
       // This callable verifies the current UID's active owner membership before returning any shop data.
-      await api.access(); setAuthorized(true); setAccessChecked(true);
-      const [summary, orders] = await Promise.all([api.bootstrap('today'), api.orders(orderFilter, null)]);
+      await api!.access(); setAuthorized(true); setAccessChecked(true);
+      const [summary, orders] = await Promise.all([api!.bootstrap('today'), api!.orders(orderFilter, null)]);
       setBootstrap(summary); setOrderPage(orders);
-      if (detail) setDetail(await api.order(detail.order.id));
+      if (detail) setDetail(await api!.order(detail.order.id));
     } catch (cause) { setError(message(cause)); setAuthorized(false); setAccessChecked(true); }
     finally { setBusy(false); setRefreshing(false); }
   }, [api, orderFilter]);
   useEffect(() => { void load(); }, [load]);
   const loadTeam = useCallback(async () => {
-    try { const result = await staffApi.team(); setTeam(result.members); setTeamError(null); }
+    if (!staffApi) return;
+    try { const result = await staffApi!.team(); setTeam(result.members); setTeamError(null); }
     catch (cause) { setTeamError(message(cause)); }
   }, [staffApi]);
   useEffect(() => { if (authorized && page === 'team') void loadTeam(); }, [authorized, page, loadTeam]);
   useEffect(() => {
-    if (!authorized) return;
+    if (!authorized || !api) return;
     const timer = setInterval(() => { void load(true); }, 15_000);
     return () => clearInterval(timer);
-  }, [authorized, load]);
+  }, [authorized, load, api]);
 
   async function perform(key: string, action: () => Promise<unknown>, reload = true) {
     setSaving(key); setActionError(null);
     try {
       await action();
-      if (key === 'status' && detail) setDetail(await api.order(detail.order.id));
-      if ((key === 'pickup-lifecycle' || key === 'delivery-cancel') && detail) setDetail(await api.order(detail.order.id));
+      if (key === 'status' && detail) setDetail(await api!.order(detail.order.id));
+      if ((key === 'pickup-lifecycle' || key === 'delivery-cancel') && detail) setDetail(await api!.order(detail.order.id));
       if (reload) await load(true);
     }
     catch (cause) { setActionError(message(cause)); }
@@ -87,20 +119,20 @@ export function AdminOwnerExperience({ uid, onExit, adminApi, staffApi: provided
   }
   async function openOrder(orderId: string) {
     setSaving('order-detail'); setActionError(null);
-    try { setDetail(await api.order(orderId)); }
+    try { setDetail(await api!.order(orderId)); }
     catch (cause) { setActionError(message(cause)); }
     finally { setSaving(null); }
   }
   async function loadMoreOrders() {
     const last = orderPage.orders.at(-1); if (!last || !orderPage.more || saving) return;
     setSaving('orders-page'); setActionError(null);
-    try { const next = await api.orders(orderFilter, last.id); setOrderPage(current => ({ ...next, orders: [...current.orders, ...next.orders] })); }
+    try { const next = await api!.orders(orderFilter, last.id); setOrderPage(current => ({ ...next, orders: [...current.orders, ...next.orders] })); }
     catch (cause) { setActionError(message(cause)); }
     finally { setSaving(null); }
   }
   async function openCustomerHistory(customerUid: string) {
     setHistoryUid(customerUid); setHistoryOrders([]); setHistoryMore(false); setSaving('customer-history'); setActionError(null);
-    try { const result = await api.customerOrders(customerUid); setHistoryOrders(result.orders); setHistoryMore(result.more); }
+    try { const result = await api!.customerOrders(customerUid); setHistoryOrders(result.orders); setHistoryMore(result.more); }
     catch (cause) { setActionError(message(cause)); }
     finally { setSaving(null); }
   }
@@ -108,7 +140,7 @@ export function AdminOwnerExperience({ uid, onExit, adminApi, staffApi: provided
     if (!historyUid || !historyMore || saving) return;
     const last = historyOrders.at(-1); if (!last) return;
     setSaving('customer-history'); setActionError(null);
-    try { const result = await api.customerOrders(historyUid, last.id); setHistoryOrders(current => [...current, ...result.orders]); setHistoryMore(result.more); }
+    try { const result = await api!.customerOrders(historyUid, last.id); setHistoryOrders(current => [...current, ...result.orders]); setHistoryMore(result.more); }
     catch (cause) { setActionError(message(cause)); }
     finally { setSaving(null); }
   }
@@ -117,7 +149,45 @@ export function AdminOwnerExperience({ uid, onExit, adminApi, staffApi: provided
     const after = detail.history.at(-1)?.data.statusVersion;
     if (after === undefined) return;
     setSaving('history-page'); setActionError(null);
-    try { const next = await api.order(detail.order.id, after); setDetail(current => current ? { ...next, history: [...current.history, ...next.history] } : next); }
+    try { const next = await api!.order(detail.order.id, after); setDetail(current => current ? { ...next, history: [...current.history, ...next.history] } : next); }
+    catch (cause) { setActionError(message(cause)); }
+    finally { setSaving(null); }
+  }
+  async function loadPayments(afterId: string | null = null, append = false) {
+    if (!api) return;
+    setSaving('payments'); setActionError(null);
+    try {
+      const page = await api.paymentLedger(afterId);
+      setPaymentRows(current => append ? [...current, ...page.payments] : page.payments);
+      setPaymentCursor(page.nextCursor); setPaymentMore(page.more);
+    } catch (cause) { setActionError(message(cause)); }
+    finally { setSaving(null); }
+  }
+  async function confirmRefund(amountPaise: number, paymentId: string) {
+    const messageText = `Request a Razorpay refund of ${rupees(amountPaise)}? This action cannot be undone.`;
+    if (Platform.OS === 'web') return typeof window !== 'undefined' && window.confirm(messageText);
+    return await new Promise<boolean>(resolve => Alert.alert('Confirm refund', messageText, [
+      { text: 'Keep payment', style: 'cancel', onPress: () => resolve(false) },
+      { text: 'Refund', style: 'destructive', onPress: () => resolve(true) },
+    ], { cancelable: true, onDismiss: () => resolve(false) }));
+  }
+  async function refundOwnerPayment(payment: Record<string, any>) {
+    const intentId = String(payment.id ?? ''), amountPaise = parsePricePaise(refundAmounts[intentId] ?? '');
+    if (!intentId || amountPaise === null) { setActionError('Enter a positive refund amount with at most two decimal places.'); return; }
+    if (!await confirmRefund(amountPaise, intentId)) return;
+    const idempotencyKey = refundKeys[intentId] ?? `${Date.now()}-${Math.random().toString(36).slice(2, 14)}`;
+    setRefundKeys(current => ({ ...current, [intentId]: idempotencyKey }));
+    setSaving(`refund-${intentId}`); setActionError(null);
+    try {
+      await api!.refundPayment(intentId, amountPaise, idempotencyKey);
+      setRefundKeys(current => { const next = { ...current }; delete next[intentId]; return next; });
+      await loadPayments(null);
+    } catch (cause) { setActionError(message(cause)); }
+    finally { setSaving(null); }
+  }
+  async function reconcileOwnerPayment(intentId: string) {
+    setSaving(`reconcile-${intentId}`); setActionError(null);
+    try { await api!.reconcilePayment(intentId); await loadPayments(null); }
     catch (cause) { setActionError(message(cause)); }
     finally { setSaving(null); }
   }
@@ -126,6 +196,13 @@ export function AdminOwnerExperience({ uid, onExit, adminApi, staffApi: provided
   const filteredCategories = bootstrap?.categories.filter(item => item.data.name.toLowerCase().includes(search.toLowerCase())) ?? [];
   const filteredOrders = orderPage.orders;
 
+  if (!api || !staffApi) return <SafeAreaView style={styles.safe}><View style={styles.center}>
+    {busy && !error ? <><ActivityIndicator color={theme.primary} /><Text style={styles.muted}>Connecting to shop services…</Text></>
+      : <><Text style={styles.bold}>Shop services are unavailable</Text><Text style={styles.muted}>{error ?? 'The configured backend client could not be loaded.'}</Text>
+        <AdminButton label="Retry" onPress={() => { setError(null); setAccessChecked(false); setBusy(true); setClientRetry(value => value + 1); }} />
+        <AdminButton label="Back to customer app" onPress={onExit} /></>}
+  </View></SafeAreaView>;
+
   if (!authorized) return <SafeAreaView style={styles.safe}><View style={styles.center}>{!accessChecked ? <><ActivityIndicator color={theme.primary} /><Text style={styles.muted}>Verifying shop owner access…</Text></> : <><Text style={styles.bold}>Owner access required</Text><Text style={styles.muted}>{error ?? 'This account is not an active owner for this shop.'}</Text>{error && !error.includes('not an active owner') ? <AdminButton label="Retry" onPress={() => void load(true)} /> : null}<AdminButton label="Back to customer app" onPress={onExit} /></>}</View></SafeAreaView>;
 
   return <SafeAreaView style={styles.safe}>
@@ -133,22 +210,24 @@ export function AdminOwnerExperience({ uid, onExit, adminApi, staffApi: provided
       <View style={styles.brand}><View style={styles.brandIcon}><Ionicons name="restaurant" size={20} color="#FFF" /></View><View><Text style={styles.brandTitle}>DESI BITES</Text><Text style={styles.brandSub}>{bootstrap?.shop.data.name ?? 'Shop management'} · OWNER</Text></View></View>
       <View style={styles.headerActions}><Text style={styles.secure}><Ionicons name="shield-checkmark" size={13} color="#477444" /> Server verified</Text><Pressable accessibilityRole="button" onPress={onExit} style={styles.exit}><Ionicons name="arrow-back" size={15} color={theme.primary} /><Text style={styles.exitText}>Customer app</Text></Pressable></View>
     </View>
-    <View style={styles.nav}>{tabs.map(tab => <Pressable key={tab.id} onPress={() => { setPage(tab.id); setDetail(null); setHistoryUid(null); }} accessibilityRole="button" accessibilityState={{ selected: page === tab.id }} style={[styles.navItem, page === tab.id && styles.navSelected]}><Ionicons name={tab.icon} size={16} color={page === tab.id ? theme.primary : theme.muted} /><Text style={[styles.navText, page === tab.id && styles.navTextSelected]}>{tab.label}</Text></Pressable>)}<Pressable accessibilityRole="button" accessibilityLabel="Refresh Admin data" onPress={() => void load(true)} style={styles.refresh}><Ionicons name="refresh" size={17} color={theme.primary} /></Pressable></View>
+    <View style={styles.nav}>{tabs.map(tab => <Pressable key={tab.id} onPress={() => { setPage(tab.id); setDetail(null); setHistoryUid(null); if (tab.id === 'payments') void loadPayments(null); }} accessibilityRole="button" accessibilityState={{ selected: page === tab.id }} style={[styles.navItem, page === tab.id && styles.navSelected]}><Ionicons name={tab.icon} size={16} color={page === tab.id ? theme.primary : theme.muted} /><Text style={[styles.navText, page === tab.id && styles.navTextSelected]}>{tab.label}</Text></Pressable>)}<Pressable accessibilityRole="button" accessibilityLabel="Refresh Admin data" onPress={() => page === 'payments' ? void loadPayments(null) : void load(true)} style={styles.refresh}><Ionicons name="refresh" size={17} color={theme.primary} /></Pressable></View>
     {error ? <View style={styles.error}><Text style={styles.errorText}>{error}</Text><AdminButton label="Retry" onPress={() => void load(true)} compact /></View> : null}
     {actionError ? <Pressable onPress={() => setActionError(null)} style={styles.actionError}><Text style={styles.errorText}>{actionError}</Text><Text style={styles.dismiss}>Dismiss</Text></Pressable> : null}
     {busy && !bootstrap ? <View style={styles.center}><ActivityIndicator color={theme.primary} /><Text style={styles.muted}>Loading shop data…</Text></View> : !bootstrap ? <View style={styles.center}><Text style={styles.muted}>Shop data is unavailable.</Text><AdminButton label="Retry" onPress={() => void load(true)} /></View> : <ScrollView key={`${page}-${detail?.order.id ?? ''}-${historyUid ?? ''}`} style={styles.scroll} contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void load(true)} tintColor={theme.primary} />}>
-      {detail ? <OrderDetails detail={detail} saving={saving} onBack={() => setDetail(null)} onChange={status => void perform('status', () => api.status(detail.order.id, detail.order.data.statusVersion, status))} onPickupLifecycle={status => void perform('pickup-lifecycle', () => api.pickupLifecycle(detail.order.id, status))} onCancelDelivery={() => void perform('delivery-cancel', () => api.cancelDelivery(detail.order.id, detail.order.data.delivery?.statusVersion ?? 0))} onHistory={openCustomerHistory} onMoreHistory={loadMoreHistory} />
+      {detail ? <OrderDetails detail={detail} saving={saving} onBack={() => setDetail(null)} onChange={status => void perform('status', () => api!.status(detail.order.id, detail.order.data.statusVersion, status))} onPickupLifecycle={status => void perform('pickup-lifecycle', () => api!.pickupLifecycle(detail.order.id, status))} onCancelDelivery={() => void perform('delivery-cancel', () => api!.cancelDelivery(detail.order.id, detail.order.data.delivery?.statusVersion ?? 0))} onHistory={openCustomerHistory} onMoreHistory={loadMoreHistory} />
         : historyUid ? <CustomerHistory uid={historyUid} orders={historyOrders} onBack={() => setHistoryUid(null)} onOpen={openOrder} saving={saving} more={historyMore} onMore={loadMoreCustomerHistory} />
         : page === 'dashboard' ? <Dashboard bootstrap={bootstrap} orders={filteredOrders} onOpen={openOrder} onPage={setPage} />
         : page === 'orders' ? <Orders orders={filteredOrders} filter={orderFilter} onFilter={value => { setOrderFilter(value); setOrderPage({ orders: [], more: false }); }} onOpen={openOrder} onMore={loadMoreOrders} more={orderPage.more} saving={saving} onHistory={openCustomerHistory} />
         : page === 'menu' ? <Menu items={filteredMenu} categories={bootstrap.categories} search={search} setSearch={setSearch} saving={saving}
-          onCreate={item => void perform('menu-create', () => api.menuCreate(item))}
-          onPatch={(item, patch) => void perform(item.id, () => api.menu(item, patch))} />
-        : page === 'categories' ? <Categories items={filteredCategories} search={search} setSearch={setSearch} saving={saving} onPatch={(item, patch) => void perform(item.id, () => api.category(item, patch))} />
+          onCreate={item => void perform('menu-create', () => api!.menuCreate(item))}
+          onPatch={(item, patch) => void perform(item.id, () => api!.menu(item, patch))} />
+        : page === 'categories' ? <Categories items={filteredCategories} allCategories={bootstrap.categories} search={search} setSearch={setSearch} saving={saving} onCreate={category => void perform('category-create', () => api!.categoryCreate(category))} onPatch={(item, patch) => void perform(item.id, () => api!.category(item, patch))} />
         : page === 'team' ? <>{teamError ? <View style={styles.error}><Text style={styles.errorText}>{teamError}</Text><AdminButton label="Retry" compact onPress={() => void loadTeam()} /></View> : null}<StaffManagementScreen api={staffApi} members={team} orders={orderPage.orders} onRefresh={() => { void loadTeam(); void load(true); }} /></>
         : page === 'locations' ? <LiveLocationAdminScreen uid={uid} />
-        : <Settings bootstrap={bootstrap} saving={saving} onToggle={(key, value) => void perform('shop', async () => { const saved = await api.shop(bootstrap.shop, { [key]: value }); setBootstrap(current => current ? { ...current, shop: saved } : current); })}
-          onSaveLocation={location => void perform('shop', async () => { const saved = await api.shop(bootstrap.shop, { shopLocation: location }); setBootstrap(current => current ? { ...current, shop: saved } : current); })} />}
+        : page === 'payments' ? <Payments rows={paymentRows} saving={saving} more={paymentMore} onMore={() => paymentCursor && void loadPayments(paymentCursor, true)} onReconcile={reconcileOwnerPayment} onRefund={refundOwnerPayment} refundAmounts={refundAmounts} setRefundAmounts={setRefundAmounts} />
+        : <Settings bootstrap={bootstrap} saving={saving} onToggle={(key, value) => void perform('shop', async () => { const saved = await api!.shop(bootstrap.shop, { [key]: value }); setBootstrap(current => current ? { ...current, shop: saved } : current); })}
+          onSaveLocation={location => void perform('shop', async () => { const saved = await api!.shop(bootstrap.shop, { shopLocation: location }); setBootstrap(current => current ? { ...current, shop: saved } : current); })}
+          onSaveZones={zones => void perform('shop', async () => { const saved = await api!.shop(bootstrap.shop, { deliveryZones: zones }); setBootstrap(current => current ? { ...current, shop: saved } : current); })} />}
     </ScrollView>}
   </SafeAreaView>;
 }
@@ -167,7 +246,7 @@ function Dashboard({ bootstrap, orders, onOpen, onPage }: { bootstrap: AdminBoot
 }
 
 function Orders({ orders, filter, onFilter, onOpen, onMore, more, saving, onHistory }: { orders: AdminEntity<AdminOrder>[]; filter: 'all' | ShopStatus; onFilter: (status: 'all' | ShopStatus) => void; onOpen: (id: string) => void; onMore: () => void; more: boolean; saving: string | null; onHistory: (uid: string) => void }) {
-  return <><Title title="Orders" subtitle="Every status remains unpaid until a verified payment integration exists." /><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>{statuses.map(status => <Pressable key={status} onPress={() => onFilter(status)} style={[styles.filter, filter === status && styles.filterActive]}><Text style={[styles.filterText, filter === status && styles.filterTextActive]}>{status === 'all' ? 'All orders' : labelStatus(status)}</Text></Pressable>)}</ScrollView>{orders.length ? orders.map(item => <OrderRow key={item.id} item={item} onPress={() => onOpen(item.id)} customerAction={() => onHistory(item.data.customerUid)} />) : <AdminPanel><AdminEmptyState title="No matching orders" detail="Choose another status or refresh when new orders arrive." /></AdminPanel>}{more ? <AdminButton label={saving === 'orders-page' ? 'Loading…' : 'Load more orders'} disabled={Boolean(saving)} onPress={onMore} /> : null}</>;
+  return <><Title title="Orders" subtitle="Production kitchen actions require verified payment." /><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>{statuses.map(status => <Pressable key={status} onPress={() => onFilter(status)} style={[styles.filter, filter === status && styles.filterActive]}><Text style={[styles.filterText, filter === status && styles.filterTextActive]}>{status === 'all' ? 'All orders' : labelStatus(status)}</Text></Pressable>)}</ScrollView>{orders.length ? orders.map(item => <OrderRow key={item.id} item={item} onPress={() => onOpen(item.id)} customerAction={() => onHistory(item.data.customerUid)} />) : <AdminPanel><AdminEmptyState title="No matching orders" detail="Choose another status or refresh when new orders arrive." /></AdminPanel>}{more ? <AdminButton label={saving === 'orders-page' ? 'Loading…' : 'Load more orders'} disabled={Boolean(saving)} onPress={onMore} /> : null}</>;
 }
 
 function OrderRow({ item, onPress, customerAction }: { item: AdminEntity<AdminOrder>; onPress: () => void; customerAction?: () => void }) {
@@ -175,16 +254,41 @@ function OrderRow({ item, onPress, customerAction }: { item: AdminEntity<AdminOr
   const pill = order.status === 'placed' ? 'new' : order.status === 'food_ready' ? 'ready' : order.status === 'completed' ? 'completed'
     : order.status === 'rejected' || order.status === 'cancelled' ? 'cancelled'
       : order.status === 'packed' ? 'preparing' : order.status;
-  return <Pressable onPress={onPress} style={styles.orderRow} accessibilityRole="button"><View style={styles.orderMain}><Text style={styles.bold}>#{item.id}</Text><Text style={styles.muted}>{date(order.createdAt)} · {order.items.reduce((sum, line) => sum + line.quantity, 0)} items</Text><Text style={styles.body}>{order.fulfillment === 'delivery' ? `${order.addressSnapshot?.area}, ${order.addressSnapshot?.city}` : 'Pickup'} · Payment unpaid</Text></View><View style={styles.orderSide}><AdminStatusPill status={pill} label={labelStatus(order.status)} /><Text style={styles.bold}>{rupees(order.totalPaise)}</Text>{customerAction ? <Pressable onPress={event => { event.stopPropagation(); customerAction(); }}><Text style={styles.link}>Customer history</Text></Pressable> : null}</View></Pressable>;
+  return <Pressable onPress={onPress} style={styles.orderRow} accessibilityRole="button"><View style={styles.orderMain}><Text style={styles.bold}>#{item.id}</Text><Text style={styles.muted}>{date(order.createdAt)} · {order.items.reduce((sum, line) => sum + line.quantity, 0)} items</Text><Text style={styles.body}>{order.fulfillment === 'delivery' ? `${order.addressSnapshot?.area}, ${order.addressSnapshot?.city}` : 'Pickup'} · Payment {order.payment.status}</Text></View><View style={styles.orderSide}><AdminStatusPill status={pill} label={labelStatus(order.status)} /><Text style={styles.bold}>{rupees(order.totalPaise)}</Text>{customerAction ? <Pressable onPress={event => { event.stopPropagation(); customerAction(); }}><Text style={styles.link}>Customer history</Text></Pressable> : null}</View></Pressable>;
 }
 
 function OrderDetails({ detail, saving, onBack, onChange, onPickupLifecycle, onCancelDelivery, onHistory, onMoreHistory }: { detail: AdminOrderDetails; saving: string | null; onBack: () => void; onChange: (status: ShopStatus) => void; onPickupLifecycle: (status: 'collected' | 'cancelled') => void; onCancelDelivery: () => void; onHistory: (uid: string) => void; onMoreHistory: () => void }) {
   const order = detail.order.data, next = nextStatus[order.status];
-  return <><AdminButton label="Back to orders" onPress={onBack} compact /><Title title={`Order #${detail.order.id}`} subtitle={`${date(order.createdAt)} · ${order.fulfillment === 'delivery' ? 'Delivery' : 'Pickup'}`} /><AdminPanel><View style={styles.detailHead}><Text style={styles.bold}>Order status</Text><Text style={styles.bold}>{labelStatus(order.status)}</Text></View>{order.status === 'placed' ? <View style={styles.editRow}><AdminButton label="Accept order" disabled={Boolean(saving)} onPress={() => onChange('accepted')} tone="primary" /><AdminButton label="Reject order" disabled={Boolean(saving)} onPress={() => onChange('rejected')} /></View> : null}{next ? <AdminButton label={`Move to ${labelStatus(next)}`} disabled={Boolean(saving)} onPress={() => onChange(next)} tone="primary" /> : null}{order.status === 'food_ready' && order.fulfillment === 'pickup' && (order.pickupStatus ?? 'awaiting_collection') === 'awaiting_collection' ? <AdminButton label="Mark collected" disabled={Boolean(saving)} onPress={() => onPickupLifecycle('collected')} tone="primary" /> : null}{order.fulfillment === 'delivery' && order.delivery && !['delivered', 'cancelled'].includes(order.delivery.status) && order.status !== 'cancelled' ? <AdminButton label="Cancel delivery" disabled={Boolean(saving)} onPress={onCancelDelivery} /> : null}{order.fulfillment === 'pickup' && order.status !== 'completed' && order.status !== 'rejected' && order.status !== 'cancelled' ? <AdminButton label="Cancel pickup" disabled={Boolean(saving)} onPress={() => onPickupLifecycle('cancelled')} /> : null}<Text style={styles.note}>{order.fulfillment === 'pickup' ? `Pickup ${labelStatus(order.pickupStatus ?? 'awaiting_collection')}. ` : order.delivery ? `Delivery ${labelStatus(order.delivery.status)}. ` : ''}Status changes are recorded with a server timestamp. Payment is unpaid.</Text></AdminPanel><Section title="Items" />{order.items.map((line, index) => <View key={`${line.menuItemId}-${index}`} style={styles.line}><Text style={styles.body}>{line.quantity} × {line.nameSnapshot}</Text><Text style={styles.bold}>{rupees(line.lineTotalPaise)}</Text></View>)}<AdminPanel><View style={styles.line}><Text style={styles.body}>Subtotal</Text><Text style={styles.body}>{rupees(order.subtotalPaise)}</Text></View><View style={styles.line}><Text style={styles.body}>Discount</Text><Text style={styles.body}>−{rupees(order.discountPaise)}</Text></View><View style={styles.line}><Text style={styles.body}>Delivery fee</Text><Text style={styles.body}>{rupees(order.deliveryFeePaise)}</Text></View><View style={styles.line}><Text style={styles.bold}>Total · Unpaid</Text><Text style={styles.bold}>{rupees(order.totalPaise)}</Text></View></AdminPanel>{order.fulfillment === 'delivery' && order.addressSnapshot ? <AdminPanel><Text style={styles.bold}>Delivery address</Text><Text style={styles.body}>{order.addressSnapshot.addressLine}, {order.addressSnapshot.area}, {order.addressSnapshot.city} {order.addressSnapshot.pincode}</Text><Text style={styles.note}>{order.addressSnapshot.deliveryInstructions}</Text></AdminPanel> : null}<Section title="Customer" /><AdminPanel><Text style={styles.bold}>{detail.customer.displayName ?? 'Customer'}</Text><Text style={styles.body}>{detail.customer.phoneNumber ?? 'Phone unavailable'}</Text><AdminButton label="View customer order history" onPress={() => onHistory(order.customerUid)} compact /></AdminPanel><Section title="Status history" />{detail.history.length ? detail.history.map(event => <View key={event.id} style={styles.historyRow}><Text style={styles.bold}>{event.data.fromStatus ? labelStatus(event.data.fromStatus) : 'Order created'} → {labelStatus(event.data.toStatus)}</Text><Text style={styles.muted}>{date(event.data.createdAt)} · {event.data.actorRole}</Text></View>) : <Text style={styles.body}>No status history returned.</Text>}{detail.more ? <AdminButton label={saving === 'history-page' ? 'Loading history…' : 'Load more history'} disabled={Boolean(saving)} onPress={onMoreHistory} compact /> : null}</>;
+  return <><AdminButton label="Back to orders" onPress={onBack} compact /><Title title={`Order #${detail.order.id}`} subtitle={`${date(order.createdAt)} · ${order.fulfillment === 'delivery' ? 'Delivery' : 'Pickup'}`} /><AdminPanel><View style={styles.detailHead}><Text style={styles.bold}>Order status</Text><Text style={styles.bold}>{labelStatus(order.status)}</Text></View>{order.status === 'placed' ? <View style={styles.editRow}><AdminButton label="Accept order" disabled={Boolean(saving)} onPress={() => onChange('accepted')} tone="primary" /><AdminButton label="Reject order" disabled={Boolean(saving)} onPress={() => onChange('rejected')} /></View> : null}{next ? <AdminButton label={`Move to ${labelStatus(next)}`} disabled={Boolean(saving)} onPress={() => onChange(next)} tone="primary" /> : null}{order.status === 'food_ready' && order.fulfillment === 'pickup' && (order.pickupStatus ?? 'awaiting_collection') === 'awaiting_collection' ? <AdminButton label="Mark collected" disabled={Boolean(saving)} onPress={() => onPickupLifecycle('collected')} tone="primary" /> : null}{order.fulfillment === 'delivery' && order.delivery && !['delivered', 'cancelled'].includes(order.delivery.status) && order.status !== 'cancelled' ? <AdminButton label="Cancel delivery" disabled={Boolean(saving)} onPress={onCancelDelivery} /> : null}{order.fulfillment === 'pickup' && order.status !== 'completed' && order.status !== 'rejected' && order.status !== 'cancelled' ? <AdminButton label="Cancel pickup" disabled={Boolean(saving)} onPress={() => onPickupLifecycle('cancelled')} /> : null}<Text style={styles.note}>{order.fulfillment === 'pickup' ? `Pickup ${labelStatus(order.pickupStatus ?? 'awaiting_collection')}. ` : order.delivery ? `Delivery ${labelStatus(order.delivery.status)}. ` : ''}Status changes are recorded with a server timestamp. Payment: {order.payment.status}.</Text></AdminPanel><Section title="Items" />{order.items.map((line, index) => <View key={`${line.menuItemId}-${index}`} style={styles.line}><Text style={styles.body}>{line.quantity} × {line.nameSnapshot}</Text><Text style={styles.bold}>{rupees(line.lineTotalPaise)}</Text></View>)}<AdminPanel><View style={styles.line}><Text style={styles.body}>Subtotal</Text><Text style={styles.body}>{rupees(order.subtotalPaise)}</Text></View><View style={styles.line}><Text style={styles.body}>Discount</Text><Text style={styles.body}>−{rupees(order.discountPaise)}</Text></View><View style={styles.line}><Text style={styles.body}>Delivery fee</Text><Text style={styles.body}>{rupees(order.deliveryFeePaise)}</Text></View><View style={styles.line}><Text style={styles.bold}>Total · {order.payment.status}</Text><Text style={styles.bold}>{rupees(order.totalPaise)}</Text></View></AdminPanel>{order.fulfillment === 'delivery' && order.addressSnapshot ? <AdminPanel><Text style={styles.bold}>Delivery address</Text><Text style={styles.body}>{order.addressSnapshot.addressLine}, {order.addressSnapshot.area}, {order.addressSnapshot.city} {order.addressSnapshot.pincode}</Text><Text style={styles.note}>{order.addressSnapshot.deliveryInstructions}</Text></AdminPanel> : null}<Section title="Customer" /><AdminPanel><Text style={styles.bold}>{detail.customer.displayName ?? 'Customer'}</Text><Text style={styles.body}>{detail.customer.phoneNumber ?? 'Phone unavailable'}</Text><AdminButton label="View customer order history" onPress={() => onHistory(order.customerUid)} compact /></AdminPanel><Section title="Status history" />{detail.history.length ? detail.history.map(event => <View key={event.id} style={styles.historyRow}><Text style={styles.bold}>{event.data.fromStatus ? labelStatus(event.data.fromStatus) : 'Order created'} → {labelStatus(event.data.toStatus)}</Text><Text style={styles.muted}>{date(event.data.createdAt)} · {event.data.actorRole}</Text></View>) : <Text style={styles.body}>No status history returned.</Text>}{detail.more ? <AdminButton label={saving === 'history-page' ? 'Loading history…' : 'Load more history'} disabled={Boolean(saving)} onPress={onMoreHistory} compact /> : null}</>;
 }
 
 function CustomerHistory({ uid, orders, onBack, onOpen, saving, more, onMore }: { uid: string; orders: AdminEntity<AdminOrder>[]; onBack: () => void; onOpen: (id: string) => void; saving: string | null; more: boolean; onMore: () => void }) {
   return <><AdminButton label="Back to order" onPress={onBack} compact /><Title title="Customer order history" subtitle={`Customer ${uid}`} />{orders.length ? orders.map(item => <OrderRow key={item.id} item={item} onPress={() => onOpen(item.id)} />) : saving ? <ActivityIndicator color={theme.primary} /> : <AdminPanel><AdminEmptyState title="No order history" detail="No orders were found for this customer." /></AdminPanel>}{more ? <AdminButton label="Load more history" disabled={Boolean(saving)} onPress={onMore} compact /> : null}</>;
+}
+
+function Payments({ rows, saving, more, onMore, onReconcile, onRefund, refundAmounts, setRefundAmounts }: {
+  rows: Array<Record<string, any>>; saving: string | null; more: boolean; onMore: () => void;
+  onReconcile: (intentId: string) => void; onRefund: (payment: Record<string, any>) => void;
+  refundAmounts: Record<string, string>; setRefundAmounts: React.Dispatch<React.SetStateAction<Record<string, string>>>;
+}) {
+  return <><Title title="Payment ledger" subtitle="Server-recorded Razorpay transactions, webhook/reconciliation state, and refund history." />
+    <Text style={styles.note}>Refunds are sent to Razorpay only after confirmation. Pending refunds reserve their amount until provider confirmation; retry a pending refund using its existing idempotency key.</Text>
+    {!rows.length ? <AdminPanel>{saving === 'payments' ? <ActivityIndicator color={theme.primary} /> : <AdminEmptyState title="No payment records" detail="Verified and pending payment intents for this shop will appear here." />}</AdminPanel> : rows.map(payment => {
+      const intentId = String(payment.id ?? ''), amount = Number(payment.amountPaise ?? 0), refunded = Number(payment.refundedAmountPaise ?? 0), reserved = Number(payment.reservedRefundAmountPaise ?? 0);
+      const remaining = Math.max(0, amount - refunded - reserved), refunds = Array.isArray(payment.refunds) ? payment.refunds as Array<Record<string, any>> : [];
+      return <AdminPanel key={intentId}>
+        <View style={styles.line}><Text style={styles.bold}>Payment {String(payment.providerPaymentId ?? payment.providerOrderId ?? intentId)}</Text><AdminStatusPill status={String(payment.status ?? 'pending') as any} /></View>
+        <Text style={styles.body}>Order {String(payment.orderId ?? 'not placed')} · {String(payment.providerId ?? 'provider unavailable')} · {payment.createdAt?.seconds ? date(payment.createdAt) : 'Date unavailable'}</Text>
+        <View style={styles.line}><Text style={styles.body}>Captured amount</Text><Text style={styles.bold}>{rupees(amount)} {String(payment.currency ?? '')}</Text></View>
+        <View style={styles.line}><Text style={styles.body}>Refunded · reserved · remaining</Text><Text style={styles.body}>{rupees(refunded)} · {rupees(reserved)} · {rupees(remaining)}</Text></View>
+        <Text style={styles.note}>Intent {intentId} · provider order {String(payment.providerOrderId ?? 'pending')} · provider payment {String(payment.providerPaymentId ?? 'pending')}</Text>
+        {refunds.length ? <><Text style={styles.bold}>Refund history</Text>{refunds.map(refund => <Text key={String(refund.id)} style={styles.note}>{rupees(Number(refund.amountPaise ?? 0))} · {String(refund.status)} · {String(refund.providerRefundId ?? 'provider reference pending')}</Text>)}</> : null}
+        <View style={styles.editRow}><TextInput value={refundAmounts[intentId] ?? (remaining ? (remaining / 100).toFixed(2) : '0.00')} onChangeText={value => setRefundAmounts(current => ({ ...current, [intentId]: value }))} keyboardType="decimal-pad" accessibilityLabel={`Refund amount for ${intentId}`} placeholder="Refund amount in ₹" style={[styles.search, styles.priceInput]} />
+          <AdminButton label={saving === `refund-${intentId}` ? 'Submitting refund…' : 'Refund amount'} tone="danger" compact disabled={saving !== null || payment.status !== 'paid' || remaining <= 0 || parsePricePaise(refundAmounts[intentId] ?? (remaining / 100).toFixed(2)) === null} onPress={() => onRefund(payment)} />
+          <AdminButton label={saving === `reconcile-${intentId}` ? 'Checking…' : 'Reconcile'} compact disabled={saving !== null} onPress={() => onReconcile(intentId)} />
+        </View>
+      </AdminPanel>;
+    })}{more ? <AdminButton label={saving === 'payments' ? 'Loading…' : 'Load more payments'} disabled={Boolean(saving)} onPress={onMore} compact /> : null}</>;
 }
 
 type MenuPatch = Partial<Pick<AdminMenuItem, 'name' | 'description' | 'pricePaise' | 'available' | 'isVeg' | 'availabilityNote' | 'categoryId'>>;
@@ -217,8 +321,16 @@ function MenuRow({ item, categories, saving, onPatch }: { item: AdminEntity<Admi
   return <AdminPanel><TextInput value={name} onChangeText={setName} style={styles.search} accessibilityLabel={`Name for ${item.data.name}`} /><Text style={styles.note}>Item ID and photo mapping are preserved · revision {item.data.revision}</Text><View style={styles.editRow}><TextInput value={price} onChangeText={setPrice} keyboardType="decimal-pad" style={[styles.search, styles.priceInput]} accessibilityLabel={`Price for ${item.data.name}`} /><AdminButton label="Save price" disabled={saving} compact onPress={() => { const value = Number(price); if (Number.isFinite(value) && value > 0) onPatch({ pricePaise: Math.round(value * 100) }); }} /><View style={styles.toggle}><Text style={styles.body}>Available</Text><Switch value={item.data.available} disabled={saving} onValueChange={available => onPatch({ available })} /></View><View style={styles.toggle}><Text style={styles.body}>Vegetarian</Text><Switch value={item.data.isVeg} disabled={saving} onValueChange={isVeg => onPatch({ isVeg })} /></View></View><TextInput value={description} onChangeText={setDescription} multiline style={[styles.search, styles.description]} placeholder="Description" /><TextInput value={availabilityNote} onChangeText={setAvailabilityNote} style={[styles.search, { marginTop: 7 }]} placeholder="Availability note" /><Text style={styles.note}>Category</Text><View style={styles.editRow}>{categories.map(category => <Pressable key={category.id} disabled={saving || !category.data.isActive} onPress={() => setCategoryId(category.id)} style={[styles.filter, categoryId === category.id && styles.filterActive]}><Text style={[styles.filterText, categoryId === category.id && styles.filterTextActive]}>{category.data.name}</Text></Pressable>)}</View><AdminButton label="Save dish details" disabled={saving || (name === item.data.name && description === item.data.description && availabilityNote === item.data.availabilityNote && categoryId === item.data.categoryId)} compact onPress={() => onPatch({ name: name.trim(), description, availabilityNote, categoryId })} /></AdminPanel>;
 }
 
-function Categories({ items, search, setSearch, saving, onPatch }: { items: AdminBootstrap['categories']; search: string; setSearch: (value: string) => void; saving: string | null; onPatch: (item: AdminBootstrap['categories'][number], patch: CategoryPatch) => void }) {
-  return <><Title title="Categories" subtitle="Rename or activate existing categories. Create and delete are not enabled by this backend." /><TextInput value={search} onChangeText={setSearch} placeholder="Search categories" style={styles.search} />{items.length ? items.map(item => <CategoryRow key={item.id} item={item} saving={saving === item.id} onPatch={patch => onPatch(item, patch)} />) : <AdminPanel><AdminEmptyState title="No categories match" detail="Try a different search." /></AdminPanel>}</>;
+function Categories({ items, allCategories, search, setSearch, saving, onCreate, onPatch }: { items: AdminBootstrap['categories']; allCategories: AdminBootstrap['categories']; search: string; setSearch: (value: string) => void; saving: string | null; onCreate: (category: AdminCategoryCreate) => void; onPatch: (item: AdminBootstrap['categories'][number], patch: CategoryPatch) => void }) {
+  return <><Title title="Categories" subtitle="Create categories using an existing shop image mapping. Deactivate categories instead of deleting referenced menu data." /><CreateCategory categories={allCategories} saving={saving === 'category-create'} onCreate={onCreate} /><TextInput value={search} onChangeText={setSearch} placeholder="Search categories" style={styles.search} />{items.length ? items.map(item => <CategoryRow key={item.id} item={item} saving={saving === item.id} onPatch={patch => onPatch(item, patch)} />) : <AdminPanel><AdminEmptyState title="No categories match" detail="Try a different search." /></AdminPanel>}</>;
+}
+function CreateCategory({ categories, saving, onCreate }: { categories: AdminBootstrap['categories']; saving: boolean; onCreate: (category: AdminCategoryCreate) => void }) {
+  const [name, setName] = useState('');
+  const [sourceId, setSourceId] = useState('');
+  const sources = categories.filter(category => category.data.isActive);
+  useEffect(() => { if (!sources.some(category => category.id === sourceId)) setSourceId(sources[0]?.id ?? ''); }, [categories, sourceId]);
+  const source = sources.find(category => category.id === sourceId);
+  return <AdminPanel><Text style={styles.bold}>Add category</Text><TextInput value={name} onChangeText={setName} placeholder="Owner-approved category name" accessibilityLabel="New category name" maxLength={120} style={styles.search} /><Text style={styles.note}>Choose an existing active image mapping. The new category starts active; its menu items must be added separately.</Text><View style={styles.editRow}>{sources.map(category => <Pressable key={category.id} disabled={saving} accessibilityRole="button" accessibilityState={{ selected: category.id === sourceId }} onPress={() => setSourceId(category.id)} style={[styles.filter, category.id === sourceId && styles.filterActive]}><Text style={[styles.filterText, category.id === sourceId && styles.filterTextActive]}>{category.data.name}</Text></Pressable>)}</View><AdminButton label={saving ? 'Adding category…' : 'Add category'} disabled={saving || !name.trim() || !source} onPress={() => source && onCreate({ name: name.trim(), imageAssetKey: source.data.imageAssetKey })} tone="primary" /></AdminPanel>;
 }
 function CategoryRow({ item, saving, onPatch }: { item: AdminBootstrap['categories'][number]; saving: boolean; onPatch: (patch: CategoryPatch) => void }) {
   const [name, setName] = useState(item.data.name);
@@ -226,15 +338,21 @@ function CategoryRow({ item, saving, onPatch }: { item: AdminBootstrap['categori
   return <AdminPanel><TextInput value={name} onChangeText={setName} style={styles.search} accessibilityLabel={`Category name ${item.data.name}`} /><View style={styles.editRow}><Text style={styles.body}>Active</Text><Switch value={item.data.isActive} disabled={saving} onValueChange={isActive => onPatch({ isActive })} /><AdminButton label="Save name" compact disabled={saving || name.trim() === item.data.name} onPress={() => onPatch({ name: name.trim() })} /></View><Text style={styles.note}>Category image and sort order are preserved.</Text></AdminPanel>;
 }
 
-function Settings({ bootstrap, saving, onToggle, onSaveLocation }: { bootstrap: AdminBootstrap; saving: string | null; onToggle: (key: 'acceptsOrders' | 'deliveryEnabled', value: boolean) => void; onSaveLocation: (location: AdminBootstrap['shop']['data']['shopLocation']) => void }) {
+function Settings({ bootstrap, saving, onToggle, onSaveLocation, onSaveZones }: { bootstrap: AdminBootstrap; saving: string | null; onToggle: (key: 'acceptsOrders' | 'deliveryEnabled', value: boolean) => void; onSaveLocation: (location: AdminBootstrap['shop']['data']['shopLocation']) => void; onSaveZones: (zones: NonNullable<AdminBootstrap['shop']['data']['deliveryZones']>) => void }) {
   const [latitude, setLatitude] = useState(bootstrap.shop.data.shopLocation ? String(bootstrap.shop.data.shopLocation.latitude) : '');
   const [longitude, setLongitude] = useState(bootstrap.shop.data.shopLocation ? String(bootstrap.shop.data.shopLocation.longitude) : '');
+  const initialZones = JSON.stringify(bootstrap.shop.data.deliveryZones ?? [], null, 2);
+  const [zoneJson, setZoneJson] = useState(initialZones);
+  const [zoneError, setZoneError] = useState('');
+  const deliveryReady = bootstrap.shop.data.fulfillmentOptions.includes('delivery')
+    && (bootstrap.shop.data.deliveryZones ?? []).some(zone => zone.isActive);
   useEffect(() => { setLatitude(bootstrap.shop.data.shopLocation ? String(bootstrap.shop.data.shopLocation.latitude) : ''); setLongitude(bootstrap.shop.data.shopLocation ? String(bootstrap.shop.data.shopLocation.longitude) : ''); }, [bootstrap.shop.data.shopLocation]);
+  useEffect(() => { setZoneJson(JSON.stringify(bootstrap.shop.data.deliveryZones ?? [], null, 2)); }, [bootstrap.shop.data.deliveryZones]);
   const locationValid = latitude.trim() !== '' && longitude.trim() !== '' && Number.isFinite(Number(latitude)) && Number(latitude) >= -90 && Number(latitude) <= 90 && Number.isFinite(Number(longitude)) && Number(longitude) >= -180 && Number(longitude) <= 180;
   return <><Title title="Order availability" subtitle="Control new orders by fulfillment type." /><AdminPanel>
     <View style={styles.toggle}><View style={{ flex: 1 }}><Text style={styles.bold}>Accepting orders</Text><Text style={styles.note}>Turn off to stop all new orders. Existing orders remain active.</Text></View><Switch value={bootstrap.shop.data.acceptsOrders} disabled={saving === 'shop'} onValueChange={value => onToggle('acceptsOrders', value)} /></View>
-    <View style={styles.toggle}><View style={{ flex: 1 }}><Text style={styles.bold}>Delivery</Text><Text style={styles.note}>{bootstrap.shop.data.deliveryEnabled ? 'Delivery orders are available.' : 'Delivery is off. Pickup remains available; existing delivery orders continue.'}</Text></View><Switch accessibilityLabel="Delivery availability" value={bootstrap.shop.data.deliveryEnabled} disabled={saving === 'shop' || !bootstrap.shop.data.fulfillmentOptions.includes('delivery')} onValueChange={value => onToggle('deliveryEnabled', value)} /></View>
-  </AdminPanel><AdminPanel><Text style={styles.bold}>Shop map coordinates</Text><Text style={styles.note}>Enter coordinates verified by the shop owner. These appear to customers during active delivery tracking.</Text><TextInput value={latitude} onChangeText={setLatitude} keyboardType="decimal-pad" accessibilityLabel="Shop latitude" placeholder="Latitude" style={styles.search} /><TextInput value={longitude} onChangeText={setLongitude} keyboardType="decimal-pad" accessibilityLabel="Shop longitude" placeholder="Longitude" style={styles.search} /><AdminButton label={saving === 'shop' ? 'Saving…' : 'Save shop location'} compact disabled={!locationValid || saving === 'shop'} onPress={() => onSaveLocation({ latitude: Number(latitude), longitude: Number(longitude) })} /><AdminButton label="Clear shop location" compact disabled={!bootstrap.shop.data.shopLocation || saving === 'shop'} onPress={() => onSaveLocation(null)} /></AdminPanel><AdminPanel><Text style={styles.bold}>Shop details</Text><Text style={styles.body}>{bootstrap.shop.data.name}</Text><Text style={styles.body}>{bootstrap.shop.data.contactEmail}</Text><Text style={styles.note}>Fulfillment supported: {bootstrap.shop.data.fulfillmentOptions.join(', ')}.</Text></AdminPanel></>;
+    <View style={styles.toggle}><View style={{ flex: 1 }}><Text style={styles.bold}>Delivery</Text><Text style={styles.note}>{bootstrap.shop.data.deliveryEnabled ? 'Delivery orders are available.' : deliveryReady ? 'Delivery is off. Pickup remains available; existing delivery orders continue.' : 'Add and activate at least one complete delivery zone before enabling delivery.'}</Text></View><Switch accessibilityLabel="Delivery availability" value={bootstrap.shop.data.deliveryEnabled} disabled={saving === 'shop' || (!deliveryReady && !bootstrap.shop.data.deliveryEnabled)} onValueChange={value => onToggle('deliveryEnabled', value)} /></View>
+  </AdminPanel><AdminPanel><Text style={styles.bold}>Delivery service zones</Text><Text style={styles.note}>Only owner-entered active postal-code zones can be quoted. Enter the café-approved service pincodes, fee, minimum and free-delivery threshold. An empty list disables delivery quotations.</Text><TextInput value={zoneJson} onChangeText={value => { setZoneJson(value); setZoneError(''); }} multiline accessibilityLabel="Delivery zone configuration JSON" style={[styles.search, styles.description, { minHeight: 170 }]} autoCapitalize="none" autoCorrect={false} /><Text style={styles.note}>Each zone requires id, name, pincodes, feePaise, freeDeliveryThresholdPaise, minimumOrderPaise and isActive. Set threshold or minimum to null when not applicable; fee and all amounts are in paise.</Text>{zoneError ? <Text style={styles.errorText}>{zoneError}</Text> : null}<AdminButton label={saving === 'shop' ? 'Saving…' : 'Save delivery zones'} compact disabled={saving === 'shop'} onPress={() => { try { const parsed: unknown = JSON.parse(zoneJson); if (!Array.isArray(parsed)) throw new Error('Enter a JSON array of zones.'); onSaveZones(parsed as NonNullable<AdminBootstrap['shop']['data']['deliveryZones']>); } catch (cause) { setZoneError(cause instanceof Error ? cause.message : 'Invalid JSON.'); } }} /></AdminPanel><AdminPanel><Text style={styles.bold}>Shop map coordinates</Text><Text style={styles.note}>Enter coordinates verified by the shop owner. These appear to customers during active delivery tracking.</Text><TextInput value={latitude} onChangeText={setLatitude} keyboardType="decimal-pad" accessibilityLabel="Shop latitude" placeholder="Latitude" style={styles.search} /><TextInput value={longitude} onChangeText={setLongitude} keyboardType="decimal-pad" accessibilityLabel="Shop longitude" placeholder="Longitude" style={styles.search} /><AdminButton label={saving === 'shop' ? 'Saving…' : 'Save shop location'} compact disabled={!locationValid || saving === 'shop'} onPress={() => onSaveLocation({ latitude: Number(latitude), longitude: Number(longitude) })} /><AdminButton label="Clear shop location" compact disabled={!bootstrap.shop.data.shopLocation || saving === 'shop'} onPress={() => onSaveLocation(null)} /></AdminPanel><AdminPanel><Text style={styles.bold}>Shop details</Text><Text style={styles.body}>{bootstrap.shop.data.name}</Text>{bootstrap.shop.data.contactEmail ? <Text style={styles.body}>{bootstrap.shop.data.contactEmail}</Text> : null}<Text style={styles.note}>Fulfillment supported: {bootstrap.shop.data.fulfillmentOptions.join(', ')}.</Text></AdminPanel></>;
 }
 
 function Title({ title, subtitle }: { title: string; subtitle: string }) { return <View style={styles.title}><Text style={styles.eyebrow}>DESI BITES · SECURE ADMIN</Text><Text style={styles.titleText}>{title}</Text><Text style={styles.muted}>{subtitle}</Text></View>; }

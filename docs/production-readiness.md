@@ -1,4 +1,10 @@
-# Production readiness audit
+# Production readiness audit (historical)
+
+> This audit predates the production implementation pass. Its statements about
+> production Functions, ordering, delivery, and payment are no longer the current
+> code status. See [production-completion-checklist.md](./production-completion-checklist.md)
+> for the current implementation and owner setup requirements. This historical
+> audit is retained as a record of the prior baseline.
 
 Audit scope: current application code and checked-in Firebase configuration as
 of 2026-11-24. No Firebase Console resources or production data were changed.

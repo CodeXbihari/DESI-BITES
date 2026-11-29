@@ -22,7 +22,7 @@ export function StaffProvider({ children }: { children: React.ReactNode }) {
     try { const { NativeModules } = require('react-native') as typeof import('react-native'); requireNativeStage1(NativeModules.DesiiStage1Runtime); nativeEnabled = true; }
     catch { nativeEnabled = false; }
   }
-  const enabled = Boolean(uid && !isMockAuth && ((Platform.OS === 'web' && customerEmulatorEnabled()) || nativeEnabled));
+  const enabled = Boolean(uid && !isMockAuth && ((Platform.OS === 'web' && customerEmulatorEnabled()) || nativeEnabled || (typeof __DEV__ !== 'undefined' && !__DEV__)));
   const [api, setApi] = useState<ReturnType<typeof import('./staffApi.web').createStaffApi> | null>(null);
   const [account, setAccount] = useState<Account>();
   const [orders, setOrders] = useState<StaffOrder[]>([]);
@@ -31,7 +31,7 @@ export function StaffProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let active = true;
     setApi(null);
-    if (enabled) void (Platform.OS === 'android' ? import('./staffApi.native') : import('./staffApi.web')).then(module => {
+    if (enabled) void (Platform.OS === 'web' ? import('./staffApi.web') : import('./staffApi.native')).then(module => {
       if (active) { try { setApi(module.createStaffApi(uid)); } catch { setApi(null); } }
     }).catch(() => { if (active) setApi(null); });
     return () => { active = false; };

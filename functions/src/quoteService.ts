@@ -4,6 +4,7 @@ import { id } from '../../src/backend/validation.ts';
 import { menuEntity } from '../../src/backend/firestore/mappers.ts';
 import { buildDemoQuote, type TrustedDemoQuote, type TrustedQuoteContext } from './domain/quote.ts';
 import { validateSubmission, type OrderSubmission } from './domain/submission.ts';
+import { logOperationalFailure } from './safeLog.ts';
 
 export interface QuoteTransaction {
   get(path: string): Promise<unknown | null>;
@@ -46,7 +47,7 @@ function validateTrusted<T>(run: () => T): T {
 
 // Invoked only by onCall after its auth-token verification. Unit callers supply
 // auth explicitly; those tests do not establish token-verification coverage.
-export function createQuoteHandler(store: QuoteStore, clock: () => Instant) {
+export function createQuoteHandler(store: QuoteStore, clock: () => Instant, buildQuote: typeof buildDemoQuote = buildDemoQuote) {
   return async (request: QuoteRequest) => {
     if (!request.auth?.uid) throw new HttpsError('unauthenticated', 'Sign in to request a quote.');
     let customerUid: string;
@@ -57,7 +58,7 @@ export function createQuoteHandler(store: QuoteStore, clock: () => Instant) {
       const quoteId = store.newQuoteId();
       const quote = await store.transaction(async tx => {
         const context = await readQuoteContext(tx, customerUid, submission);
-        const result = validateTrusted(() => buildDemoQuote(submission, context, clock(), quoteId));
+        const result = validateTrusted(() => buildQuote(submission, context, clock(), quoteId));
         tx.createQuote(result);
         return result;
       });
@@ -68,6 +69,7 @@ export function createQuoteHandler(store: QuoteStore, clock: () => Instant) {
         items, currency, fulfillment, addressSnapshot, ...(estimatedPickupAt ? { estimatedPickupAt } : {}), ...(pickupStatus ? { pickupStatus } : {}), subtotalPaise, discountPaise, deliveryFeePaise, totalPaise };
     } catch (error) {
       if (error instanceof HttpsError) throw error;
+      logOperationalFailure('customer_quote_failed', error);
       throw new HttpsError('unavailable', 'Quote could not be saved. Retry requesting a quote.');
     }
   };

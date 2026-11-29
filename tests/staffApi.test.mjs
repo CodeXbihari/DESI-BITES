@@ -1,6 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createStaffApiForSession } from '../src/features/staff/staffApi.web.ts';
+import { staffPaymentStatusLabel } from '../src/features/staff/staffContracts.ts';
+
+test('delivery dashboard payment labels reflect trusted server payment states', () => {
+  assert.deepEqual(['unpaid', 'pending', 'paid', 'failed', 'refunded'].map(staffPaymentStatusLabel),
+    ['Unpaid', 'Payment pending', 'Paid', 'Payment failed', 'Refunded']);
+});
 
 test('staff API binds every delivery operation to the current Firebase identity and shop', async () => {
   let uid = 'staff-a'; const calls = [];

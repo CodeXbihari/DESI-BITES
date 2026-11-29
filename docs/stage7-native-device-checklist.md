@@ -47,9 +47,9 @@ requests or production Firebase data during this checklist.
   removes the current account's token. Do not send a push until an owner has
   approved a dedicated test project and test recipient.
 - [ ] With a safe test sender, check foreground display, background/system tray
-  display, process-killed delivery, tap behavior, duplicate suppression and
-  invalid-token cleanup. Notification tap routing to a specific order is not
-  currently implemented and must be recorded as a product gap.
+  display, process-killed delivery, tap routing to the related customer order
+  or highlighted staff assignment, duplicate suppression and invalid-token
+  cleanup. Tap routing is implemented but still needs runtime verification.
 - [ ] App Check development: use the debug provider only with a registered,
   non-production debug token kept private. Verify the request carries a token
   and the callable rejects missing/invalid tokens in a controlled non-production
@@ -76,9 +76,8 @@ requests or production Firebase data during this checklist.
   Confirm APNs registration, FCM token refresh and token ownership before any
   approved test push.
 - [ ] Repeat the customer, owner/staff, foreground/background notification,
-  notification permission, logout cleanup and invalid-token cases above on a
-  physical device. Test notification tap routing separately; it is not wired to
-  order navigation yet.
+  notification permission, logout cleanup, invalid-token cleanup and notification
+  tap routing cases above on a physical device.
 
 ## Current outcomes
 

@@ -1,5 +1,5 @@
 export type NotificationRequest =
-  | { op: 'register'; token: string; platform: 'android' | 'ios' }
+  | { op: 'register'; token: string; platform: 'android' | 'ios' | 'web' }
   | { op: 'unregister'; token: string }
   | { op: 'preferences'; preferences: { customerOrderUpdates: boolean; staffDeliveryAssignments: boolean } }
   | { op: 'getPreferences' };

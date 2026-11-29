@@ -12,7 +12,7 @@ import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { NavigationContainer } from '@react-navigation/native';
+import { createNavigationContainerRef, NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator, NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import { AuthProvider, useAuth } from './src/context/AuthContext';
@@ -42,6 +42,7 @@ import { CheckoutScreen } from './src/screens/CheckoutScreen';
 
 import { CartFloatingBar } from './src/components/CartFloatingBar';
 import { CartModal } from './src/components/CartModal';
+import { subscribeNotificationOpens } from './src/services/notificationOpen';
 
 const ONBOARDING_STORAGE_KEY = '@desi_onboarding_completed';
 
@@ -58,6 +59,7 @@ export type RootStackParamList = {
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
+const rootNavigationRef = createNavigationContainerRef<RootStackParamList>();
 
 type Tab = 'home' | 'orders' | 'reorder' | 'profile';
 
@@ -350,6 +352,20 @@ function AppContent() {
   const [isLoading, setIsLoading] = useState(true);
   const [hasCompletedOnboarding, setHasCompletedOnboarding] = useState(false);
   const [adminUid, setAdminUid] = useState<string | null>(null);
+  const [navigationReady, setNavigationReady] = useState(false);
+  const [customerNotificationOrderId, setCustomerNotificationOrderId] = useState<string | null>(null);
+  const [staffNotificationOrderId, setStaffNotificationOrderId] = useState<string | null>(null);
+
+  useEffect(() => subscribeNotificationOpens(target => {
+    if (target.audience === 'staff') setStaffNotificationOrderId(target.orderId);
+    else setCustomerNotificationOrderId(target.orderId);
+  }), []);
+
+  useEffect(() => {
+    if (!customerNotificationOrderId || !user || staff.account?.uid === user.uid || adminUid || !navigationReady || !rootNavigationRef.isReady()) return;
+    rootNavigationRef.navigate('OrderDetails', { orderId: customerNotificationOrderId });
+    setCustomerNotificationOrderId(null);
+  }, [customerNotificationOrderId, user?.uid, staff.account?.uid, adminUid, navigationReady]);
 
   useEffect(() => { setAdminUid(null); }, [user?.uid]);
 
@@ -373,7 +389,7 @@ function AppContent() {
   }
 
   if (staff.account && user?.uid === staff.account.uid) {
-    return <SafeAreaProvider><DeliveryDashboardScreen onLogout={() => { void logout().catch(error => Alert.alert('Sign out failed', authErrorMessage(error))); }} /></SafeAreaProvider>;
+    return <SafeAreaProvider><DeliveryDashboardScreen highlightOrderId={staffNotificationOrderId} onLogout={() => { void logout().catch(error => Alert.alert('Sign out failed', authErrorMessage(error))); }} /></SafeAreaProvider>;
   }
 
   return (
@@ -381,7 +397,7 @@ function AppContent() {
       <CustomerExperienceProviders>
         {adminUid && user?.uid === adminUid
           ? <AdminOwnerExperience uid={adminUid} onExit={() => setAdminUid(null)} />
-          : <NavigationContainer>
+          : <NavigationContainer ref={rootNavigationRef} onReady={() => setNavigationReady(true)}>
               <RootNavigator initialRoute={hasCompletedOnboarding ? 'Login' : 'Onboarding'} onOnboardingChange={setHasCompletedOnboarding} onOpenAdmin={() => { if (user && !isMockAuth) setAdminUid(user.uid); }} />
             </NavigationContainer>}
       </CustomerExperienceProviders>

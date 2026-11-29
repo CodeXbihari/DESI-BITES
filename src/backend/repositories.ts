@@ -2,7 +2,7 @@ import type { AddressInput, CustomerAddress, CustomerProfile, Entity, MenuCatego
 
 export interface Page { limit?: number; afterId?: string }
 export interface Repositories {
-  readonly kind: 'emulator' | 'demo';
+  readonly kind: 'emulator' | 'production' | 'demo';
   shop: { get(shopId: string): Promise<Entity<Shop> | null> };
   menu: {
     list(shopId: string, categoryId?: string): Promise<Array<Entity<MenuItem>>>;
@@ -25,5 +25,5 @@ export interface Repositories {
     forShop(shopId: string, page?: Page): Promise<Array<Entity<Order>>>;
     history(orderId: string): Promise<Array<Entity<OrderStatusHistory>>>;
   };
-  // No order/payment/history/membership mutation API in Stage 1.
+  // Order/payment writes remain server-owned in every environment.
 }

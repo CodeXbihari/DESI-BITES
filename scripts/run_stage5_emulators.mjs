@@ -54,6 +54,8 @@ const tests = [
   'functions/tests/emulator/staff.test.mjs',
   'functions/tests/emulator/location.test.mjs',
   'functions/tests/emulator/notification.test.mjs',
+  // Run production-rules checks last because the emulator loads rules per test environment.
+  'tests/emulator/productionRules.test.mjs',
 ];
 const testCommand = [process.execPath, '--experimental-strip-types', '--test', '--test-concurrency=1', ...tests].join(' ');
 const isolatedEnv = { ...process.env, CI: 'true', FIREBASE_CLI_DISABLE_TELEMETRY: '1', DESII_STAGE5_ISOLATED_TEST: '1',

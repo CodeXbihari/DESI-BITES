@@ -15,7 +15,7 @@ export interface TrustedQuoteContext {
 }
 export interface TrustedDemoQuote {
   id: string;
-  policyId: typeof TEST_ONLY_DEMO_POLICY_V1.id;
+  policyId: string;
   createdAt: Instant;
   expiresAt: Instant;
   consumedOrderId: string | null;
@@ -29,7 +29,7 @@ function compare(a: Instant, b: Instant): number {
   return a.seconds === b.seconds ? a.nanoseconds - b.nanoseconds : a.seconds - b.seconds;
 }
 
-export function buildDemoQuote(raw: unknown, context: TrustedQuoteContext, now: Instant, quoteId: string): TrustedDemoQuote {
+export function buildDemoQuote(raw: unknown, context: TrustedQuoteContext, now: Instant, quoteId: string, limits: { maxQuantityPerItem: number; maxTotalQuantity: number } = TEST_ONLY_DEMO_POLICY_V1): TrustedDemoQuote {
   const request = validateSubmission(raw);
   const customerUid = id(context.customerUid);
   id(quoteId); instant(now); validateShop(context.shop.data);
@@ -58,7 +58,7 @@ export function buildDemoQuote(raw: unknown, context: TrustedQuoteContext, now: 
     const item = menu.get(line.menuItemId);
     if (!item || !item.published || !item.available || !categories.get(item.categoryId)?.isActive) throw new Error('Menu item is unavailable.');
     quantityTotal += line.quantity;
-    if (line.quantity > TEST_ONLY_DEMO_POLICY_V1.maxQuantityPerItem || quantityTotal > TEST_ONLY_DEMO_POLICY_V1.maxTotalQuantity) throw new Error('Demo quantity limit exceeded.');
+    if (line.quantity > limits.maxQuantityPerItem || quantityTotal > limits.maxTotalQuantity) throw new Error('Configured quantity limit exceeded.');
     const lineTotal = BigInt(item.pricePaise) * BigInt(line.quantity);
     subtotal += lineTotal;
     return { menuItemId: line.menuItemId, nameSnapshot: item.name, imageAssetKey: item.imageAssetKey,
@@ -84,18 +84,44 @@ export function buildDemoQuote(raw: unknown, context: TrustedQuoteContext, now: 
   return { id: quoteId, policyId: TEST_ONLY_DEMO_POLICY_V1.id, createdAt: { ...now }, expiresAt, consumedOrderId: null, submission: structuredClone(request), order };
 }
 
+/** Production quotes reject unapproved coupons and delivery outside owner-configured zones. */
+export function buildProductionQuote(raw: unknown, context: TrustedQuoteContext, now: Instant, quoteId: string): TrustedDemoQuote {
+  const request = validateSubmission(raw);
+  if (request.couponCode) throw new Error('Coupons are not configured for production orders.');
+  const quote = buildDemoQuote({ ...request, couponCode: null }, context, now, quoteId, {
+    maxQuantityPerItem: Number.MAX_SAFE_INTEGER, maxTotalQuantity: Number.MAX_SAFE_INTEGER,
+  });
+  quote.policyId = 'owner-configured-v1';
+  if (!context.shop.data.acceptsOrders) throw new Error('The café is not accepting orders right now.');
+  if (request.fulfillment === 'delivery') {
+    const zones = context.shop.data.deliveryZones ?? [];
+    const pincode = quote.order.addressSnapshot?.pincode ?? '';
+    const zone = zones.find(item => item.isActive && item.pincodes.includes(pincode));
+    if (!context.shop.data.deliveryEnabled || !zone) throw new Error('Delivery is unavailable for this address. The café must configure its service area first.');
+    if (zone.minimumOrderPaise !== null && quote.order.subtotalPaise < zone.minimumOrderPaise) throw new Error('The order does not meet this delivery zone minimum.');
+    const fee = zone.freeDeliveryThresholdPaise !== null && quote.order.subtotalPaise >= zone.freeDeliveryThresholdPaise ? 0 : zone.feePaise;
+    quote.order.deliveryFeePaise = fee;
+    quote.order.totalPaise = safePaise(BigInt(quote.order.subtotalPaise) - BigInt(quote.order.discountPaise) + BigInt(fee));
+  }
+  validateOrder(quote.order);
+  if (quote.order.payment.status !== 'unpaid') throw new Error('Trusted quote must remain unpaid until payment verification.');
+  return quote;
+}
+
 // Only call with a quote loaded from server-owned storage, never a client quote.
 // No persistence/single-use locking is provided by this pure function.
-export function initialOrderFromQuote(quote: TrustedDemoQuote, authenticatedUid: string, now: Instant): Order {
+export function initialOrderFromQuote(quote: TrustedDemoQuote, authenticatedUid: string, now: Instant, paymentStatus: 'unpaid' | 'pending' | 'paid' = 'unpaid', allowExpiredPaidQuote = false): Order {
   id(authenticatedUid); id(quote.id); instant(now); instant(quote.createdAt); instant(quote.expiresAt);
   validateOrder(quote.order);
+  if (quote.order.payment.status !== 'unpaid') throw new Error('Trusted quote must remain unpaid until payment verification.');
   if (quote.order.customerUid !== authenticatedUid) throw new Error('Quote belongs to another customer.');
-  if (quote.policyId !== TEST_ONLY_DEMO_POLICY_V1.id) throw new Error('Unsupported quote policy.');
+  if (![TEST_ONLY_DEMO_POLICY_V1.id, 'owner-configured-v1'].includes(quote.policyId)) throw new Error('Unsupported quote policy.');
   if (quote.consumedOrderId !== null) throw new Error('Quote already used.');
-  if (compare(quote.expiresAt, quote.createdAt) <= 0 || compare(now, quote.createdAt) < 0 || compare(now, quote.expiresAt) >= 0) throw new Error('Quote expired or has invalid timing.');
+  if (compare(quote.expiresAt, quote.createdAt) <= 0 || compare(now, quote.createdAt) < 0
+    || !allowExpiredPaidQuote && compare(now, quote.expiresAt) >= 0) throw new Error('Quote expired or has invalid timing.');
   integer(quote.order.statusVersion, 1);
   const order: Order = { ...structuredClone(quote.order), status: 'placed', statusVersion: 1,
-    payment: { status: 'unpaid' }, createdAt: { ...now }, updatedAt: { ...now } };
+    payment: { status: paymentStatus }, createdAt: { ...now }, updatedAt: { ...now } };
   validateOrder(order);
   return order;
 }

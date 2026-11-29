@@ -28,6 +28,7 @@ import { SavedAddresses } from '../components/CustomerAccountUI';
 import { hasValidDeliveryAddress } from '../services/customerAccount';
 import { canReviewCheckout } from '../services/cart';
 import { useCustomerMenu } from '../context/CustomerMenuContext';
+import { openRazorpayCheckout } from '../services/razorpayCheckout';
 
 interface CheckoutScreenProps {
   onBack?: () => void;
@@ -42,16 +43,18 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
     deliveryAddressDraft, cartVersion, cartInstance,
   } = useApp();
   const account = useCustomerAccount();
-  const { deliveryEnabled } = useCustomerMenu();
+  const { deliveryEnabled, shopId } = useCustomerMenu();
   const orders = useCustomerOrders();
   const seenSuccess = useRef(orders.success?.id);
   const [promoCode, setPromoCode] = useState('');
   const [pickupEstimate, setPickupEstimate] = useState<string | null>('30');
   const [promoError, setPromoError] = useState('');
-  const draft: CheckoutDraft = { input: { shopId: 'demo-desi-bites', items: cart.map(item => ({ menuItemId: item.product.id, quantity: item.quantity })),
-    couponCode: appliedCoupon, ...(fulfillment === 'pickup' ? { fulfillment: 'pickup', addressId: null,
+  const [paymentBusy, setPaymentBusy] = useState(false);
+  const [paymentError, setPaymentError] = useState<string | null>(null);
+  const draft: CheckoutDraft = { input: { shopId, items: cart.map(item => ({ menuItemId: item.product.id, quantity: item.quantity })),
+    couponCode: orders.paymentRequired ? null : appliedCoupon, ...(fulfillment === 'pickup' ? { fulfillment: 'pickup', addressId: null,
       ...(pickupEstimate ? { estimatedPickupAt: { seconds: Math.floor((Date.now() + Number(pickupEstimate) * 60_000) / 1000), nanoseconds: 0 } } : {}) } : { fulfillment: 'delivery', addressId: account.selectedAddressId ?? '' }) },
-    key: checkoutDraftKey(cart, cartVersion, fulfillment, [account.selectedAddress, account.loading, account.busy, account.error, ...(fulfillment === 'pickup' ? [pickupEstimate] : [])], appliedCoupon),
+    key: checkoutDraftKey(cart, cartVersion, fulfillment, [account.selectedAddress, account.loading, account.busy, account.error, ...(fulfillment === 'pickup' ? [pickupEstimate] : [])], orders.paymentRequired ? null : appliedCoupon),
     cart: { uid: account.uid ?? '', version: cartVersion, instance: cartInstance } };
   useEffect(() => { orders.updateDraft(draft); }, [draft.key, orders.updateDraft]);
   useEffect(() => { if (orders.success && seenSuccess.current !== orders.success.id) { seenSuccess.current = orders.success.id; onConfirmed?.(orders.success.id); } }, [orders.success, onConfirmed]);
@@ -64,6 +67,31 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
     if (appliedCoupon) removeCoupon();
     else if (applyCoupon(promoCode)) setPromoCode('');
     else setPromoError('Invalid coupon. Try FESTIVE40, SPICE20 or DESIEXPRESS.');
+  };
+
+  const startPayment = async () => {
+    const attempt = orders.attempt;
+    if (!orders.paymentRequired || !attempt || paymentBusy || !['review', 'uncertain'].includes(orders.phase)) return;
+    setPaymentBusy(true); setPaymentError(null);
+    try {
+      const paymentOrder = await orders.createPaymentOrder(attempt.quote.quoteId);
+      if (paymentOrder.providerId !== 'razorpay') throw new Error('The configured payment provider is unavailable for this app build.');
+      if (paymentOrder.status !== 'paid') {
+        const result = await openRazorpayCheckout(paymentOrder);
+        const verification = await orders.verifyPaymentResult({ intentId: paymentOrder.intentId,
+          providerPaymentId: result.providerPaymentId, providerSignature: result.providerSignature });
+        if (!verification.verified || verification.status !== 'paid') {
+          throw new Error(verification.status === 'pending'
+            ? 'Razorpay has not confirmed a captured payment yet. Check the payment app and retry this quote.'
+            : 'Payment was not captured. You can retry this quote.');
+        }
+      }
+      // The callable still verifies/consumes the trusted paid intent. A client
+      // checkout callback never creates an order or declares payment success.
+      await orders.confirm();
+    } catch (error) {
+      setPaymentError(error instanceof Error ? error.message : 'Payment could not be completed. Retry the same quote.');
+    } finally { setPaymentBusy(false); }
   };
 
   return (
@@ -145,7 +173,7 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
             <View style={styles.restaurantInfo}>
               <Text style={styles.restaurantName}>Desi Bytes</Text>
               <View style={styles.restaurantMetaRow}>
-                <Text style={styles.timeText}>Checkout review · no payment collected</Text>
+              <Text style={styles.timeText}>{orders.paymentRequired ? 'Secure online payment required' : 'Checkout review · no payment collected'}</Text>
               </View>
             </View>
           </View>
@@ -196,7 +224,7 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
 
                 {/* Price */}
                 <Text style={styles.itemPrice}>
-                  ₹{((Math.round(item.price * 100) * item.quantity) / 100).toFixed(2)}
+                  {orders.paymentRequired ? 'See trusted quote' : `₹${((Math.round(item.price * 100) * item.quantity) / 100).toFixed(2)}`}
                 </Text>
               </View>
             ))}
@@ -209,7 +237,7 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
           </View>
 
           {/* ── PROMO CODE BAR ── */}
-          <View style={styles.promoContainer}>
+          {!orders.paymentRequired && <View style={styles.promoContainer}>
             <View style={styles.promoInputWrapper}>
               <View style={styles.promoIconPill}>
                 <Ionicons name="pricetag" size={13} color="#861C24" />
@@ -237,9 +265,9 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
                 {appliedCoupon ? 'Remove' : 'Apply'}
               </Text>
             </TouchableOpacity>
-          </View>
+          </View>}
 
-          {promoError ? <Text accessibilityRole="alert" style={styles.errorText}>{promoError}</Text> : null}
+          {!orders.paymentRequired && promoError ? <Text accessibilityRole="alert" style={styles.errorText}>{promoError}</Text> : null}
 
           <View style={styles.billCard}>
             <Text style={styles.totalLabel}>Pickup or Delivery</Text>
@@ -265,13 +293,13 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
           <View style={styles.billCard}>
             <View style={styles.billRow}>
               <Text style={styles.billLabel}>Subtotal</Text>
-              <Text style={styles.billValue}>₹{subtotal}</Text>
+              <Text style={styles.billValue}>{orders.paymentRequired ? 'Calculated in quote' : `₹${subtotal}`}</Text>
             </View>
             <View style={styles.billRow}>
               <Text style={styles.billLabel}>Delivery</Text>
-              <Text style={styles.billValue}>₹{deliveryFee}</Text>
+              <Text style={styles.billValue}>{orders.paymentRequired ? 'Set by shop' : `₹${deliveryFee}`}</Text>
             </View>
-            {discount > 0 && (
+            {!orders.paymentRequired && discount > 0 && (
               <View style={styles.billRow}>
                 <Text style={[styles.billLabel, { color: '#2E7D32' }]}>
                   Discount
@@ -286,7 +314,7 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
 
             <View style={styles.totalRow}>
               <Text style={styles.totalLabel}>Estimated total</Text>
-              <Text style={styles.totalValue}>₹{grandTotal}</Text>
+              <Text style={styles.totalValue}>{orders.paymentRequired ? 'Shown in trusted quote' : `₹${grandTotal}`}</Text>
             </View>
           </View>
 
@@ -299,20 +327,23 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
           )}
 
           <Text style={styles.reviewNotice}>
-            Estimate only. Pricing and coupons are temporary, pending shop-owner confirmation.
-            Request a server quote before confirming an unpaid test order. No payment is collected.
+            {orders.paymentRequired
+              ? 'Online payment is required. Continue to Razorpay checkout; an order is placed only after the server verifies a captured payment.'
+              : 'Estimate only. Pricing and coupons are temporary, pending shop-owner confirmation. Request a server quote before confirming an unpaid test order. No payment is collected.'}
           </Text>
           {!orders.enabled && <Text accessibilityRole="alert" style={styles.errorText}>{orders.error}</Text>}
           {!!orders.checkoutError && <Text accessibilityRole="alert" style={styles.errorText}>{orders.checkoutError}</Text>}
+          {!!paymentError && <Text accessibilityRole="alert" style={styles.errorText}>{paymentError}</Text>}
+          {paymentBusy && <Text accessibilityRole="status">Opening secure payment or verifying the result…</Text>}
           {orders.restoring && <Text>Checking previous submission…</Text>}
           {orders.phase === 'quoting' && <Text>Loading trusted quote…</Text>}
           {orders.phase === 'confirming' && <Text>Confirming order. Please wait…</Text>}
           <TouchableOpacity
             accessibilityRole="button"
             accessibilityLabel="Review checkout"
-            accessibilityState={{ disabled: !ready }}
-            disabled={!ready}
-            style={[styles.continueButton, !ready && styles.disabledButton]}
+            accessibilityState={{ disabled: !ready || paymentBusy }}
+            disabled={!ready || paymentBusy}
+            style={[styles.continueButton, (!ready || paymentBusy) && styles.disabledButton]}
             onPress={() => { if (ready) void orders.quote(draft); }}
             activeOpacity={0.88}
           >
@@ -328,14 +359,17 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
             {!!orders.attempt.quote.addressSnapshot && <Text>{orders.attempt.quote.addressSnapshot.addressLine}, {orders.attempt.quote.addressSnapshot.city}</Text>}
             <Text>Subtotal ₹{(orders.attempt.quote.subtotalPaise / 100).toFixed(2)} · Discount ₹{(orders.attempt.quote.discountPaise / 100).toFixed(2)} · Delivery ₹{(orders.attempt.quote.deliveryFeePaise / 100).toFixed(2)}</Text>
             <Text style={styles.totalValue}>Final trusted total: ₹{(orders.attempt.quote.totalPaise / 100).toFixed(2)}</Text>
-            <Text>Quote expires: {new Date(orders.attempt.quote.expiresAt.seconds * 1000).toLocaleTimeString()}. Payment will remain Unpaid.</Text>
+            <Text>Quote expires: {new Date(orders.attempt.quote.expiresAt.seconds * 1000).toLocaleTimeString()}. {orders.paymentRequired ? 'Payment setup is required before an order can be placed.' : 'Payment will remain Unpaid.'}</Text>
             {orders.phase === 'uncertain' && <Text>This retries the previously submitted items, even if your current cart changed.</Text>}
-            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Confirm unpaid order" disabled={!['review', 'uncertain'].includes(orders.phase) || (orders.phase === 'review' && orders.attempt.draft.key !== draft.key)}
+            {orders.paymentRequired ? <TouchableOpacity accessibilityRole="button" accessibilityLabel={orders.phase === 'uncertain' ? 'Check Razorpay payment and finish order' : 'Continue to Razorpay payment'} disabled={!['review', 'uncertain'].includes(orders.phase) || paymentBusy || (orders.phase === 'review' && orders.attempt.draft.key !== draft.key)}
+              onPress={() => { void startPayment(); }}>
+              <Text>{paymentBusy ? 'Verifying payment…' : orders.phase === 'uncertain' ? 'Check payment and finish order' : 'Pay securely with Razorpay'}</Text>
+            </TouchableOpacity> : <TouchableOpacity accessibilityRole="button" accessibilityLabel="Confirm unpaid order" disabled={!['review', 'uncertain'].includes(orders.phase) || (orders.phase === 'review' && orders.attempt.draft.key !== draft.key)}
               onPress={() => { if (orders.phase === 'uncertain' || (orders.phase === 'review' && orders.attempt?.draft.key === draft.key)) void orders.confirm(); }}>
               <Text>{orders.phase === 'uncertain' ? 'Retry same submission' : 'Confirm order · unpaid · no charge'}</Text>
-            </TouchableOpacity>
+            </TouchableOpacity>}
           </View>}
-          {orders.success && <View><Text accessibilityRole="status">Order {orders.success.id} placed. Payment: Unpaid. No payment has been collected. If your cart changed, it has been kept.</Text>
+          {orders.success && <View><Text accessibilityRole="status">Order {orders.success.id} placed. Payment: {orders.success.data.payment.status}. If your cart changed, it has been kept.</Text>
             <TouchableOpacity accessibilityRole="button" onPress={() => onConfirmed?.(orders.success!.id)}><Text>View confirmed order</Text></TouchableOpacity></View>}
 
           {/* ── BOTTOM DECORATIVE LOTUS DIVIDER ── */}
