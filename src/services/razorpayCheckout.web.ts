@@ -6,20 +6,37 @@ type RazorpayInstance = { open(): void };
 type RazorpayConstructor = new (options: Record<string, unknown>) => RazorpayInstance;
 declare global { interface Window { Razorpay?: RazorpayConstructor } }
 
+let checkoutScriptLoad: Promise<void> | undefined;
+
 function loadCheckoutScript(): Promise<void> {
   if (window.Razorpay) return Promise.resolve();
-  return new Promise((resolve, reject) => {
-    let script = document.querySelector<HTMLScriptElement>('script[data-razorpay-checkout="true"]');
-    if (!script) {
-      script = document.createElement('script');
-      script.src = 'https://checkout.razorpay.com/v1/checkout.js';
-      script.async = true;
-      script.dataset.razorpayCheckout = 'true';
-      document.head.appendChild(script);
+  if (checkoutScriptLoad) return checkoutScriptLoad;
+
+  const script = document.createElement('script');
+  script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+  script.async = true;
+
+  checkoutScriptLoad = new Promise<void>((resolve, reject) => {
+    const timeout = window.setTimeout(() => complete('Online checkout timed out. Try again.'), 15_000);
+
+    function complete(error?: string) {
+      window.clearTimeout(timeout);
+      script.onload = null;
+      script.onerror = null;
+      if (error) reject(new Error(error));
+      else resolve();
     }
-    script.addEventListener('load', () => window.Razorpay ? resolve() : reject(new Error('Razorpay checkout did not initialize.')), { once: true });
-    script.addEventListener('error', () => reject(new Error('Online checkout could not be loaded. Check your connection and try again.')), { once: true });
+
+    script.onload = () => complete(window.Razorpay ? undefined : 'Razorpay checkout did not initialize.');
+    script.onerror = () => complete('Online checkout could not be loaded. Check your connection and try again.');
+    document.head.appendChild(script);
+  }).catch(error => {
+    script.remove();
+    checkoutScriptLoad = undefined;
+    throw error;
   });
+
+  return checkoutScriptLoad;
 }
 
 export async function openRazorpayCheckout(checkout: PaymentCheckout): Promise<RazorpayCheckoutResult> {

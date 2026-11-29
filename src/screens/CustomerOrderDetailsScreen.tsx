@@ -18,19 +18,30 @@ export function CustomerOrderDetailsScreen({ orderId, confirmation = false, onBa
     return () => clearInterval(timer);
   }, [orderId, orders.enabled, orders.loadOrder]);
   const order = orders.detailId === orderId ? orders.detail : null;
+  const trackingCustomerUid = order?.data.fulfillment === 'delivery'
+    && ['picked_up', 'out_for_delivery'].includes(order.data.delivery?.status ?? '')
+    ? order.data.customerUid : undefined;
   useEffect(() => {
+    setTracking(null);
+    if (!trackingCustomerUid) return;
     let alive = true;
-    if (!order || order.data.fulfillment !== 'delivery' || !['picked_up', 'out_for_delivery'].includes(order.data.delivery?.status ?? '')) { setTracking(null); return () => { alive = false; }; }
+    let refreshing = false;
     const refresh = async () => {
+      if (refreshing) return;
+      refreshing = true;
       try {
         const module = Platform.OS === 'web' ? await import('../features/location/locationApi.web') : await import('../features/location/locationApi.native');
-        const result = await module.createLocationApi(order.data.customerUid).delivery(orderId);
+        const result = await module.createLocationApi(trackingCustomerUid).delivery(orderId);
         if (alive) setTracking({ location: result.location, shopLocation: result.shopLocation });
-      } catch { if (alive) setTracking(null); }
+      } catch {
+        if (alive) setTracking(null);
+      } finally {
+        refreshing = false;
+      }
     };
     void refresh(); const timer = setInterval(() => { void refresh(); }, 10_000);
     return () => { alive = false; clearInterval(timer); };
-  }, [order, orderId]);
+  }, [trackingCustomerUid, orderId]);
   const trackingMarkers: LocationMarker[] = [
     ...(tracking?.shopLocation ? [{ id: 'shop', ...tracking.shopLocation, title: 'Desi Bites shop' }] : []),
     ...(tracking?.location ? [{ id: 'delivery-partner', latitude: tracking.location.latitude, longitude: tracking.location.longitude,
@@ -60,7 +71,8 @@ export function CustomerOrderDetailsScreen({ orderId, confirmation = false, onBa
       {orderDidNotProceed ? <Text style={styles.stale}>This order did not proceed to completion. Contact the café if you need help.</Text> : null}
       <View style={styles.refreshRow}><Text style={styles.refreshHint}>{orders.detailLoading ? 'Checking for updates…' : updatedSeconds ? `Updated ${new Date(updatedSeconds * 1000).toLocaleTimeString()}` : 'Status is up to date'}</Text>
         <TouchableOpacity accessibilityRole="button" onPress={() => { void orders.loadOrder(orderId); }}><Text style={styles.refreshAction}>Refresh status</Text></TouchableOpacity></View>
-      <Text>Payment status: Unpaid</Text><Text>No payment has been collected.</Text>
+      <Text>Payment status: {statusLabel(order.data.payment.status)}</Text>
+      {order.data.payment.status === 'unpaid' && <Text>No payment has been collected.</Text>}
       {order.data.delivery ? <View style={styles.deliveryCard}><Text style={styles.statusTitle}>Delivery status</Text><Text style={styles.statusValue}>{statusLabel(order.data.delivery.status)}</Text></View> : null}
       <Text>{order.data.fulfillment === 'pickup' ? 'Pickup' : 'Delivery'}</Text>
       {order.data.fulfillment === 'pickup' ? <Text>{order.data.pickupStatus === 'collected' ? 'Collected' : order.data.pickupStatus === 'cancelled' ? 'Pickup cancelled' : 'Awaiting collection'} · Expected: {order.data.estimatedPickupAt ? new Date(order.data.estimatedPickupAt.seconds * 1000).toLocaleString() : 'Not provided'}</Text> : null}

@@ -29,6 +29,7 @@ import { hasValidDeliveryAddress } from '../services/customerAccount';
 import { canReviewCheckout } from '../services/cart';
 import { useCustomerMenu } from '../context/CustomerMenuContext';
 import { openRazorpayCheckout } from '../services/razorpayCheckout';
+import { RusticPaymentScreen } from './RusticPaymentScreen';
 
 interface CheckoutScreenProps {
   onBack?: () => void;
@@ -49,6 +50,8 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
   const [promoCode, setPromoCode] = useState('');
   const [pickupEstimate, setPickupEstimate] = useState<string | null>('30');
   const [promoError, setPromoError] = useState('');
+  const paymentLock = useRef(false);
+  const [showPayment, setShowPayment] = useState(false);
   const [paymentBusy, setPaymentBusy] = useState(false);
   const [paymentError, setPaymentError] = useState<string | null>(null);
   const draft: CheckoutDraft = { input: { shopId, items: cart.map(item => ({ menuItemId: item.product.id, quantity: item.quantity })),
@@ -71,11 +74,16 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
 
   const startPayment = async () => {
     const attempt = orders.attempt;
-    if (!orders.paymentRequired || !attempt || paymentBusy || !['review', 'uncertain'].includes(orders.phase)) return;
+    if (!orders.paymentRequired || !attempt || paymentLock.current || !['review', 'uncertain'].includes(orders.phase)
+      || (orders.phase === 'review' && attempt.draft.key !== draft.key)) return;
+    paymentLock.current = true;
     setPaymentBusy(true); setPaymentError(null);
     try {
       const paymentOrder = await orders.createPaymentOrder(attempt.quote.quoteId);
       if (paymentOrder.providerId !== 'razorpay') throw new Error('The configured payment provider is unavailable for this app build.');
+      if (paymentOrder.amountPaise !== attempt.quote.totalPaise || paymentOrder.currency !== attempt.quote.currency) {
+        throw new Error('The payment amount does not match this quote. Return to checkout and review the total.');
+      }
       if (paymentOrder.status !== 'paid') {
         const result = await openRazorpayCheckout(paymentOrder);
         const verification = await orders.verifyPaymentResult({ intentId: paymentOrder.intentId,
@@ -91,8 +99,19 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
       await orders.confirm();
     } catch (error) {
       setPaymentError(error instanceof Error ? error.message : 'Payment could not be completed. Retry the same quote.');
-    } finally { setPaymentBusy(false); }
+    } finally {
+      paymentLock.current = false;
+      setPaymentBusy(false);
+    }
   };
+
+  if (showPayment && orders.paymentRequired && orders.attempt) {
+    return <RusticPaymentScreen amount={orders.attempt.quote.totalPaise / 100}
+      busy={paymentBusy || orders.phase === 'confirming'}
+      error={paymentError ?? orders.checkoutError}
+      onBack={() => setShowPayment(false)}
+      onPay={() => { void startPayment(); }} />;
+  }
 
   return (
     <View style={styles.container}>
@@ -362,7 +381,7 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
             <Text>Quote expires: {new Date(orders.attempt.quote.expiresAt.seconds * 1000).toLocaleTimeString()}. {orders.paymentRequired ? 'Payment setup is required before an order can be placed.' : 'Payment will remain Unpaid.'}</Text>
             {orders.phase === 'uncertain' && <Text>This retries the previously submitted items, even if your current cart changed.</Text>}
             {orders.paymentRequired ? <TouchableOpacity accessibilityRole="button" accessibilityLabel={orders.phase === 'uncertain' ? 'Check Razorpay payment and finish order' : 'Continue to Razorpay payment'} disabled={!['review', 'uncertain'].includes(orders.phase) || paymentBusy || (orders.phase === 'review' && orders.attempt.draft.key !== draft.key)}
-              onPress={() => { void startPayment(); }}>
+              onPress={() => { setPaymentError(null); setShowPayment(true); }}>
               <Text>{paymentBusy ? 'Verifying payment…' : orders.phase === 'uncertain' ? 'Check payment and finish order' : 'Pay securely with Razorpay'}</Text>
             </TouchableOpacity> : <TouchableOpacity accessibilityRole="button" accessibilityLabel="Confirm unpaid order" disabled={!['review', 'uncertain'].includes(orders.phase) || (orders.phase === 'review' && orders.attempt.draft.key !== draft.key)}
               onPress={() => { if (orders.phase === 'uncertain' || (orders.phase === 'review' && orders.attempt?.draft.key === draft.key)) void orders.confirm(); }}>

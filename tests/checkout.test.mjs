@@ -26,7 +26,7 @@ function load(file) {
   });
   const localRequire = id => {
     if (id === 'react-native') { const native = require('react-native-web'); return { ...native, TouchableOpacity: props => { buttons.push(props); return React.createElement(native.TouchableOpacity, props); } }; }
-    if (id === 'react-native-safe-area-context') return { SafeAreaView: require('react-native-web').View };
+    if (id === 'react-native-safe-area-context') return { SafeAreaView: require('react-native-web').View, useSafeAreaInsets: () => ({ top: 0 }) };
     if (id === 'expo-status-bar') return { StatusBar: () => null };
     if (id === '@expo/vector-icons') return { Ionicons: () => null };
     if (id === '../context/AppContext') return { useApp: () => app };
@@ -37,6 +37,11 @@ function load(file) {
     if (id === '../context/CustomerAccountContext') return { useCustomerAccount: () => account };
     if (id === '../context/AuthContext') return { useAuth: () => ({ user: { uid: 'customer-a', displayName: 'Customer' } }) };
     if (id === '../services/customerAccount') return accountService;
+    if (/^\.\.\/.*\.(png|jpg)$/.test(id)) {
+      const asset = path.resolve(path.dirname(file), id);
+      assert.ok(fs.existsSync(asset), `Missing artwork: ${asset}`);
+      return { uri: id };
+    }
     if (id.startsWith('.')) {
       const target = path.resolve(path.dirname(file), id);
       for (const extension of ['.ts', '.tsx', '/index.ts']) {
@@ -174,4 +179,30 @@ test('history distinguishes loading, error, empty and pagination states', () => 
     buttons = []; orders = { enabled: true, loading: false, error: null, orders: [], more: false, history() {}, ...state };
     assert.match(renderToStaticMarkup(React.createElement(OrdersScreen)), expected);
   }
+});
+
+test('customer history and details show the stored paid or refunded state', () => {
+  for (const status of ['paid', 'refunded']) {
+    const order = { id: 'stored-order', data: { createdAt: { seconds: 1000 }, status: 'placed',
+      payment: { status }, fulfillment: 'pickup', totalPaise: 30000, items: [] } };
+    buttons = [];
+    orders = { enabled: true, orders: [order], detailId: order.id, detail: order, history() {}, loadOrder() {} };
+    const history = renderToStaticMarkup(React.createElement(OrdersScreen));
+    const details = renderToStaticMarkup(React.createElement(CustomerOrderDetailsScreen, { orderId: order.id, onBack() {}, onHistory() {} }));
+    const label = status === 'paid' ? 'Paid' : 'Refunded';
+    assert.match(history, new RegExp(`Payment: ${label}`));
+    assert.match(details, new RegExp(`Payment status: ${label}`));
+    assert.doesNotMatch(details, /No payment has been collected/);
+  }
+});
+
+test('rustic payment presentation uses the quoted amount and contains no simulation actions', () => {
+  const { RusticPaymentScreen } = load(path.join(root, 'src/screens/RusticPaymentScreen.tsx'));
+  const html = renderToStaticMarkup(React.createElement(RusticPaymentScreen, {
+    amount: 225.50, busy: false, error: null, onBack() {}, onPay() {},
+  }));
+  assert.match(html, /Make a Payment/);
+  assert.match(html, /₹225.50/);
+  assert.match(html, /Net Banking/);
+  assert.doesNotMatch(html, /Simulate|Demo payment/);
 });

@@ -26,7 +26,7 @@ export const OrdersScreen: React.FC<{ onOpenOrder?: (id: string) => void; onBack
         {order.data.delivery ? <Text>Delivery: {order.data.delivery.status.replaceAll('_', ' ')}</Text> : null}
         <Text>{order.data.fulfillment === 'pickup' ? 'Pickup' : 'Delivery'}</Text>
         {order.data.items.map(item => <Text key={item.menuItemId}>{item.quantity} × {item.nameSnapshot}</Text>)}
-        <Text>Total: ₹{(order.data.totalPaise / 100).toFixed(2)} · Payment: Unpaid</Text>
+        <Text>Total: ₹{(order.data.totalPaise / 100).toFixed(2)} · Payment: {order.data.payment.status.replace(/^./, letter => letter.toUpperCase())}</Text>
         <Text>No payment has been collected.</Text>
         <TouchableOpacity accessibilityRole="button" onPress={() => onOpenOrder?.(order.id)}><Text>View order details</Text></TouchableOpacity>
       </View>)}

@@ -1,4 +1,5 @@
 const fs = require('fs');
+const plist = require('@expo/plist').default;
 
 module.exports = ({ config }) => {
   const target = process.env.DESII_BUILD_TARGET;
@@ -6,6 +7,7 @@ module.exports = ({ config }) => {
   const stage1 = target === 'stage1';
   const production = target === 'production';
   const webProduction = target === 'web-production';
+  const iosProduction = production && process.env.EAS_BUILD_PLATFORM === 'ios';
   if (stage1 && (process.env.EXPO_PUBLIC_AUTH_MODE === 'mock' || process.env.EXPO_PUBLIC_ADMIN_PREVIEW === '1')) {
     throw new Error('Stage 1 cannot use mock authentication or the admin preview.');
   }
@@ -23,7 +25,16 @@ module.exports = ({ config }) => {
     if (missing.length) throw new Error(`Production builds require configured public web values: ${missing.join(', ')}.`);
     if (process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID !== 'desi-bytes-dbc89') throw new Error('Production web builds require EXPO_PUBLIC_FIREBASE_PROJECT_ID=desi-bytes-dbc89.');
   }
-  if (production) {
+  if (iosProduction) {
+    if (!hasIos) throw new Error('Production iOS builds require the registered GoogleService-Info.plist file.');
+    const nativeFirebase = plist.parse(fs.readFileSync(iosConfig, 'utf8'));
+    if (nativeFirebase.PROJECT_ID !== 'desi-bytes-dbc89'
+      || nativeFirebase.BUNDLE_ID !== config.ios?.bundleIdentifier
+      || typeof nativeFirebase.GOOGLE_APP_ID !== 'string' || !nativeFirebase.GOOGLE_APP_ID.trim()) {
+      throw new Error('GoogleService-Info.plist must match the production Firebase project and iOS bundle identifier.');
+    }
+  }
+  if (production && !iosProduction) {
     if (!hasAndroid) throw new Error('Production Android builds require the registered google-services.json file.');
     const nativeFirebase = JSON.parse(fs.readFileSync(androidConfig, 'utf8'));
     if (nativeFirebase.project_info?.project_id !== 'desi-bytes-dbc89') throw new Error('google-services.json must belong to the configured Desi Bytes production project.');
