@@ -4,6 +4,8 @@ import { getWebAuth, getWebFunctions } from '../config/firebase.web';
 import { replaceNotificationTokens } from './notificationTokenLifecycle';
 import { publishNotificationOpen } from './notificationOpen';
 import type { NotificationPreferences } from './notifications.native';
+import { createSupabaseSession, isSupabasePreviewEnabled } from '../backend/supabase/client';
+import { unwrap } from '../backend/supabase/repositories';
 
 const DEFAULTS: NotificationPreferences = { customerOrderUpdates: false, staffDeliveryAssignments: false };
 const registeredTokens = new Set<string>();
@@ -13,6 +15,12 @@ async function invoke<T>(data: Record<string, unknown>): Promise<T> {
   const auth = getWebAuth();
   if (!auth.currentUser) throw new Error('Sign in to manage notification settings.');
   const uid = auth.currentUser.uid;
+  if (!auth.emulatorConfig && isSupabasePreviewEnabled()) {
+    const { client } = createSupabaseSession(uid, () => auth.currentUser);
+    const result = unwrap(await client.rpc('desii_notification_manage', { body: data }));
+    if (auth.currentUser?.uid !== uid) throw new Error('Your sign-in changed.');
+    return result as T;
+  }
   const call = httpsCallable<Record<string, unknown>, T>(getWebFunctions(), 'notificationManage');
   const result = (await call(data)).data;
   if (getWebAuth().currentUser?.uid !== uid) throw new Error('Your sign-in changed. Retry with the current account.');

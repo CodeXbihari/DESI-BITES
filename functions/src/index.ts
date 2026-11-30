@@ -1,4 +1,5 @@
 import { onCall, onRequest, HttpsError } from 'firebase-functions/v2/https';
+import { auth as authTriggers } from 'firebase-functions/v1';
 import { Timestamp } from 'firebase-admin/firestore';
 import { adminOrderStore } from './adminOrderStore.ts';
 import { createConfirmationHandler, createOrderLookupHandler } from './orderService.ts';
@@ -22,6 +23,7 @@ import { createOwnerPaymentLedgerHandler, createPaymentIntentHandler, createRefu
 import { PaymentGatewayError } from './payments/gateway.ts';
 import { logOperationalFailure } from './safeLog.ts';
 import { enforceRateLimit } from './rateLimit.ts';
+import { ensureSupabaseRole } from './auth/supabaseRole.ts';
 
 const msg91AuthKey = defineSecret('MSG91_AUTH_KEY');
 const msg91OtpTemplateId = defineSecret('MSG91_OTP_TEMPLATE_ID');
@@ -30,13 +32,23 @@ const razorpayKeySecret = defineSecret('RAZORPAY_KEY_SECRET');
 const razorpayWebhookSecret = defineSecret('RAZORPAY_WEBHOOK_SECRET');
 const razorpaySecrets = [razorpayKeyId, razorpayKeySecret, razorpayWebhookSecret];
 
+export const provisionSupabaseRole = authTriggers.user().onCreate(async user => {
+  const runtime = getBackendRuntime();
+  if (runtime.mode === 'production') await ensureSupabaseRole(getAuth(runtime.app), user.uid);
+});
+
 function paymentGateway() {
   return configuredPaymentGateway({ keyId: razorpayKeyId.value(), keySecret: razorpayKeySecret.value(), webhookSecret: razorpayWebhookSecret.value() });
 }
 
 function customerOtpHandlers() {
   const runtime = getBackendRuntime();
-  return createCustomerOtpHandlers({ db: runtime.db, auth: getAuth(runtime.app), secrets: () => ({ authKey: msg91AuthKey.value(), templateId: msg91OtpTemplateId.value() }) });
+  const auth = getAuth(runtime.app);
+  return createCustomerOtpHandlers({
+    db: runtime.db, auth,
+    secrets: () => ({ authKey: msg91AuthKey.value(), templateId: msg91OtpTemplateId.value() }),
+    prepareAccount: runtime.mode === 'production' ? uid => ensureSupabaseRole(auth, uid) : undefined,
+  });
 }
 
 // MSG91 credentials are bound only to these customer OTP callables.

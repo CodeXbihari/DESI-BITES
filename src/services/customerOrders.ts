@@ -23,7 +23,7 @@ export interface CustomerOrderApi {
   history(afterId?: string): Promise<Entity<Order>[]>;
   createPaymentOrder(quoteId: string): Promise<PaymentCheckout>;
   verifyPaymentResult(input: { intentId: string; providerPaymentId: string; providerSignature: string }): Promise<PaymentVerification>;
-  newKey(): string;
+  newKey(quoteId: string): string;
 }
 export function validateQuoteReview(value: unknown, uid: string, shopId: string): QuoteReview {
   const raw = value as Record<string, unknown>;
@@ -34,7 +34,7 @@ export function validateQuoteReview(value: unknown, uid: string, shopId: string)
   const { quoteId: _id, policyId: _policy, expiresAt: _expires, ...snapshot } = q;
   validateOrder({ ...snapshot, ...(q.pickupStatus ? { pickupStatus: q.pickupStatus } : {}), ...(q.estimatedPickupAt ? { estimatedPickupAt: q.estimatedPickupAt } : {}), customerUid: uid, shopId, status: 'placed', statusVersion: 1,
     payment: { status: 'unpaid' }, createdAt: { seconds: 0, nanoseconds: 0 }, updatedAt: { seconds: 0, nanoseconds: 0 } });
-  return structuredClone(q) as unknown as QuoteReview;
+  return JSON.parse(JSON.stringify(q)) as QuoteReview;
 }
 export function validateCustomerOrder(value: unknown, uid: string): Entity<Order> {
   const entity = exact(value, ['id', 'data']); id(entity.id); validateOrder(entity.data);
@@ -65,7 +65,7 @@ function validatePaymentVerification(value: unknown): PaymentVerification {
 export function createCustomerOrderApi(uid: string, getUid: () => string | null,
   repository: Pick<Repositories, 'kind' | 'orders'>,
   call: (name: 'createCustomerQuote' | 'confirmCustomerOrder' | 'getCustomerOrder' | 'createCustomerPaymentOrder' | 'verifyCustomerPayment', data: unknown) => Promise<unknown>,
-  newKey: () => string, shopId = 'demo-desi-bites'): CustomerOrderApi {
+  newKey: (quoteId: string) => string, shopId = 'demo-desi-bites'): CustomerOrderApi {
   const identity = () => { if (!['emulator', 'production'].includes(repository.kind) || getUid() !== uid) throw new Error('A matching authenticated Firebase session is required.'); };
   async function request(name: Parameters<typeof call>[0], data: unknown) { identity(); const result = await call(name, data); identity(); return result; }
   return { uid, paymentRequired: repository.kind === 'production', newKey,

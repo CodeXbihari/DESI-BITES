@@ -1,3 +1,5 @@
+import { isSupabasePreviewEnabled } from '../../backend/supabase/client.ts';
+import { createSupabaseRoleTransport } from '../../backend/supabase/roleTransport.ts';
 import { httpsCallable } from 'firebase/functions';
 import { getCustomerEmulator } from '../../config/customerEmulator.web.ts';
 import { customerEmulatorEnabled } from '../../config/customerEmulator.ts';
@@ -52,11 +54,14 @@ export interface AdminOrderDetails {
 export function createAdminApi(uid: string) {
   const emulator = customerEmulatorEnabled();
   const auth = emulator ? getCustomerEmulator().auth : getWebAuth();
+  const supabase = !emulator && isSupabasePreviewEnabled()
+    ? createSupabaseRoleTransport(uid, () => auth.currentUser, requireProductionShopId()) : undefined;
+  if (supabase) return { ...createAdminApiForSession(uid, supabase.currentUid, supabase.admin, requireProductionShopId(), supabase.payment), subscribe: supabase.subscribe };
   const functions = emulator ? getCustomerEmulator().functions : getWebFunctions();
-  return createAdminApiForSession(uid, () => auth.currentUser?.uid ?? null,
+  return { subscribe: undefined, ...createAdminApiForSession(uid, () => auth.currentUser?.uid ?? null,
     input => httpsCallable<Record<string, unknown>, never>(functions, 'adminManage')(input).then(result => result.data),
     emulator ? DEMO_ADMIN_SHOP_ID : requireProductionShopId(),
-    (name, input) => httpsCallable<Record<string, unknown>, never>(functions, name)(input).then(result => result.data));
+    (name, input) => httpsCallable<Record<string, unknown>, never>(functions, name)(input).then(result => result.data)) };
 }
 
 export function createAdminApiForSession(uid: string, getUid: () => string | null, invoke: (input: Record<string, unknown>) => Promise<unknown>, shopId = DEMO_ADMIN_SHOP_ID,

@@ -84,6 +84,7 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
       if (paymentOrder.amountPaise !== attempt.quote.totalPaise || paymentOrder.currency !== attempt.quote.currency) {
         throw new Error('The payment amount does not match this quote. Return to checkout and review the total.');
       }
+      await orders.preparePayment(attempt.quote.quoteId);
       if (paymentOrder.status !== 'paid') {
         const result = await openRazorpayCheckout(paymentOrder);
         const verification = await orders.verifyPaymentResult({ intentId: paymentOrder.intentId,

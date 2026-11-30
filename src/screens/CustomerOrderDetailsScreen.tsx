@@ -26,12 +26,19 @@ export function CustomerOrderDetailsScreen({ orderId, confirmation = false, onBa
     if (!trackingCustomerUid) return;
     let alive = true;
     let refreshing = false;
+    let api: ReturnType<typeof import('../features/location/locationApi.web').createLocationApi> | undefined;
+    let unsubscribe: (() => void) | undefined;
     const refresh = async () => {
       if (refreshing) return;
       refreshing = true;
       try {
-        const module = Platform.OS === 'web' ? await import('../features/location/locationApi.web') : await import('../features/location/locationApi.native');
-        const result = await module.createLocationApi(trackingCustomerUid).delivery(orderId);
+        if (!api) {
+          const module = Platform.OS === 'web' ? await import('../features/location/locationApi.web') : await import('../features/location/locationApi.native');
+          if (!alive) return;
+          api = module.createLocationApi(trackingCustomerUid);
+          unsubscribe = api.subscribe?.(() => { void refresh(); });
+        }
+        const result = await api.delivery(orderId);
         if (alive) setTracking({ location: result.location, shopLocation: result.shopLocation });
       } catch {
         if (alive) setTracking(null);
@@ -40,7 +47,7 @@ export function CustomerOrderDetailsScreen({ orderId, confirmation = false, onBa
       }
     };
     void refresh(); const timer = setInterval(() => { void refresh(); }, 10_000);
-    return () => { alive = false; clearInterval(timer); };
+    return () => { alive = false; unsubscribe?.(); clearInterval(timer); };
   }, [trackingCustomerUid, orderId]);
   const trackingMarkers: LocationMarker[] = [
     ...(tracking?.shopLocation ? [{ id: 'shop', ...tracking.shopLocation, title: 'Desi Bites shop' }] : []),

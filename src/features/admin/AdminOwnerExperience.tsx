@@ -102,8 +102,9 @@ export function AdminOwnerExperience({ uid, onExit, adminApi, staffApi: provided
   useEffect(() => { if (authorized && page === 'team') void loadTeam(); }, [authorized, page, loadTeam]);
   useEffect(() => {
     if (!authorized || !api) return;
+    const unsubscribe = api.subscribe?.(() => { void load(true); });
     const timer = setInterval(() => { void load(true); }, 15_000);
-    return () => clearInterval(timer);
+    return () => { unsubscribe?.(); clearInterval(timer); };
   }, [authorized, load, api]);
 
   async function perform(key: string, action: () => Promise<unknown>, reload = true) {

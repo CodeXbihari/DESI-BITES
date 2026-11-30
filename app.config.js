@@ -7,6 +7,9 @@ module.exports = ({ config }) => {
   const stage1 = target === 'stage1';
   const production = target === 'production';
   const webProduction = target === 'web-production';
+  if ((production || webProduction) && process.env.EXPO_PUBLIC_DESII_BACKEND === 'supabase') {
+    throw new Error('Supabase backend is available for local preview only until the migration is verified.');
+  }
   const iosProduction = production && process.env.EAS_BUILD_PLATFORM === 'ios';
   if (stage1 && (process.env.EXPO_PUBLIC_AUTH_MODE === 'mock' || process.env.EXPO_PUBLIC_ADMIN_PREVIEW === '1')) {
     throw new Error('Stage 1 cannot use mock authentication or the admin preview.');

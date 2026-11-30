@@ -7,6 +7,8 @@ import { invokeNotificationCallable, type NotificationRequest } from './notifica
 import { getNativeAppCheckToken } from './nativeAppCheck';
 import { replaceNotificationTokens } from './notificationTokenLifecycle';
 import { publishNotificationOpen } from './notificationOpen';
+import { createSupabaseSession, isSupabasePreviewEnabled } from '../backend/supabase/client';
+import { unwrap } from '../backend/supabase/repositories';
 
 export type NotificationPreferences = { customerOrderUpdates: boolean; staffDeliveryAssignments: boolean };
 const DEFAULTS: NotificationPreferences = { customerOrderUpdates: false, staffDeliveryAssignments: false };
@@ -17,6 +19,12 @@ let stopTokenRefresh: (() => void) | null = null;
 async function invoke<T = unknown>(data: NotificationRequest): Promise<T> {
   const user = getAuth().currentUser;
   if (!user) throw new Error('Sign in to manage notification settings.');
+  if (!getAuth().emulatorConfig && isSupabasePreviewEnabled()) {
+    const { client } = createSupabaseSession(user.uid, () => getAuth().currentUser);
+    const result = unwrap(await client.rpc('desii_notification_manage', { body: data }));
+    if (getAuth().currentUser?.uid !== user.uid) throw new Error('Your sign-in changed.');
+    return result as T;
+  }
   const token = await user.getIdToken();
   const projectId = getApp().options.projectId;
   if (!projectId) throw new Error('Firebase project configuration is missing.');

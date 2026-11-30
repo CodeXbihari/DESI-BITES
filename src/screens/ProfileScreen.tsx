@@ -1,9 +1,10 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Modal, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../context/AuthContext';
 import { useApp } from '../context/AppContext';
 import { useCustomerAccount } from '../context/CustomerAccountContext';
+import { useCustomerOrders } from '../context/CustomerOrdersContext';
 import { CustomerProfileEditor, SavedAddresses } from '../components/CustomerAccountUI';
 import { colors } from '../theme/colors';
 import { homeTheme } from '../theme/homeTheme';
@@ -22,11 +23,25 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
   onAdminOpen,
 }) => {
   const { user, profileError, isMockAuth } = useAuth();
-  const { favorites, orders } = useApp();
+  const { favorites } = useApp();
+  const orders = useCustomerOrders();
   const account = useCustomerAccount();
   const addresses = account.addresses;
   const [showAddresses, setShowAddresses] = useState(false);
+  const [ownerUid, setOwnerUid] = useState<string | null>(null);
   const displayName = account.profile?.data.displayName || user?.displayName;
+  const uid = user?.uid;
+  const emulator = customerEmulatorEnabled();
+
+  useEffect(() => {
+    if (!onAdminOpen || !uid || isMockAuth || !orders.enabled || emulator) return;
+    let current = true;
+    const admin = Platform.OS === 'web' ? import('../features/admin/adminBackend.web') : import('../features/admin/adminBackend.native');
+    void admin.then(({ createAdminApi }) => createAdminApi(uid).access()).then(access => {
+      if (current && access.uid === uid && access.role === 'owner') setOwnerUid(uid);
+    }).catch(() => { if (current) setOwnerUid(null); });
+    return () => { current = false; };
+  }, [!!onAdminOpen, uid, isMockAuth, orders.enabled, emulator]);
 
   return (
     <View style={styles.container}>
@@ -45,7 +60,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
         </View>
       </View>
 
-      {customerEmulatorEnabled() && user && !isMockAuth ? <View style={styles.staffSetup}>
+      {orders.enabled && user && !isMockAuth ? <View style={styles.staffSetup}>
         <Text style={styles.staffSetupTitle}>Delivery staff setup</Text>
         <Text style={styles.staffSetupCopy}>After signing in with your verified phone, share this account ID with the shop owner to request delivery access.</Text>
         <Text selectable style={styles.staffUid}>{user.uid}</Text>
@@ -55,7 +70,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
         {profileError ? <Text accessibilityRole="alert" style={{ color: colors.danger, padding: 16 }}>{profileError}</Text> : null}
         <CustomerProfileEditor />
         {/* Wallet / Desi Cash Quick Bar */}
-        <View style={styles.walletBar}>
+        {!orders.enabled && __DEV__ && <View style={styles.walletBar}>
           <View style={styles.walletLeft}>
             <Ionicons name="wallet-outline" size={24} color={homeTheme.primary} />
             <View>
@@ -66,12 +81,12 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
           <TouchableOpacity style={styles.addCashBtn}>
             <Text style={styles.addCashText}>Top Up</Text>
           </TouchableOpacity>
-        </View>
+        </View>}
 
         {/* Quick Stats Grid */}
         <View style={styles.statsGrid}>
           <View style={styles.statBox}>
-            <Text style={styles.statValue}>{orders.length}</Text>
+            <Text style={styles.statValue}>{orders.enabled && (orders.loading || orders.error) ? '—' : `${orders.orders.length}${orders.enabled && orders.more ? '+' : ''}`}</Text>
             <Text style={styles.statLabel}>Orders Placed</Text>
           </View>
           <View style={styles.statBox}>
@@ -128,7 +143,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
         <View style={styles.menuCard}>
           <Text style={styles.sectionHeading}>Help & Information</Text>
 
-          {onAdminOpen && Platform.OS === 'web' && customerEmulatorEnabled() && (
+          {onAdminOpen && uid && (ownerUid === uid || (Platform.OS === 'web' && emulator)) && (
             <>
               <TouchableOpacity style={styles.menuRow} onPress={onAdminOpen} accessibilityRole="button" accessibilityLabel="Open shop administration">
                 <View style={styles.menuLeft}>
@@ -137,7 +152,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
                 </View>
                 <Ionicons name="chevron-forward" size={18} color={homeTheme.primary} />
               </TouchableOpacity>
-              <Text selectable style={{ color: homeTheme.muted, fontSize: 9, paddingHorizontal: 16, paddingBottom: 8 }}>Local emulator UID: {user?.uid}</Text>
+              {emulator && <Text selectable style={{ color: homeTheme.muted, fontSize: 9, paddingHorizontal: 16, paddingBottom: 8 }}>Local emulator UID: {uid}</Text>}
             </>
           )}
 

@@ -1,0 +1,14 @@
+project_id = "desii-bites"
+
+[auth.third_party.firebase]
+enabled = true
+project_id = "desi-bytes-dbc89"
+
+[functions.desii-razorpay]
+# Firebase JWTs are verified via PostgREST for app endpoints. Razorpay
+# authenticates its webhook through HMAC over the exact request body.
+verify_jwt = false
+
+[functions.desii-notification-dispatch]
+# The scheduler authenticates with its dedicated server-only dispatch key.
+verify_jwt = false

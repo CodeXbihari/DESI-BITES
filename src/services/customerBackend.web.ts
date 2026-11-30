@@ -8,10 +8,16 @@ import { createWebProductionAdapter } from '../backend/firestore/adapter.web';
 import { buildRepositories } from '../backend/firestore/repositories';
 import { requireProductionProject } from '../config/firebaseTarget';
 import { DEMO_SHOP_ID, requireProductionShopId } from '../config/shopIds';
+import { isSupabasePreviewEnabled } from '../backend/supabase/client';
+import { createSupabaseCustomerBackend } from './supabaseCustomerBackend';
 export type { CustomerBackend } from './customerBackend.ts';
 export async function loadCustomerBackend(uid: string): Promise<CustomerBackend> {
   const emulator = customerEmulatorEnabled();
   const auth = emulator ? getCustomerEmulator().auth : getWebAuth();
+  if (!emulator && isSupabasePreviewEnabled()) {
+    requireProductionProject(auth.app.options.projectId);
+    return createSupabaseCustomerBackend(uid, () => auth.currentUser, requireProductionShopId());
+  }
   const repository = emulator ? getCustomerEmulator().repository : buildRepositories(createWebProductionAdapter(auth.app), 'production');
   if (!emulator) requireProductionProject(auth.app.options.projectId);
   const functions = getWebFunctions();

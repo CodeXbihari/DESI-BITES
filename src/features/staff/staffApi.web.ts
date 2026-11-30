@@ -1,3 +1,5 @@
+import { isSupabasePreviewEnabled } from '../../backend/supabase/client.ts';
+import { createSupabaseRoleTransport } from '../../backend/supabase/roleTransport.ts';
 import { httpsCallable } from 'firebase/functions';
 import { getCustomerEmulator } from '../../config/customerEmulator.web.ts';
 import { customerEmulatorEnabled } from '../../config/customerEmulator.ts';
@@ -12,10 +14,13 @@ export interface StaffOrder { id: string; data: Order; customer?: { displayName:
 export function createStaffApi(uid: string) {
   const emulator = customerEmulatorEnabled();
   const auth = emulator ? getCustomerEmulator().auth : getWebAuth();
+  const supabase = !emulator && isSupabasePreviewEnabled()
+    ? createSupabaseRoleTransport(uid, () => auth.currentUser, requireProductionShopId()) : undefined;
+  if (supabase) return { ...createStaffApiForSession(uid, supabase.currentUid, supabase.staff, requireProductionShopId()), subscribe: supabase.subscribe };
   const functions = emulator ? getCustomerEmulator().functions : getWebFunctions();
-  return createStaffApiForSession(uid, () => auth.currentUser?.uid ?? null,
+  return { subscribe: undefined, ...createStaffApiForSession(uid, () => auth.currentUser?.uid ?? null,
     input => httpsCallable<Record<string, unknown>, never>(functions, 'staffManage')(input).then(result => result.data),
-    emulator ? STAFF_SHOP_ID : requireProductionShopId());
+    emulator ? STAFF_SHOP_ID : requireProductionShopId()) };
 }
 
 export function createStaffApiForSession(uid: string, getUid: () => string | null, invoke: (input: Record<string, unknown>) => Promise<unknown>, shopId = STAFF_SHOP_ID) {

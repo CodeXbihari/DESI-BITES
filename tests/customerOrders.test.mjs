@@ -10,14 +10,14 @@ const line = { menuItemId: 'dish-a', nameSnapshot: 'Trusted dish', imageAssetKey
 const address = { label: 'Home', addressLine: 'Test street', area: 'Campus', city: 'Test city', pincode: '560001', deliveryInstructions: '' };
 const draft = (fulfillment = 'pickup') => ({ key: fulfillment + '-version1', cart: { uid: 'customer-a', version: 1, instance: 'runtime-1' }, input: { shopId: 'demo-desi-bites', items: [{ menuItemId: 'dish-a', quantity: 2 }], couponCode: null,
   ...(fulfillment === 'pickup' ? { fulfillment, addressId: null } : { fulfillment, addressId: 'home' }) } });
-function fixture() {
+function fixture({ paymentRequired = false } = {}) {
   let uid = 'customer-a', serial = 0, pending = null, timeoutOnce = false, failureCode = null, calls = [], cleared = 0;
   let currentCart = { uid, version: 1, instance: 'runtime-1' }, confirmGate = null, quoteGate = null, historyResult = [];
   const receipts = new Map();
   const quoteResult = input => ({ quoteId: 'quote-a', policyId: 'test-only-demo-v1', expiresAt: { seconds: 9999999999, nanoseconds: 0 }, items: [line], currency: 'INR', fulfillment: input.fulfillment,
     addressSnapshot: input.fulfillment === 'pickup' ? null : address, subtotalPaise: 26000, discountPaise: 0, deliveryFeePaise: 0, totalPaise: 26000 });
   let quoted;
-  const repository = { kind: 'emulator', orders: { mine: async (_shop, page) => typeof historyResult === 'function' ? historyResult(page) : historyResult } };
+  const repository = { kind: paymentRequired ? 'production' : 'emulator', orders: { mine: async (_shop, page) => typeof historyResult === 'function' ? historyResult(page) : historyResult } };
   const api = createCustomerOrderApi('customer-a', () => uid, repository, async (name, input) => {
     calls.push({ name, input: structuredClone(input) });
     if (name === 'createCustomerQuote') { if (quoteGate) await quoteGate.promise; return quoted = quoteResult(input); }
@@ -69,6 +69,22 @@ test('pending confirmation survives controller disposal/reload and keeps its sub
   const key = f.session.getSnapshot().attempt.submissionKey; f.session.dispose();
   const restored = f.create(); await restored.start(); assert.equal(restored.getSnapshot().phase, 'uncertain');
   assert.equal(restored.getSnapshot().attempt.submissionKey, key); await restored.confirm(); assert.equal(f.receipts.size, 1);
+});
+test('a Razorpay handoff persists the same quote and submission key before confirmation', async () => {
+  const f = fixture({ paymentRequired: true });
+  await f.session.start();
+  await f.session.quote(draft());
+  const attempt = f.session.getSnapshot().attempt;
+  await assert.rejects(f.session.preparePayment('another-quote'), /Checkout changed/);
+  assert.equal(f.pending, null);
+  await f.session.preparePayment(attempt.quote.quoteId);
+  f.session.updateDraft({ ...draft(), key: 'different-cart' });
+  assert.equal(f.session.getSnapshot().phase, 'uncertain');
+  f.session.dispose();
+  const restored = f.create();
+  await restored.start();
+  assert.deepEqual(restored.getSnapshot().attempt, attempt);
+  assert.equal(f.calls.filter(call => call.name === 'confirmCustomerOrder').length, 0);
 });
 test('duplicate confirm handlers cannot issue overlapping submissions', async () => {
   const f = fixture(); await f.session.start(); await f.session.quote(draft()); const gate = f.delayConfirm();

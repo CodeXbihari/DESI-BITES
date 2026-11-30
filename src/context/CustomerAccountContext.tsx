@@ -24,8 +24,9 @@ export function CustomerAccountProvider({ children, binding }: { children: React
   const currentUid = useRef(uid);
   currentUid.current = uid;
   const session = useMemo(() => createCustomerAccountSession(uid, () => currentUid.current, async () => {
-    if (!__DEV__) throw new Error('Customer account integration supports development demo/emulator only.');
-    return binding ?? demoBinding(uid!);
+    if (binding) return binding;
+    if (!__DEV__) throw new Error('A production Firebase customer account repository is required in release builds.');
+    return demoBinding(uid!);
   }), [uid, binding]);
   const state = useSyncExternalStore(session.subscribe, session.getSnapshot, session.getSnapshot);
   useEffect(() => { session.start(); return () => session.dispose(); }, [session]);

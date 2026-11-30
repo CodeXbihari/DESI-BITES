@@ -1,3 +1,5 @@
+import { isSupabasePreviewEnabled } from '../../backend/supabase/client.ts';
+import { createSupabaseLocationApi } from '../../backend/supabase/locationApi.ts';
 import { httpsCallable } from 'firebase/functions';
 import { getCustomerEmulator } from '../../config/customerEmulator.web.ts';
 import { customerEmulatorEnabled } from '../../config/customerEmulator';
@@ -9,6 +11,9 @@ import type { LocationPoint, LocationShare } from './locationContracts';
 export function createLocationApi(uid: string) {
   const emulator = customerEmulatorEnabled();
   const auth = emulator ? getCustomerEmulator().auth : getWebAuth();
+  if (!emulator && isSupabasePreviewEnabled()) {
+    return createSupabaseLocationApi(uid, () => auth.currentUser, requireProductionShopId());
+  }
   const functions = emulator ? getCustomerEmulator().functions : getWebFunctions();
   const shopId = emulator ? DEMO_SHOP_ID : requireProductionShopId();
   if (auth.currentUser?.uid !== uid) throw new Error('Firebase identity differs from the signed-in session.');
@@ -18,6 +23,7 @@ export function createLocationApi(uid: string) {
     return (await invoke({ shopId, ...input })).data as T;
   };
   return {
+    subscribe: undefined,
     start: (orderId: string, kind: Fulfillment, consent: boolean, estimatedPickupAt?: { seconds: number; nanoseconds: number }) => call({ op: 'start', orderId, kind, consent, ...(kind === 'pickup' && estimatedPickupAt ? { estimatedPickupAt } : {}) }),
     update: (orderId: string, kind: Fulfillment, point: LocationPoint) => call({ op: 'update', orderId, kind, point }),
     stop: (orderId: string, kind: Fulfillment) => call({ op: 'stop', orderId, kind }),

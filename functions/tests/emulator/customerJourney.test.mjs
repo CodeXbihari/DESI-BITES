@@ -27,7 +27,7 @@ async function setup(intercept = async (_name, value) => value) {
   const api = createCustomerOrderApi(uid, () => c.auth.currentUser?.uid ?? null, c.repositories, async (name, data) => {
     if (name === 'confirmCustomerOrder') keys.push(data.submissionKey);
     return intercept(name, (await httpsCallable(functions, name)(data)).data, c);
-  }, randomUUID, 'shop-a');
+  }, () => randomUUID(), 'shop-a');
   let pending = null;
   const session = createCustomerOrderSession(uid, () => c.auth.currentUser?.uid ?? null, api,
     { get: async () => pending, set: async value => { pending = value; }, clear: async () => { pending = null; } }, order => cleared.push(order.id));

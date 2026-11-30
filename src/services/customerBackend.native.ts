@@ -10,21 +10,25 @@ import { androidStorePort } from '../backend/firestore/adapter';
 import { buildRepositories } from '../backend/firestore/repositories';
 import { requireProductionProject } from '../config/firebaseTarget';
 import { DEMO_SHOP_ID, requireProductionShopId } from '../config/shopIds';
+import { isSupabasePreviewEnabled } from '../backend/supabase/client';
+import { createSupabaseCustomerBackend } from './supabaseCustomerBackend';
 
 export type { CustomerBackend } from './customerBackend';
 
-/**
- * Customer persistence for the isolated Stage 1 Android app only. Its native
- * bootstrap pins Firebase Auth/Firestore/Functions to the named local suite;
- * there is intentionally no production endpoint or project fallback.
- */
+// The Stage 1 Android app uses its isolated suite. Regular builds use the
+// registered production Firebase app and the signed-in user's session.
 export async function loadCustomerBackend(uid: string): Promise<CustomerBackend> {
   const { NativeModules } = require('react-native') as typeof import('react-native');
   const stage1 = NativeModules.DesiiStage1Runtime != null;
+  const auth = getAuth();
+  if (!stage1 && isSupabasePreviewEnabled()) {
+    requireProductionProject(getApp().options.projectId);
+    if (auth.emulatorConfig) throw new Error('Supabase cannot use Firebase emulator tokens.');
+    return createSupabaseCustomerBackend(uid, () => auth.currentUser, requireProductionShopId());
+  }
   const repository = stage1
     ? await bootstrapNativeStage1()
     : buildRepositories(androidStorePort(getAuth(), getFirestore()), 'production');
-  const auth = getAuth();
   if (!stage1) requireProductionProject(getApp().options.projectId);
   const readiness = stage1 ? requireRuntimeReadiness() : undefined;
   const getUid = () => auth.currentUser?.uid ?? null;
@@ -32,10 +36,11 @@ export async function loadCustomerBackend(uid: string): Promise<CustomerBackend>
     throw new Error('A matching authenticated Firebase customer session is required.');
   }
   const shopId = stage1 ? DEMO_SHOP_ID : requireProductionShopId();
-  const newKey = () => {
-    if (!globalThis.crypto?.getRandomValues) throw new Error('Secure submission keys are unavailable.');
-    return [...globalThis.crypto.getRandomValues(new Uint8Array(16))]
-      .map(value => value.toString(16).padStart(2, '0')).join('');
+  const newKey = (quoteId: string) => {
+    // Firestore generates a unique 20-character quote ID on the server.
+    // The server scopes the resulting replay key to the authenticated UID.
+    if (!/^[A-Za-z0-9]{20}$/.test(quoteId)) throw new Error('Invalid checkout quote ID.');
+    return `native_order_${quoteId}`;
   };
   return {
     repository,

@@ -1,5 +1,6 @@
 # Node modules
 node_modules/
+node_modules
 
 # Expo
 .expo/
@@ -31,6 +32,7 @@ firebase-debug.log*
 firestore-debug.log*
 ui-debug.log*
 .firebase/
+supabase/.temp/
 
 # Local Firebase client configuration and environment overrides
 .env

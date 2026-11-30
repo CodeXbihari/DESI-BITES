@@ -5,6 +5,7 @@ import { customerEmulatorEnabled } from '../../config/customerEmulator';
 import { requireNativeStage1 } from '../../config/nativeStage1';
 import type { StaffOrder } from './staffApi.web';
 import type { DeliveryStatus } from '../../backend/types';
+import { isSupabasePreviewEnabled } from '../../backend/supabase/client';
 
 type Account = { uid: string; name: string; phone: string };
 interface StaffValue {
@@ -22,7 +23,8 @@ export function StaffProvider({ children }: { children: React.ReactNode }) {
     try { const { NativeModules } = require('react-native') as typeof import('react-native'); requireNativeStage1(NativeModules.DesiiStage1Runtime); nativeEnabled = true; }
     catch { nativeEnabled = false; }
   }
-  const enabled = Boolean(uid && !isMockAuth && ((Platform.OS === 'web' && customerEmulatorEnabled()) || nativeEnabled || (typeof __DEV__ !== 'undefined' && !__DEV__)));
+  const enabled = Boolean(uid && !isMockAuth && ((Platform.OS === 'web' && customerEmulatorEnabled()) || nativeEnabled
+    || isSupabasePreviewEnabled() || (typeof __DEV__ !== 'undefined' && !__DEV__)));
   const [api, setApi] = useState<ReturnType<typeof import('./staffApi.web').createStaffApi> | null>(null);
   const [account, setAccount] = useState<Account>();
   const [orders, setOrders] = useState<StaffOrder[]>([]);
@@ -49,10 +51,11 @@ export function StaffProvider({ children }: { children: React.ReactNode }) {
   }, [api]);
   useEffect(() => { void reload(); }, [reload]);
   useEffect(() => {
-    if (!account) return;
+    if (!account || !api) return;
+    const unsubscribe = api.subscribe?.(() => { void reload(); });
     const timer = setInterval(() => { void reload(); }, 15_000);
-    return () => clearInterval(timer);
-  }, [account, reload]);
+    return () => { unsubscribe?.(); clearInterval(timer); };
+  }, [account?.uid, api, reload]);
   const advanceOrder = useCallback(async (order: StaffOrder) => {
     if (!api || !order.data.delivery) throw new Error('Order assignment is unavailable.');
     const status = next[order.data.delivery.status];

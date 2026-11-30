@@ -20,11 +20,15 @@ export function LiveLocationAdminScreen({ uid }: { uid: string }) {
   }, [uid]);
   useEffect(() => {
     let alive = true;
+    let unsubscribe: (() => void) | undefined;
     const active = () => alive;
     void refresh(active);
+    void (Platform.OS === 'web' ? import('../location/locationApi.web') : import('../location/locationApi.native')).then(module => {
+      if (active()) unsubscribe = module.createLocationApi(uid).subscribe?.(() => { void refresh(active); });
+    }).catch(() => { /* Timed refresh still reads the live backend. */ });
     const timer = setInterval(() => { void refresh(active); }, 15_000);
-    return () => { alive = false; clearInterval(timer); };
-  }, [refresh, reloadKey]);
+    return () => { alive = false; unsubscribe?.(); clearInterval(timer); };
+  }, [refresh, reloadKey, uid]);
   const deliveryMarkers: LocationMarker[] = deliveries.flatMap(row => row.location ? [{ id: row.orderId, latitude: row.location.latitude, longitude: row.location.longitude,
     title: `${row.stale ? 'STALE ' : ''}Delivery partner · #${row.orderId}`, detail: `Updated ${clock(row.updatedAt)}` }] : []);
   const pickupMarkers: LocationMarker[] = pickups.flatMap(row => row.location ? [{ id: row.orderId, latitude: row.location.latitude, longitude: row.location.longitude,

@@ -83,6 +83,7 @@ export function createMsg91Client(fetcher: typeof fetch = fetch): Msg91 {
 
 export function createCustomerOtpHandlers(options: {
   db: Firestore; auth: AdminUsers; secrets: () => Secrets; msg91?: Msg91; now?: () => Timestamp;
+  prepareAccount?: (uid: string) => Promise<void>;
 }) {
   const { db, auth } = options;
   const now = options.now ?? (() => Timestamp.now());
@@ -218,6 +219,7 @@ export function createCustomerOtpHandlers(options: {
         }
       }
       if (user.disabled) throw new HttpsError('permission-denied', 'This account is disabled. Contact support.');
+      await options.prepareAccount?.(user.uid);
       const customToken = await auth.createCustomToken(user.uid);
       return { customToken };
     },

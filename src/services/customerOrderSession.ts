@@ -58,8 +58,25 @@ export function createCustomerOrderSession(uid: string, getUid: () => string | n
       const result = await api.quote(draft.input);
       if (!current() || ticket !== quoteVersion) return;
       if (draftKey !== draft.key) { publish({ phase: 'idle', checkoutError: 'Checkout changed. Request a new quote.' }); return; }
-      publish({ phase: 'review', attempt: { quote: result, draft: structuredClone(draft), submissionKey: api.newKey() } });
+      const savedDraft: CheckoutDraft = JSON.parse(JSON.stringify(draft));
+      publish({ phase: 'review', attempt: { quote: result, draft: savedDraft, submissionKey: api.newKey(result.quoteId) } });
     } catch { if (ticket === quoteVersion) publish({ phase: 'error', checkoutError: 'Quote could not be loaded. Check your cart/address and request a new quote.' }); }
+  }
+  async function preparePayment(quoteId: string) {
+    const { attempt, phase } = state;
+    if (!current() || !api.paymentRequired || !attempt || attempt.quote.quoteId !== quoteId
+      || !['review', 'uncertain'].includes(phase) || (phase === 'review' && draftKey !== attempt.draft.key)) {
+      throw new Error('Checkout changed. Review the quote before paying.');
+    }
+    // Persist the attempt before opening Razorpay so that an interrupted
+    // checkout can resume the same intent after the app restarts.
+    publish({ phase: 'uncertain', checkoutError: null });
+    try { await storage.set(JSON.stringify(attempt)); }
+    catch {
+      publish({ phase });
+      throw new Error('Checkout could not save payment recovery details. Try again.');
+    }
+    if (!current()) throw new Error('Your sign-in changed. Sign in again to continue.');
   }
   async function confirm() {
     const attempt = state.attempt;
@@ -103,5 +120,5 @@ export function createCustomerOrderSession(uid: string, getUid: () => string | n
   }
   return { getSnapshot: () => state, subscribe(fn: () => void) { listeners.add(fn); return () => { listeners.delete(fn); }; },
     start, dispose() { active = false; historyVersion++; quoteVersion++; detailVersion++; listeners.clear(); },
-    history, updateDraft, quote, confirm, loadOrder };
+    history, updateDraft, quote, preparePayment, confirm, loadOrder };
 }
