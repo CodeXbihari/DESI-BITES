@@ -62,6 +62,7 @@ module.exports = ({ config }) => {
       ...(androidApiKey ? { config: { ...config.android?.config, googleMaps: { ...config.android?.config?.googleMaps, apiKey: androidApiKey } } } : {}),
     },
     plugins: [
+      './plugins/withAndroidSplashCompatibility.cjs',
       ...(config.plugins || []),
       ...((hasAndroid || hasIos) ? [
         '@react-native-firebase/app',
