@@ -12,13 +12,18 @@ export async function createSupabaseCustomerBackend(
   const getUid = () => currentUser()?.uid ?? null;
   const { repository, order, request } = createSupabaseRepositories(client, uid, getUid);
   if (!await repository.shop.get(shopId)) throw new Error('The configured shop could not be loaded from Supabase.');
+  if (currentUser()?.phoneNumber) await request(client.rpc('desii_register_phone_account'));
 
   const orders = createCustomerOrderApi(uid, getUid, repository, async (name, input) => {
     const data = record(input);
     if (name === 'createCustomerQuote') {
       if (data.shopId !== shopId || data.couponCode) throw new Error('This quote does not match the configured shop or pricing policy.');
       const estimate = data.estimatedPickupAt ? record(data.estimatedPickupAt) : undefined;
-      const quote = record(await request(client.rpc('desii_create_quote', {
+      const destination = data.fulfillment === 'delivery' && data.deliveryDestination ? record(data.deliveryDestination) : undefined;
+      const quote = record(await request(destination ? client.rpc('desii_create_quote_with_destination', {
+        target_shop: shopId, requested_items: data.items, address_id: data.addressId,
+        destination_latitude: destination.latitude, destination_longitude: destination.longitude,
+      }) : client.rpc('desii_create_quote', {
         target_shop: shopId, requested_items: data.items, fulfillment: data.fulfillment,
         address_id: data.addressId ?? null, pickup_at: estimate
           ? new Date(Number(estimate.seconds) * 1000 + Number(estimate.nanoseconds) / 1e6).toISOString()

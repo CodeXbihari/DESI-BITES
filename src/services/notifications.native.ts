@@ -3,14 +3,13 @@ import { getApp } from '@react-native-firebase/app';
 import { getAuth } from '@react-native-firebase/auth';
 import { deleteToken, getInitialNotification, getMessaging, getToken, onMessage, onNotificationOpenedApp, onTokenRefresh, registerDeviceForRemoteMessages } from '@react-native-firebase/messaging';
 import notifee, { AndroidImportance, AuthorizationStatus, EventType } from '@notifee/react-native';
-import { invokeNotificationCallable, type NotificationRequest } from './notificationCallable';
+import { hasNotificationPreferences, invokeNotificationCallable, type NotificationPreferences, type NotificationRequest } from './notificationCallable';
 import { getNativeAppCheckToken } from './nativeAppCheck';
 import { replaceNotificationTokens } from './notificationTokenLifecycle';
 import { publishNotificationOpen } from './notificationOpen';
 import { createSupabaseSession, isSupabasePreviewEnabled } from '../backend/supabase/client';
 import { unwrap } from '../backend/supabase/repositories';
 
-export type NotificationPreferences = { customerOrderUpdates: boolean; staffDeliveryAssignments: boolean };
 const DEFAULTS: NotificationPreferences = { customerOrderUpdates: false, staffDeliveryAssignments: false };
 const registeredTokens = new Set<string>();
 let tokenRefreshWrites: Promise<void> = Promise.resolve();
@@ -53,7 +52,7 @@ export async function getNotificationPreferences(): Promise<NotificationPreferen
 }
 
 export async function saveNotificationPreferences(preferences: NotificationPreferences) {
-  const enabled = preferences.customerOrderUpdates || preferences.staffDeliveryAssignments;
+  const enabled = hasNotificationPreferences(preferences);
   let currentToken: string | null = null;
   if (enabled) {
     await preparePermission();
@@ -90,7 +89,7 @@ export async function startNotificationsForUser(uid: string): Promise<() => void
   const user = getAuth().currentUser;
   if (!user || user.uid !== uid) return () => {};
   const preferences = await getNotificationPreferences();
-  if (!preferences.customerOrderUpdates && !preferences.staffDeliveryAssignments) return () => {};
+  if (!hasNotificationPreferences(preferences)) return () => {};
   const messaging = nativeMessaging();
   if (Platform.OS === 'ios') await registerDeviceForRemoteMessages(messaging);
   const token = await getToken(messaging);
@@ -114,7 +113,8 @@ export async function startNotificationsForUser(uid: string): Promise<() => void
     const title = message.notification?.title;
     const body = message.notification?.body;
     if (!title && !body) return;
-    await notifee.displayNotification({ title: title ?? 'Order update', body: body ?? 'There is a new update on your order.', data: message.data, android: { channelId: 'order_updates', pressAction: { id: 'default' } } });
+    const eventId = typeof message.data?.eventId === 'string' ? message.data.eventId : undefined;
+    await notifee.displayNotification({ id: eventId, title: title ?? 'Order update', body: body ?? 'There is a new update on your order.', data: message.data, android: { channelId: 'order_updates', pressAction: { id: 'default' } } });
   });
   const stopOpened = onNotificationOpenedApp(messaging, message => publishNotificationOpen(message.data));
   void getInitialNotification(messaging).then(message => { if (message) publishNotificationOpen(message.data); }).catch(() => undefined);

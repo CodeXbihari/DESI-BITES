@@ -2,7 +2,7 @@ import { isSupabasePreviewEnabled } from '../../backend/supabase/client.ts';
 import { createSupabaseRoleTransport } from '../../backend/supabase/roleTransport.ts';
 import { getAuth } from '@react-native-firebase/auth';
 import { invokeNativeCallable } from './nativeCallable';
-import type { StaffMember, StaffOrder } from './staffApi.web';
+import type { StaffAccess, StaffMember, StaffOrder } from './staffApi.web';
 import { DEMO_SHOP_ID, requireProductionShopId } from '../../config/shopIds';
 
 export function createStaffApi(uid: string) {
@@ -23,7 +23,7 @@ export function createStaffApi(uid: string) {
   };
   return {
     subscribe: supabase?.subscribe,
-    access: () => call<{ uid: string; role: 'delivery'; displayName: string; phoneNumber: string }>({ op: 'access' }),
+    access: () => call<StaffAccess>({ op: 'access' }),
     orders: () => call<{ orders: StaffOrder[] }>({ op: 'orders' }),
     status: (orderId: string, expectedVersion: number, status: string) => call<{ order: StaffOrder; alreadyApplied: boolean }>({ op: 'status', orderId, expectedVersion, status }),
     team: () => call<{ members: StaffMember[] }>({ op: 'team' }),

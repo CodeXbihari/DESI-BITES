@@ -1,7 +1,22 @@
+export type NotificationPreferences = { customerOrderUpdates: boolean; staffDeliveryAssignments: boolean; ownerNewOrders?: boolean };
+
+export function hasNotificationPreferences(preferences: NotificationPreferences): boolean {
+  return preferences.customerOrderUpdates || preferences.staffDeliveryAssignments || preferences.ownerNewOrders === true;
+}
+
+const preferenceListeners = new Set<(uid: string) => void>();
+export function notifyNotificationPreferencesChanged(uid: string) {
+  for (const listener of preferenceListeners) listener(uid);
+}
+export function subscribeNotificationPreferencesChanged(listener: (uid: string) => void) {
+  preferenceListeners.add(listener);
+  return () => { preferenceListeners.delete(listener); };
+}
+
 export type NotificationRequest =
   | { op: 'register'; token: string; platform: 'android' | 'ios' | 'web' }
   | { op: 'unregister'; token: string }
-  | { op: 'preferences'; preferences: { customerOrderUpdates: boolean; staffDeliveryAssignments: boolean } }
+  | { op: 'preferences'; preferences: NotificationPreferences }
   | { op: 'getPreferences' };
 
 export async function invokeNotificationCallable<T>(projectId: string, idToken: string, data: NotificationRequest, fetcher: typeof fetch = fetch, appCheckToken?: string | null): Promise<T> {

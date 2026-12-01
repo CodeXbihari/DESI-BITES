@@ -61,3 +61,59 @@ never be copied into exports or this repository.
 - A secured export bucket, least-privilege export identity, billing/budget
   alerts, scheduled export, and monitoring alert policies.
 - A non-production restore drill with recorded results before launch.
+
+## Supabase migration release and rollback
+
+Keep Firebase Auth, FCM, and the current Firestore traffic in place while
+testing the Supabase preview. The app requires `EXPO_PUBLIC_DESII_BACKEND=supabase`
+in a development bundle, alongside the existing Firebase public configuration,
+`EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, and
+`EXPO_PUBLIC_DESII_SHOP_ID`. Production app configuration still rejects this
+backend switch.
+
+Before accepting orders on Supabase:
+
+1. Configure Firebase Functions billing and deploy the claim provisioning
+   trigger from `firebase.production.json`. Verify a newly created test user
+   receives `role: authenticated` and keeps any independent app claims. The
+   customer app uses the separate Firebase/MSG91 callables in
+   [msg91-auth.md](msg91-auth.md).
+2. In Razorpay Test Mode, generate a test key pair. In Supabase Edge Function
+   Secrets save `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` and a distinct
+   `RAZORPAY_WEBHOOK_SECRET`. Set `DESII_WEB_ORIGIN` to the exact origin used
+   for web checkout. Deploy `desii-razorpay` using the repository configuration,
+   then configure the Test Mode webhook at
+   `https://cxqulxxpaorglpwowaoq.supabase.co/functions/v1/desii-razorpay/webhook`.
+   Subscribe to `payment.captured`, `payment.failed`, `order.paid`,
+   `refund.processed` and `refund.failed`. Check capture, failure, cancellation,
+   duplicate delivery, partial and full refunds, and reconciliation in Test Mode.
+3. Use a dedicated Firebase service account with permission to send messages
+   for `desi-bytes-dbc89`. Save its credential JSON and a dedicated random
+   dispatch key as `FIREBASE_FCM_SERVICE_ACCOUNT_JSON` and
+   `DESII_NOTIFICATION_DISPATCH_KEY` in Supabase Edge Function Secrets.
+   Deploy `desii-notification-dispatch`, then manually verify a dispatch and
+   opt-in delivery in foreground and background for each role. Add the same
+   dispatch key to Supabase Vault as `desii_notification_dispatch_key` and
+   run `supabase/operations/install-notification-cron.sql` as a database
+   administrator. Confirm job responses and alert on failed deliveries.
+   Its daily cleanup also removes expired drop-off pins from unpaid quotes.
+4. Configure the shop pin, real service pincodes, fees, and an approved
+   delivery agent in Supabase. For Android preview, supply the matching
+   Mappls `.a.conf` and `.a.olf` files in `android/app/` after prebuild and
+   set `EXPO_PUBLIC_MAPPLS_ANDROID_ENABLED=1` for prebuild and Gradle.
+   Set `EXPO_PUBLIC_DESII_BACKGROUND_TRACKING_ENABLED=1` for internal Android
+   builds that test user-started foreground tracking during external navigation.
+   Keep SDK license files and signing material outside Git. Register the
+   release package and signing fingerprint in Firebase and Mappls separately.
+5. Before cutover, capture consistent backups of Firestore and PostgreSQL in
+   restricted encrypted storage. Verify `supabase/verify-import.sql` and restore
+   each backup to a separate environment. Reconcile record counts, menu fields,
+   staff membership, and every order, payment, or refund created since the last
+   import. Apply the final delta during a controlled pause in order writes.
+
+If rollback is needed before cutover, stop the internal preview. After a
+cutover, pause checkout and fulfillment mutations, preserve both databases,
+stop Supabase dispatch jobs, and reconcile orders and payment state against
+Razorpay before resuming traffic on the prior app/backend. Keep webhook processing
+for existing in-flight payments until they are reconciled. Restore data only
+into an isolated recovery target until the operator verifies the result.

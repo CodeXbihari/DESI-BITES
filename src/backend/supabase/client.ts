@@ -2,9 +2,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { id } from '../validation.ts';
 import { createFirebaseAccessToken, type FirebaseTokenUser } from './firebaseSession.ts';
 
-export function isSupabasePreviewEnabled(): boolean {
-  return typeof __DEV__ !== 'undefined' && __DEV__ && process.env.EXPO_PUBLIC_DESII_BACKEND === 'supabase';
-}
+export { isSupabasePreviewEnabled } from '../../config/supabasePreview.ts';
 
 export function createSupabaseSession(uid: string, currentUser: () => FirebaseTokenUser | null) {
   const endpoint = process.env.EXPO_PUBLIC_SUPABASE_URL;

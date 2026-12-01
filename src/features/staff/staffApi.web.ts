@@ -5,11 +5,13 @@ import { getCustomerEmulator } from '../../config/customerEmulator.web.ts';
 import { customerEmulatorEnabled } from '../../config/customerEmulator.ts';
 import { getWebAuth, getWebFunctions } from '../../config/firebase.web.ts';
 import { requireProductionShopId, DEMO_SHOP_ID } from '../../config/shopIds.ts';
-import type { Order, ShopMembership } from '../../backend/types.ts';
+import type { Order, Shop, ShopMembership } from '../../backend/types.ts';
+import type { Coordinates } from '../maps/coordinates';
 
 export const STAFF_SHOP_ID = DEMO_SHOP_ID;
 export interface StaffMember { uid: string; data: ShopMembership }
-export interface StaffOrder { id: string; data: Order; customer?: { displayName: string | null; phoneNumber: string | null } }
+export interface StaffOrder { id: string; data: Order; destination?: Coordinates; customer?: { displayName: string | null; phoneNumber: string | null } }
+export interface StaffAccess { uid: string; role: 'delivery'; displayName: string; phoneNumber: string; shopLocation?: Shop['shopLocation'] }
 
 export function createStaffApi(uid: string) {
   const emulator = customerEmulatorEnabled();
@@ -30,7 +32,7 @@ export function createStaffApiForSession(uid: string, getUid: () => string | nul
     return await invoke({ shopId, ...input }) as T;
   };
   return {
-    access: () => call<{ uid: string; role: 'delivery'; displayName: string; phoneNumber: string }>({ op: 'access' }),
+    access: () => call<StaffAccess>({ op: 'access' }),
     orders: () => call<{ orders: StaffOrder[] }>({ op: 'orders' }),
     status: (orderId: string, expectedVersion: number, status: string) => call<{ order: StaffOrder; alreadyApplied: boolean }>({ op: 'status', orderId, expectedVersion, status }),
     team: () => call<{ members: StaffMember[] }>({ op: 'team' }),

@@ -30,6 +30,9 @@ import { canReviewCheckout } from '../services/cart';
 import { useCustomerMenu } from '../context/CustomerMenuContext';
 import { openRazorpayCheckout } from '../services/razorpayCheckout';
 import { RusticPaymentScreen } from './RusticPaymentScreen';
+import { isSupabasePreviewEnabled } from '../config/supabasePreview';
+import { readDeliveryLocation } from '../features/maps/currentLocation';
+import type { Coordinates } from '../features/maps/coordinates';
 
 interface CheckoutScreenProps {
   onBack?: () => void;
@@ -54,16 +57,35 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
   const [showPayment, setShowPayment] = useState(false);
   const [paymentBusy, setPaymentBusy] = useState(false);
   const [paymentError, setPaymentError] = useState<string | null>(null);
+  const [dropoff, setDropoff] = useState<{ point: Coordinates; addressKey: string; capturedAt: number } | null>(null);
+  const [locating, setLocating] = useState(false);
+  const [locationError, setLocationError] = useState<string | null>(null);
+  const address = account.selectedAddress;
+  const addressKey = address ? `${account.uid}:${address.id}:${address.data.updatedAt.seconds}:${address.data.updatedAt.nanoseconds}` : '';
+  const destination = isSupabasePreviewEnabled() && dropoff?.addressKey === addressKey ? dropoff : null;
   const draft: CheckoutDraft = { input: { shopId, items: cart.map(item => ({ menuItemId: item.product.id, quantity: item.quantity })),
     couponCode: orders.paymentRequired ? null : appliedCoupon, ...(fulfillment === 'pickup' ? { fulfillment: 'pickup', addressId: null,
-      ...(pickupEstimate ? { estimatedPickupAt: { seconds: Math.floor((Date.now() + Number(pickupEstimate) * 60_000) / 1000), nanoseconds: 0 } } : {}) } : { fulfillment: 'delivery', addressId: account.selectedAddressId ?? '' }) },
-    key: checkoutDraftKey(cart, cartVersion, fulfillment, [account.selectedAddress, account.loading, account.busy, account.error, ...(fulfillment === 'pickup' ? [pickupEstimate] : [])], orders.paymentRequired ? null : appliedCoupon),
+      ...(pickupEstimate ? { estimatedPickupAt: { seconds: Math.floor((Date.now() + Number(pickupEstimate) * 60_000) / 1000), nanoseconds: 0 } } : {}) } : { fulfillment: 'delivery', addressId: account.selectedAddressId ?? '',
+      ...(destination ? { deliveryDestination: destination.point } : {}) }) },
+    key: checkoutDraftKey(cart, cartVersion, fulfillment, [account.selectedAddress, account.loading, account.busy, account.error,
+      fulfillment === 'pickup' ? pickupEstimate : destination?.capturedAt], orders.paymentRequired ? null : appliedCoupon),
     cart: { uid: account.uid ?? '', version: cartVersion, instance: cartInstance } };
   useEffect(() => { orders.updateDraft(draft); }, [draft.key, orders.updateDraft]);
   useEffect(() => { if (orders.success && seenSuccess.current !== orders.success.id) { seenSuccess.current = orders.success.id; onConfirmed?.(orders.success.id); } }, [orders.success, onConfirmed]);
   const ready = orders.enabled && !orders.restoring && !['quoting', 'confirming', 'uncertain'].includes(orders.phase)
     && canReviewCheckout(cart, fulfillment, deliveryAddressDraft) && (fulfillment === 'pickup' || (deliveryEnabled !== false && hasValidDeliveryAddress(account)));
   const items = cart.map(({ product, quantity }) => ({ ...product, quantity }));
+  async function captureDropoff() {
+    if (!addressKey || locating) return;
+    setLocationError(null);
+    if (destination) { setDropoff(null); return; }
+    setLocating(true);
+    try {
+      setDropoff({ point: await readDeliveryLocation(), addressKey, capturedAt: Date.now() });
+    } catch (cause) {
+      setLocationError(cause instanceof Error ? cause.message : 'Drop-off location is unavailable.');
+    } finally { setLocating(false); }
+  }
 
   const handleApplyPromo = () => {
     setPromoError('');
@@ -343,6 +365,13 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
               <Text style={styles.addressTitle}>Delivery address (required)</Text>
               <SavedAddresses />
               {!hasValidDeliveryAddress(account) && <Text style={styles.errorText}>Select a valid saved delivery address to review checkout.</Text>}
+              {isSupabasePreviewEnabled() && hasValidDeliveryAddress(account) ? <>
+                <TouchableOpacity accessibilityRole="button" disabled={locating} onPress={() => void captureDropoff()} style={styles.fulfillmentOption}>
+                  <Text style={styles.billLabel}>{locating ? 'Reading your location…' : destination ? 'Remove drop-off pin' : 'Use current location for this drop-off'}</Text>
+                </TouchableOpacity>
+                <Text style={styles.timeText}>Optional. Add a pin from the delivery address. The assigned agent can use it in Mappls after pickup.</Text>
+                {locationError ? <Text accessibilityRole="alert" style={styles.errorText}>{locationError}</Text> : null}
+              </> : null}
             </View>
           )}
 

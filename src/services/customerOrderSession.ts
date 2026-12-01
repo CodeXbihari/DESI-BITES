@@ -58,7 +58,8 @@ export function createCustomerOrderSession(uid: string, getUid: () => string | n
       const result = await api.quote(draft.input);
       if (!current() || ticket !== quoteVersion) return;
       if (draftKey !== draft.key) { publish({ phase: 'idle', checkoutError: 'Checkout changed. Request a new quote.' }); return; }
-      const savedDraft: CheckoutDraft = JSON.parse(JSON.stringify(draft));
+      const { deliveryDestination: _destination, ...recoverableInput } = draft.input;
+      const savedDraft: CheckoutDraft = JSON.parse(JSON.stringify({ ...draft, input: recoverableInput }));
       publish({ phase: 'review', attempt: { quote: result, draft: savedDraft, submissionKey: api.newKey(result.quoteId) } });
     } catch { if (ticket === quoteVersion) publish({ phase: 'error', checkoutError: 'Quote could not be loaded. Check your cart/address and request a new quote.' }); }
   }

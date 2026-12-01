@@ -1,4 +1,4 @@
-export type NotificationOpenTarget = { eventId: string; audience: 'customer' | 'staff'; orderId: string };
+export type NotificationOpenTarget = { eventId: string; audience: 'customer' | 'staff' | 'owner'; orderId: string };
 
 const listeners = new Set<(target: NotificationOpenTarget) => void>();
 const pending: NotificationOpenTarget[] = [];
@@ -8,7 +8,7 @@ export function parseNotificationOpen(value: unknown): NotificationOpenTarget | 
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const data = value as Record<string, unknown>;
   if (typeof data.eventId !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(data.eventId)
-    || !['customer', 'staff'].includes(String(data.audience))
+    || !['customer', 'staff', 'owner'].includes(String(data.audience))
     || typeof data.orderId !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(data.orderId)) return null;
   return { eventId: data.eventId, audience: data.audience as NotificationOpenTarget['audience'], orderId: data.orderId };
 }

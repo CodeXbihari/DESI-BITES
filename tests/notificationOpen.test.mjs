@@ -2,10 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseNotificationOpen, publishNotificationOpen, subscribeNotificationOpens } from '../src/services/notificationOpen.ts';
 
-test('notification taps accept only scoped customer or staff order targets', () => {
+test('notification taps accept scoped customer, owner and staff order targets', () => {
   assert.deepEqual(parseNotificationOpen({ eventId: 'event-1', audience: 'customer', orderId: 'order_1' }),
     { eventId: 'event-1', audience: 'customer', orderId: 'order_1' });
-  for (const value of [null, {}, { eventId: 'x', audience: 'owner', orderId: 'order' },
+  assert.deepEqual(parseNotificationOpen({ eventId: 'event-2', audience: 'owner', orderId: 'order_2' }),
+    { eventId: 'event-2', audience: 'owner', orderId: 'order_2' });
+  for (const value of [null, {}, { eventId: 'x', audience: 'service', orderId: 'order' },
     { eventId: 'event', audience: 'staff', orderId: '../private' }]) assert.equal(parseNotificationOpen(value), null);
 });
 

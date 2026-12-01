@@ -355,9 +355,11 @@ function AppContent() {
   const [navigationReady, setNavigationReady] = useState(false);
   const [customerNotificationOrderId, setCustomerNotificationOrderId] = useState<string | null>(null);
   const [staffNotificationOrderId, setStaffNotificationOrderId] = useState<string | null>(null);
+  const [ownerNotificationOrderId, setOwnerNotificationOrderId] = useState<string | null>(null);
 
   useEffect(() => subscribeNotificationOpens(target => {
     if (target.audience === 'staff') setStaffNotificationOrderId(target.orderId);
+    else if (target.audience === 'owner') setOwnerNotificationOrderId(target.orderId);
     else setCustomerNotificationOrderId(target.orderId);
   }), []);
 
@@ -368,6 +370,9 @@ function AppContent() {
   }, [customerNotificationOrderId, user?.uid, staff.account?.uid, adminUid, navigationReady]);
 
   useEffect(() => { setAdminUid(null); }, [user?.uid]);
+  useEffect(() => {
+    if (ownerNotificationOrderId && user && !isMockAuth) setAdminUid(user.uid);
+  }, [ownerNotificationOrderId, user?.uid, isMockAuth]);
 
   useEffect(() => {
     async function checkOnboardingStatus() {
@@ -396,7 +401,9 @@ function AppContent() {
     <SafeAreaProvider>
       <CustomerExperienceProviders>
         {adminUid && user?.uid === adminUid
-          ? <AdminOwnerExperience uid={adminUid} onExit={() => setAdminUid(null)} />
+          ? <AdminOwnerExperience uid={adminUid} notificationOrderId={ownerNotificationOrderId}
+              onNotificationOpened={() => setOwnerNotificationOrderId(null)}
+              onExit={() => { setOwnerNotificationOrderId(null); setAdminUid(null); }} />
           : <NavigationContainer ref={rootNavigationRef} onReady={() => setNavigationReady(true)}>
               <RootNavigator initialRoute={hasCompletedOnboarding ? 'Login' : 'Onboarding'} onOnboardingChange={setHasCompletedOnboarding} onOpenAdmin={() => { if (user && !isMockAuth) setAdminUid(user.uid); }} />
             </NavigationContainer>}

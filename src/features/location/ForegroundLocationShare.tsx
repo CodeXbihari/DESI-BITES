@@ -3,64 +3,118 @@ import { AppState, Platform, Pressable, StyleSheet, Text, View } from 'react-nat
 import * as Location from 'expo-location';
 import type { Fulfillment } from '../../backend/types';
 import { LOCATION_MAP_PROVIDER_NOTICE } from './locationContracts';
+import { canUseDeliveryLocationService, startDeliveryLocationService, stopDeliveryLocationService } from './deliveryLocationService';
 
 type LocationApi = ReturnType<typeof import('./locationApi.web').createLocationApi>;
 export function ForegroundLocationShare({ uid, orderId, kind, enabled = true, estimatedPickupAt }: {
   uid: string; orderId: string; kind: Fulfillment; enabled?: boolean; estimatedPickupAt?: { seconds: number; nanoseconds: number };
 }) {
   const api = useRef<LocationApi | null>(null), subscription = useRef<Location.LocationSubscription | null>(null);
-  const active = useRef(false), watching = useRef(false), [shared, setShared] = useState(false), [running, setRunning] = useState(false), [working, setWorking] = useState(false), [message, setMessage] = useState('');
-  const stopLocal = useCallback(() => { subscription.current?.remove(); subscription.current = null; watching.current = false; setRunning(false); }, []);
+  const generation = useRef(0), active = useRef(false), updating = useRef(false), background = useRef(false);
+  const canShareDuringNavigation = kind === 'delivery' && canUseDeliveryLocationService;
+  const [shared, setShared] = useState(false), [running, setRunning] = useState(false), [working, setWorking] = useState(false), [message, setMessage] = useState('');
   const stop = useCallback(async () => {
-    stopLocal();
-    try { if (active.current && api.current) await api.current.stop(orderId, kind); }
+    const current = ++generation.current;
+    subscription.current?.remove(); subscription.current = null; setRunning(false);
+    const wasActive = active.current;
+    active.current = false; setShared(false);
+    try {
+      const stopped = background.current ? await stopDeliveryLocationService(uid, orderId) : false;
+      if (!stopped && wasActive && api.current) await api.current.stop(orderId, kind);
+    }
     catch { /* Server also expires sessions and refuses stale updates. */ }
-    active.current = false; setShared(false); setMessage('Location sharing stopped.');
-  }, [kind, orderId, stopLocal]);
+    background.current = false;
+    if (generation.current === current) setMessage('Location sharing stopped.');
+  }, [kind, orderId, uid]);
   const watch = useCallback(async () => {
+    const current = ++generation.current;
     const permission = await Location.requestForegroundPermissionsAsync();
+    if (generation.current !== current) return;
     if (!permission.granted) { setMessage('Location permission was not granted. Nothing was shared.'); return; }
+    if (!await Location.hasServicesEnabledAsync()) {
+      if (generation.current === current) setMessage('Turn on location services and try sharing again.');
+      return;
+    }
     const module = Platform.OS === 'web' ? await import('./locationApi.web') : await import('./locationApi.native');
-    api.current ??= module.createLocationApi(uid);
+    if (generation.current !== current) return;
+    const client = api.current ??= module.createLocationApi(uid);
     if (!active.current) {
-      await api.current.start(orderId, kind, true, estimatedPickupAt);
+      await client.start(orderId, kind, true, estimatedPickupAt);
+      if (generation.current !== current) { await client.stop(orderId, kind).catch(() => {}); return; }
       active.current = true; setShared(true);
     }
     try {
-      subscription.current = await Location.watchPositionAsync({ accuracy: Location.Accuracy.Balanced, timeInterval: 8_000, distanceInterval: 10 }, position => {
-        const currentApi = api.current;
-        if (!currentApi || !active.current) return;
-        if (position.coords.accuracy == null) { setMessage('GPS accuracy is unavailable. Waiting for a usable reading.'); return; }
-        void currentApi.update(orderId, kind, { latitude: position.coords.latitude, longitude: position.coords.longitude, accuracyM: position.coords.accuracy })
-          .catch(() => setMessage('Location update paused. Resume sharing to retry.'));
+      if (canShareDuringNavigation) {
+        await startDeliveryLocationService(uid, orderId);
+        if (generation.current !== current) { await stopDeliveryLocationService(uid, orderId).catch(() => {}); return; }
+        background.current = true;
+        setRunning(true);
+        setMessage('Sharing continues while you use navigation. Stop it here or complete the delivery.');
+        return;
+      }
+      const watcher = await Location.watchPositionAsync({ accuracy: Location.Accuracy.Balanced, timeInterval: 8_000, distanceInterval: 10 }, position => {
+        if (generation.current !== current || !active.current || updating.current) return;
+        const { latitude, longitude, accuracy } = position.coords;
+        if (accuracy == null || !Number.isFinite(accuracy) || accuracy < 0 || accuracy > 100) {
+          setMessage('Waiting for a more accurate location. Move outdoors if you can.');
+          return;
+        }
+        updating.current = true;
+        void client.update(orderId, kind, { latitude, longitude, accuracyM: accuracy }).then(() => {
+          if (generation.current === current) setMessage('Sharing your current location while this screen is open.');
+        }).catch(() => {
+          if (generation.current === current) {
+            void stop().then(() => {
+              if (generation.current === current + 1) setMessage('Location updates paused. Check your connection and try sharing again.');
+            });
+          }
+        }).finally(() => { updating.current = false; });
       });
-      watching.current = true; setRunning(true); setMessage('Sharing your current location while this screen is open.');
+      if (generation.current !== current) { watcher.remove(); return; }
+      subscription.current = watcher;
+      setRunning(true); setMessage('Waiting for a usable GPS reading.');
     } catch (error) {
-      if (active.current) await api.current.stop(orderId, kind).catch(() => {});
-      active.current = false; setShared(false);
+      if (generation.current !== current) return;
+      await stop();
       throw error;
     }
-  }, [estimatedPickupAt?.nanoseconds, estimatedPickupAt?.seconds, kind, orderId, uid]);
+  }, [canShareDuringNavigation, estimatedPickupAt?.nanoseconds, estimatedPickupAt?.seconds, kind, orderId, stop, uid]);
 
   useEffect(() => {
     let alive = true;
+    api.current = null;
+    const current = ++generation.current;
     void (async () => {
       try {
         const module = Platform.OS === 'web' ? await import('./locationApi.web') : await import('./locationApi.native');
         if (!alive) return;
         api.current = module.createLocationApi(uid);
         const session = await api.current.mine(orderId, kind);
-        if (!alive) return;
+        if (!alive || generation.current !== current) return;
         active.current = session.active; setShared(session.active);
         if (session.active) setMessage('An active session exists. Resume location updates or stop sharing.');
       } catch { if (alive) setMessage('Location sharing is unavailable for this order.'); }
     })();
-    const appState = AppState.addEventListener('change', state => { if (state !== 'active' && active.current) void stop(); });
-    return () => { alive = false; appState.remove(); subscription.current?.remove(); subscription.current = null; watching.current = false; if (active.current && api.current) void api.current.stop(orderId, kind).catch(() => {}); active.current = false; };
-  }, [kind, orderId, stop, stopLocal, uid]);
+    const appState = AppState.addEventListener('change', state => {
+      if (state === 'background' && !background.current && (active.current || generation.current !== current)) void stop();
+      if (state === 'active' && background.current && api.current) {
+        void api.current.mine(orderId, kind).then(session => {
+          if (alive && background.current && !session.active) void stop();
+        }).catch(() => {});
+      }
+    });
+    return () => {
+      alive = false; generation.current++; appState.remove();
+      subscription.current?.remove(); subscription.current = null;
+      if (background.current) void stopDeliveryLocationService(uid, orderId).catch(() => {});
+      else if (active.current && api.current) void api.current.stop(orderId, kind).catch(() => {});
+      background.current = false;
+      active.current = false;
+    };
+  }, [kind, orderId, stop, uid]);
 
   async function begin() {
-    if (!enabled || working || watching.current) return;
+    if (!enabled || working || running) return;
     setWorking(true); setMessage('');
     try { await watch(); }
     catch { setMessage('Location could not be read. Check permission and GPS, then retry.'); }
@@ -70,13 +124,13 @@ export function ForegroundLocationShare({ uid, orderId, kind, enabled = true, es
     <Text style={styles.title}>{kind === 'pickup' ? 'Optional pickup location sharing' : 'Delivery location sharing'}</Text>
     <Text style={styles.body}>{kind === 'pickup'
       ? 'If you choose to share, the shop owner can see your current location while this pickup order is active. Sharing ends when you stop it, the pickup is collected or cancelled, or the 90-second session expires.'
-      : 'Your current location is shared with the customer who owns this delivery and the shop owner while this assigned delivery is active. Sharing starts only after pickup and ends when stopped, delivered, reassigned, revoked, or expired.'}</Text>
+      : `Your current location is shared with the customer who owns this delivery and the shop owner while this assigned delivery is active.${canShareDuringNavigation ? ' Sharing can continue while navigation is open.' : ''} Sharing starts only after pickup and ends when stopped, delivered, reassigned, revoked, or expired.`}</Text>
     <Text style={styles.body}>{LOCATION_MAP_PROVIDER_NOTICE}</Text>
     {estimatedPickupAt ? <Text style={styles.body}>Expected collection: {new Date(estimatedPickupAt.seconds * 1000).toLocaleString()}</Text> : null}
     {message ? <Text accessibilityRole="status" style={styles.message}>{message}</Text> : null}
     <View style={styles.actions}>
-      {!watching.current ? <Pressable accessibilityRole="button" disabled={!enabled || working} onPress={() => void begin()} style={styles.button}><Text style={styles.buttonText}>{working ? 'Requesting permission…' : shared ? 'Resume location sharing' : kind === 'pickup' ? 'I agree — share my location' : 'Share live location'}</Text></Pressable> : null}
-      {shared || watching.current ? <Pressable accessibilityRole="button" disabled={working} onPress={() => { setWorking(true); void stop().finally(() => setWorking(false)); }} style={styles.stop}><Text style={styles.stopText}>Stop sharing</Text></Pressable> : null}
+      {!running ? <Pressable accessibilityRole="button" disabled={!enabled || working} onPress={() => void begin()} style={styles.button}><Text style={styles.buttonText}>{working ? 'Requesting permission…' : shared ? 'Resume location sharing' : kind === 'pickup' ? 'I agree — share my location' : 'Share live location'}</Text></Pressable> : null}
+      {shared || running ? <Pressable accessibilityRole="button" disabled={working} onPress={() => { setWorking(true); void stop().finally(() => setWorking(false)); }} style={styles.stop}><Text style={styles.stopText}>Stop sharing</Text></Pressable> : null}
     </View>
   </View>;
 }

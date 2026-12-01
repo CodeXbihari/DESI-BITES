@@ -3,7 +3,7 @@ import { httpsCallable } from 'firebase/functions';
 import { getWebAuth, getWebFunctions } from '../config/firebase.web';
 import { replaceNotificationTokens } from './notificationTokenLifecycle';
 import { publishNotificationOpen } from './notificationOpen';
-import type { NotificationPreferences } from './notifications.native';
+import { hasNotificationPreferences, type NotificationPreferences } from './notificationCallable';
 import { createSupabaseSession, isSupabasePreviewEnabled } from '../backend/supabase/client';
 import { unwrap } from '../backend/supabase/repositories';
 
@@ -59,7 +59,7 @@ export async function getNotificationPreferences(): Promise<NotificationPreferen
 }
 
 export async function saveNotificationPreferences(preferences: NotificationPreferences) {
-  const enabled = preferences.customerOrderUpdates || preferences.staffDeliveryAssignments;
+  const enabled = hasNotificationPreferences(preferences);
   let token: string | null = null;
   if (enabled) {
     if (Notification.permission === 'default') {
@@ -101,7 +101,7 @@ export async function startNotificationsForUser(uid: string): Promise<() => void
   const auth = getWebAuth(), user = auth.currentUser;
   if (!user || user.uid !== uid || typeof window === 'undefined' || !('Notification' in window) || Notification.permission !== 'granted') return () => {};
   const preferences = await getNotificationPreferences();
-  if (!preferences.customerOrderUpdates && !preferences.staffDeliveryAssignments) return () => {};
+  if (!hasNotificationPreferences(preferences)) return () => {};
   const { messaging, token } = await messagingReady();
   await replaceNotificationTokens(
     registeredTokens,
@@ -122,13 +122,18 @@ export async function startNotificationsForUser(uid: string): Promise<() => void
     const query = params.toString();
     window.history.replaceState(window.history.state, '', `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`);
   }
-  stopMessage = onMessage(messaging, payload => {
-    const title = payload.notification?.title ?? 'Order update';
-    const body = payload.notification?.body ?? 'There is an update on your order.';
+  const stop = onMessage(messaging, payload => {
+    const title = payload.notification?.title ?? payload.data?.title ?? 'Order update';
+    const body = payload.notification?.body ?? payload.data?.body ?? 'There is an update on your order.';
     if (Notification.permission === 'granted') {
       const notification = new Notification(title, { body, tag: typeof payload.data?.eventId === 'string' ? payload.data.eventId : undefined });
       notification.onclick = () => { window.focus(); publishNotificationOpen(payload.data); notification.close(); };
     }
   });
-  return () => { stopMessage?.(); stopMessage = null; navigator.serviceWorker.removeEventListener('message', onWorkerMessage); };
+  stopMessage = stop;
+  return () => {
+    stop();
+    if (stopMessage === stop) stopMessage = null;
+    navigator.serviceWorker.removeEventListener('message', onWorkerMessage);
+  };
 }

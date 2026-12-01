@@ -70,14 +70,15 @@ module.exports = ({ config }) => {
         '@react-native-firebase/messaging',
       ] : []),
       ['expo-build-properties', {
-        android: { kotlinVersion: '2.4.20' },
+        android: { kotlinVersion: '2.4.20',
+          ...(process.env.EXPO_PUBLIC_MAPPLS_ANDROID_ENABLED === '1' ? { extraMavenRepos: ['https://maven.mappls.com/repository/mappls/'] } : {}) },
         ios: { useFrameworks: 'dynamic' },
       }],
       './plugins/withStage1Android.cjs',
       ['expo-location', {
         locationWhenInUsePermission: 'Share your location with the shop or delivery customer only during an active order.',
         isAndroidBackgroundLocationEnabled: false,
-        isAndroidForegroundServiceEnabled: false,
+        isAndroidForegroundServiceEnabled: process.env.EXPO_PUBLIC_DESII_BACKGROUND_TRACKING_ENABLED === '1',
         isIosBackgroundLocationEnabled: false,
       }],
     ],

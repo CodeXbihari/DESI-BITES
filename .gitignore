@@ -48,6 +48,8 @@ GoogleService-Info.plist
 *.pfx
 *.jks
 *.keystore
+*.a.conf
+*.a.olf
 serviceAccount*.json
 *-service-account*.json
 firebase-adminsdk*.json

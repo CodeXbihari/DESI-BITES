@@ -6,6 +6,7 @@ import type { AuthUser, OtpConfirmation } from '../services/authTypes';
 import { requestMockOtp, verifyMockOtp } from '../services/mockAuthService';
 import { customerEmulatorEnabled } from '../config/customerEmulator';
 import { otpProviderForAudience } from '../services/authStrategy';
+import { subscribeNotificationPreferencesChanged } from '../services/notificationCallable';
 
 // An explicitly selected customer emulator session must use Firebase Auth
 // against that same isolated project on both Web and the Stage 1 Android app.
@@ -46,6 +47,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [busy, setBusy] = useState(false);
   const [phoneNumber, setPhoneNumber] = useState<string | null>(null);
   const [resendAt, setResendAt] = useState(0);
+  const [notificationVersion, setNotificationVersion] = useState(0);
   const confirmation = useRef<OtpConfirmation | null>(null);
   const lock = useRef(false);
   const cooldown = useRef(0);
@@ -98,28 +100,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
+  useEffect(() => subscribeNotificationPreferencesChanged(uid => {
+    if (authenticatedUid.current === uid) setNotificationVersion(value => value + 1);
+  }), []);
   useEffect(() => {
-    if (!user || isMockAuthMode || Platform.OS === 'web') return;
+    if (!user || isMockAuthMode) return;
     let active = true;
     let stop = () => {};
-    void import('../services/notifications.native').then(service => service.startNotificationsForUser(user.uid)).then(cleanup => {
+    const service = Platform.OS === 'web' ? import('../services/notifications.web') : import('../services/notifications.native');
+    void service.then(module => active ? module.startNotificationsForUser(user.uid) : () => {}).then(cleanup => {
       if (active) stop = cleanup; else cleanup();
-    }).catch(() => {
-      // Push setup is optional until platform Firebase/APNs configuration is
-      // complete. The profile settings surface reports actionable failures.
-    });
+    }).catch(() => { /* Notification settings surface reports platform setup errors. */ });
     return () => { active = false; stop(); };
-  }, [user?.uid, isMockAuthMode]);
-
-  useEffect(() => {
-    if (!user || isMockAuthMode || Platform.OS !== 'web') return;
-    let active = true;
-    let stop = () => {};
-    void import('../services/notifications.web').then(service => service.startNotificationsForUser(user.uid)).then(cleanup => {
-      if (active) stop = cleanup; else cleanup();
-    }).catch(() => { /* Web push setup is optional until project VAPID settings are configured. */ });
-    return () => { active = false; stop(); };
-  }, [user?.uid, isMockAuthMode]);
+  }, [user?.uid, isMockAuthMode, notificationVersion]);
 
   async function exclusive(action: () => Promise<void>) {
     if (lock.current) throw new Error('Please wait for the current request to finish.');
@@ -194,6 +187,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         authenticatedUid.current = null;
         setUser(null);
       } else {
+        if (user && Platform.OS === 'android') {
+          const tracking = await import('../features/location/deliveryLocationService');
+          await tracking.stopDeliveryLocationService(user.uid).catch(() => {});
+        }
         if (!isCustomerEmulatorMode) {
           const notifications = Platform.OS === 'web'
             ? await import('../services/notifications.web')

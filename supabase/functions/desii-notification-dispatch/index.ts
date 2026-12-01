@@ -6,6 +6,7 @@ import { Buffer } from 'node:buffer';
 const databaseUrl = Deno.env.get('SUPABASE_DB_URL');
 const sql = databaseUrl ? postgres(databaseUrl, { max: 2, prepare: false }) : null;
 const copy: Record<string, string> = {
+  new_paid_order: 'A new paid order is ready for your kitchen.',
   order_accepted: 'Your order has been accepted.',
   order_rejected: 'The shop could not accept your order.',
   order_preparing: 'The kitchen has started preparing your order.',
@@ -35,51 +36,45 @@ Deno.serve(async request => {
     const auth = new GoogleAuth({ credentials, scopes: ['https://www.googleapis.com/auth/firebase.messaging'] });
     const token = await auth.getAccessToken();
     if (!token) return new Response('FCM credentials unavailable.', { status: 503 });
-    let sent = 0;
-    for (let index = 0; index < 25; index++) {
-      const result = await sql.begin(async tx => {
-        const [job] = await tx`
-          select e.id,e.order_id,e.recipient_uid,e.payload,t.id as token_id,t.token
-          from desii_private.notification_outbox e
-          join public.orders o on o.id=e.order_id
-          join desii_private.notification_preferences p on p.uid=e.recipient_uid
-          join desii_private.notification_tokens t on t.uid=e.recipient_uid
-          left join public.delivery_assignments a on a.order_id=o.id
-          left join public.shop_members m on m.shop_id=o.shop_id and m.uid=e.recipient_uid
-          left join desii_private.notification_deliveries d on d.event_id=e.id and d.token_id=t.id
-          where e.expires_at > now() and d.event_id is null and (
-            (e.payload->>'audience'='customer' and o.customer_uid=e.recipient_uid and p.settings->>'customerOrderUpdates'='true')
-            or (e.payload->>'audience'='staff' and a.partner_uid=e.recipient_uid and m.role='delivery' and m.active and p.settings->>'staffDeliveryAssignments'='true')
-          )
-          order by e.created_at limit 1 for update of e skip locked`;
-        if (!job) return 'empty';
-        const eventType = job.payload.eventType;
-        if (!copy[eventType]) throw new Error('Unknown notification type');
-        const response = await fetch('https://fcm.googleapis.com/v1/projects/desi-bytes-dbc89/messages:send', {
-          method:'POST', headers:{ Authorization:'Bearer ' + token,'Content-Type':'application/json' },
-          body:JSON.stringify({ message:{
-            token:job.token, notification:{title:'Desi Bites',body:copy[eventType]},
-            data:{eventId:job.id,eventType,audience:job.payload.audience,orderId:job.order_id},
-            android:{priority:'high',notification:{channel_id:'order_updates'}},
-            apns:{payload:{aps:{sound:'default'}}},
-          }}), signal:AbortSignal.timeout(8000),
-        });
-        if (!response.ok) {
-          const failure = await response.json().catch(() => ({}));
-          if (!failure.error?.details?.some((detail: { errorCode?: string }) => detail.errorCode === 'UNREGISTERED')) {
-            throw new Error('FCM dispatch failed');
+    let sent = 0, retried = 0, failed = 0;
+    const deadline = Date.now() + 22_000;
+    for (let index = 0; index < 25 && Date.now() < deadline; index++) {
+      const [job] = await sql`select * from desii_private.claim_notification_delivery()`;
+      if (!job) break;
+      const eventType = job.payload.eventType;
+      let outcome: 'sent' | 'retry' | 'invalid' | 'failed' = 'failed';
+      if (Object.hasOwn(copy, eventType)) {
+        try {
+          const response = await fetch('https://fcm.googleapis.com/v1/projects/desi-bytes-dbc89/messages:send', {
+            method: 'POST',
+            headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ message: {
+              token: job.token,
+              data: { eventId: job.event_id, eventType, audience: job.payload.audience, orderId: job.order_id, title: 'Desi Bites', body: copy[eventType] },
+              ...(job.payload.platform === 'web' ? { webpush: { headers: { Urgency: 'high' } } } : {
+                notification: { title: 'Desi Bites', body: copy[eventType] },
+                android: { priority: 'high', notification: { channel_id: 'order_updates', tag: job.event_id } },
+                apns: { headers: { 'apns-collapse-id': job.event_id }, payload: { aps: { sound: 'default' } } },
+              }),
+            }}),
+            signal: AbortSignal.timeout(8000),
+          });
+          if (response.ok) outcome = 'sent';
+          else {
+            const failure = await response.json().catch(() => ({}));
+            if (failure.error?.details?.some((detail: { errorCode?: string }) => detail.errorCode === 'UNREGISTERED')) outcome = 'invalid';
+            else if ([401, 403, 429].includes(response.status) || response.status >= 500) outcome = 'retry';
           }
-          await tx`delete from desii_private.notification_tokens where id=${job.token_id} and uid=${job.recipient_uid}`;
-          return 'invalid';
+        } catch {
+          outcome = 'retry';
         }
-        await tx`insert into desii_private.notification_deliveries(event_id,token_id,result,expires_at)
-          values(${job.id},${job.token_id},'{"status":"sent"}'::jsonb,now()+interval '90 days') on conflict do nothing`;
-        return 'sent';
-      });
-      if (result === 'empty') break;
-      if (result === 'sent') sent++;
+      }
+      await sql`select desii_private.finish_notification_delivery(${job.event_id},${job.token_id},${job.attempt},${outcome})`;
+      if (outcome === 'sent') sent++;
+      else if (outcome === 'retry' && job.attempt < 8) retried++;
+      else failed++;
     }
-    return Response.json({ sent });
+    return Response.json({ sent, retried, failed });
   } catch {
     console.error('Desii notification dispatch failed.');
     return new Response('Dispatch temporarily unavailable.', { status: 502 });

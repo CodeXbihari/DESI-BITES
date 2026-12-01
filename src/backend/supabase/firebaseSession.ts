@@ -1,5 +1,6 @@
 export interface FirebaseTokenUser {
   uid: string;
+  phoneNumber?: string | null;
   getIdTokenResult(forceRefresh?: boolean): Promise<{ token: string; claims: Record<string, unknown> }>;
 }
 

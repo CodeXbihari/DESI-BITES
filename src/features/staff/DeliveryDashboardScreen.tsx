@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useStaff } from './StaffContext';
 import { errorMessage, StaffBrand, StaffButton, StaffNotice, staffColors, staffStyles, StatusBadge } from './StaffUI';
@@ -8,7 +8,8 @@ import type { StaffOrder } from './staffApi.web';
 import { staffPaymentStatusLabel } from './staffContracts';
 import { ForegroundLocationShare } from '../location/ForegroundLocationShare';
 import { NotificationSettings } from '../../components/NotificationSettings';
-import { configuredCafeCoordinates, googleMapsDirectionsUrl, mapplsBikingUrl } from '../maps/coordinates';
+import { configuredCafeCoordinates, googleMapsDirectionsUrl, mapplsBikingUrl, type Coordinates } from '../maps/coordinates';
+import { DeliveryMap } from '../maps/DeliveryMap';
 
 const tabs = [
   { key: 'active', label: 'My Orders' }, { key: 'history', label: 'History' }, { key: 'profile', label: 'Profile' },
@@ -40,7 +41,7 @@ export function DeliveryDashboardScreen({ onLogout, highlightOrderId }: { onLogo
       {tab === 'profile' ? <View style={staffStyles.card}><Text style={staffStyles.title}>Profile</Text><Text style={staffStyles.sectionTitle}>{account?.name}</Text><Text style={staffStyles.text}>{account?.phone}</Text><StatusBadge label="Active delivery partner" active /><Text style={staffStyles.sectionTitle}>Delivery notifications</Text><NotificationSettings /></View> : <>
         <Text style={staffStyles.eyebrow}>SERVER VERIFIED DELIVERY ACCESS</Text><Text style={staffStyles.title}>{history ? 'Delivery history' : `Welcome, ${account?.name ?? 'Delivery Partner'}`}</Text>
         {error || failure ? <StaffNotice message={failure || error || ''} error /> : null}{notice ? <StaffNotice message={notice} /> : null}
-        {visible.length ? visible.map(order => <OrderCard key={order.id} order={order} uid={account?.uid ?? ''} pending={pending} highlightedOrderId={highlightOrderId}
+        {visible.length ? visible.map(order => <OrderCard key={order.id} order={order} uid={account?.uid ?? ''} pending={pending} highlightedOrderId={highlightOrderId} shopLocation={account?.shopLocation}
           onRouteError={() => setFailure('Navigation could not be opened.')} onAdvance={() => void advance(order)} />)
           : <View style={staffStyles.card}><Text style={staffStyles.sectionTitle}>{history ? 'No completed deliveries yet' : 'No orders assigned right now'}</Text><Text style={staffStyles.muted}>Orders assigned to your account will appear here.</Text></View>}
       </>}
@@ -48,22 +49,32 @@ export function DeliveryDashboardScreen({ onLogout, highlightOrderId }: { onLogo
     <View style={styles.navigation}>{tabs.map(item => <Pressable key={item.key} accessibilityRole="tab" accessibilityState={{ selected: tab === item.key }} onPress={() => setTab(item.key)} style={[styles.navItem, tab === item.key && styles.selected]}><Text style={styles.navText}>{item.label}</Text></Pressable>)}</View>
   </SafeAreaView>;
 }
-function OrderCard({ order, uid, pending, highlightedOrderId, onAdvance, onRouteError }: { order: StaffOrder; uid: string; pending: string | null; highlightedOrderId?: string | null; onAdvance: () => void; onRouteError: () => void }) {
+function OrderCard({ order, uid, pending, highlightedOrderId, shopLocation, onAdvance, onRouteError }: { order: StaffOrder; uid: string; pending: string | null; highlightedOrderId?: string | null; shopLocation?: Coordinates | null; onAdvance: () => void; onRouteError: () => void }) {
   const delivery = order.data.delivery;
   if (!delivery) return null;
   const place = order.data.addressSnapshot;
   const approachingPickup = delivery.status === 'assigned' || delivery.status === 'accepted';
   const delivering = delivery.status === 'picked_up' || delivery.status === 'out_for_delivery';
-  const pickup = approachingPickup ? configuredCafeCoordinates() : undefined;
-  const route = pickup ? mapplsBikingUrl(pickup) : delivering && place
+  const pickup = approachingPickup ? shopLocation ?? configuredCafeCoordinates() : undefined;
+  const point = pickup ?? (delivering ? order.destination : undefined);
+  const route = point ? mapplsBikingUrl(point) : delivering && place
     ? googleMapsDirectionsUrl(undefined, `${place.addressLine}, ${place.area}, ${place.city} ${place.pincode}`)
     : undefined;
+  async function openDirections() {
+    if (!route) return;
+    if (point && Platform.OS === 'android') {
+      try { await Linking.openURL(mapplsBikingUrl(point, true)); return; }
+      catch { /* Use the Mappls HTTPS link when its Android app is unavailable. */ }
+    }
+    await Linking.openURL(route).catch(onRouteError);
+  }
   return <View style={[staffStyles.card, order.id === highlightedOrderId && styles.highlighted]}>
     <View style={[staffStyles.row, styles.spread]}><Text style={staffStyles.sectionTitle}>Order #{order.id}</Text><StatusBadge label={labels[delivery.status]} active={delivery.status === 'delivered'} /></View>
     <View style={styles.block}><Text style={staffStyles.label}>{order.customer?.displayName ?? 'Customer'}</Text><Text style={staffStyles.text}>{order.customer?.phoneNumber ?? 'Phone unavailable'}</Text>
       <Text style={staffStyles.text}>{place ? `${place.addressLine}, ${place.area}, ${place.city} ${place.pincode}` : 'Delivery address unavailable'}</Text></View>
     <View style={styles.block}>{order.data.items.map((item, index) => <Text key={`${item.menuItemId}-${index}`} style={staffStyles.text}>{item.quantity} × {item.nameSnapshot}</Text>)}</View>
-    {route ? <StaffButton label={pickup ? 'Open pickup in Mappls' : 'Open delivery directions'} onPress={() => { void Linking.openURL(route).catch(onRouteError); }} /> : null}
+    {point ? <DeliveryMap point={point} label={pickup ? 'Restaurant pickup map' : 'Customer drop-off map'} /> : null}
+    {route ? <StaffButton label={point ? 'Open in Mappls' : 'Open delivery directions'} onPress={() => void openDirections()} /> : null}
     <View style={[staffStyles.row, styles.spread]}><Text style={staffStyles.label}>₹{(order.data.totalPaise / 100).toFixed(2)} · {staffPaymentStatusLabel(order.data.payment.status)}</Text>{action[delivery.status] ? <StaffButton primary label={action[delivery.status]!} onPress={onAdvance} busy={pending === order.id} disabled={pending !== null} /> : null}</View>
     {['picked_up', 'out_for_delivery'].includes(delivery.status) ? <ForegroundLocationShare uid={uid} orderId={order.id} kind="delivery" /> : null}
   </View>;

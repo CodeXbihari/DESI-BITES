@@ -15,8 +15,9 @@ importScripts('https://www.gstatic.com/firebasejs/13.1.0/firebase-messaging-comp
 firebase.initializeApp(firebaseConfig);
 const messaging = firebase.messaging();
 messaging.onBackgroundMessage(payload => {
-  const title = payload.notification?.title || 'Order update';
-  const body = payload.notification?.body || 'There is an update on your order.';
+  if (payload.notification) return; // Firebase already displayed this message.
+  const title = payload.data?.title || 'Order update';
+  const body = payload.data?.body || 'There is an update on your order.';
   return self.registration.showNotification(title, {
     body,
     tag: payload.data?.eventId,
@@ -26,7 +27,7 @@ messaging.onBackgroundMessage(payload => {
 
 self.addEventListener('notificationclick', event => {
   event.notification.close();
-  const payload = event.notification.data || {};
+  const payload = event.notification.data?.FCM_MSG?.data || event.notification.data || {};
   event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(windows => {
     const existing = windows.find(client => 'focus' in client);
     if (existing) {

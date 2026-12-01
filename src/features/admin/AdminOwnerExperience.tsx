@@ -8,6 +8,8 @@ import type { createAdminApi as CreateAdminApi, AdminBootstrap, AdminCategory, A
 import type { createStaffApi as CreateStaffApi, StaffMember } from '../staff/staffApi.web';
 import { StaffManagementScreen } from '../staff/StaffManagementScreen';
 import { LiveLocationAdminScreen } from './LiveLocationAdminScreen';
+import { NotificationSettings } from '../../components/NotificationSettings';
+import { isSupabasePreviewEnabled } from '../../config/supabasePreview';
 
 type Api = ReturnType<typeof CreateAdminApi>;
 type StaffApi = ReturnType<typeof CreateStaffApi>;
@@ -31,7 +33,10 @@ const parsePricePaise = (value: string) => {
 };
 const date = (instant: { seconds: number }) => new Date(instant.seconds * 1000).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
 
-export function AdminOwnerExperience({ uid, onExit, adminApi, staffApi: providedStaffApi }: { uid: string; onExit: () => void; adminApi?: Api; staffApi?: StaffApi }) {
+export function AdminOwnerExperience({ uid, onExit, adminApi, staffApi: providedStaffApi, notificationOrderId, onNotificationOpened }: {
+  uid: string; onExit: () => void; adminApi?: Api; staffApi?: StaffApi;
+  notificationOrderId?: string | null; onNotificationOpened?: () => void;
+}) {
   const [api, setApi] = useState<Api | null>(adminApi ?? null);
   const [staffApi, setStaffApi] = useState<StaffApi | null>(providedStaffApi ?? null);
   const [clientRetry, setClientRetry] = useState(0);
@@ -118,12 +123,20 @@ export function AdminOwnerExperience({ uid, onExit, adminApi, staffApi: provided
     catch (cause) { setActionError(message(cause)); }
     finally { setSaving(null); }
   }
-  async function openOrder(orderId: string) {
+  const openOrder = useCallback(async (orderId: string) => {
+    if (!api) return;
     setSaving('order-detail'); setActionError(null);
-    try { setDetail(await api!.order(orderId)); }
+    try { setDetail(await api.order(orderId)); }
     catch (cause) { setActionError(message(cause)); }
     finally { setSaving(null); }
-  }
+  }, [api]);
+  useEffect(() => {
+    if (!authorized || !notificationOrderId) return;
+    onNotificationOpened?.();
+    setPage('orders');
+    setHistoryUid(null);
+    void openOrder(notificationOrderId);
+  }, [authorized, notificationOrderId, onNotificationOpened, openOrder]);
   async function loadMoreOrders() {
     const last = orderPage.orders.at(-1); if (!last || !orderPage.more || saving) return;
     setSaving('orders-page'); setActionError(null);
@@ -229,6 +242,7 @@ export function AdminOwnerExperience({ uid, onExit, adminApi, staffApi: provided
         : <Settings bootstrap={bootstrap} saving={saving} onToggle={(key, value) => void perform('shop', async () => { const saved = await api!.shop(bootstrap.shop, { [key]: value }); setBootstrap(current => current ? { ...current, shop: saved } : current); })}
           onSaveLocation={location => void perform('shop', async () => { const saved = await api!.shop(bootstrap.shop, { shopLocation: location }); setBootstrap(current => current ? { ...current, shop: saved } : current); })}
           onSaveZones={zones => void perform('shop', async () => { const saved = await api!.shop(bootstrap.shop, { deliveryZones: zones }); setBootstrap(current => current ? { ...current, shop: saved } : current); })} />}
+      {!detail && !historyUid && page === 'settings' && isSupabasePreviewEnabled() ? <NotificationSettings ownerOnly /> : null}
     </ScrollView>}
   </SafeAreaView>;
 }

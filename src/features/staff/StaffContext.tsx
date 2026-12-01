@@ -3,11 +3,11 @@ import { Platform } from 'react-native';
 import { useAuth } from '../../context/AuthContext';
 import { customerEmulatorEnabled } from '../../config/customerEmulator';
 import { requireNativeStage1 } from '../../config/nativeStage1';
-import type { StaffOrder } from './staffApi.web';
+import type { StaffAccess, StaffOrder } from './staffApi.web';
 import type { DeliveryStatus } from '../../backend/types';
 import { isSupabasePreviewEnabled } from '../../backend/supabase/client';
 
-type Account = { uid: string; name: string; phone: string };
+type Account = { uid: string; name: string; phone: string; shopLocation?: StaffAccess['shopLocation'] };
 interface StaffValue {
   account?: Account; loading: boolean; orders: StaffOrder[]; error: string | null;
   reload: () => Promise<void>; advanceOrder: (order: StaffOrder) => Promise<void>;
@@ -44,7 +44,7 @@ export function StaffProvider({ children }: { children: React.ReactNode }) {
     try {
       const access = await api.access();
       const result = await api.orders();
-      setAccount({ uid: access.uid, name: access.displayName, phone: access.phoneNumber });
+      setAccount({ uid: access.uid, name: access.displayName, phone: access.phoneNumber, shopLocation: access.shopLocation });
       setOrders(result.orders); setError(null);
     } catch (cause) { setAccount(undefined); setOrders([]); setError(cause instanceof Error ? cause.message : 'Staff access verification failed.'); }
     finally { setLoading(false); }

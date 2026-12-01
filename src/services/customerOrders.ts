@@ -1,13 +1,15 @@
 import type { Entity, Order } from '../backend/types';
 import type { Repositories } from '../backend/repositories';
-import type { OrderSubmission, ConfirmationSubmission } from '../../functions/src/domain/submission';
+import type { OrderSubmission as BaseSubmission, ConfirmationSubmission } from '../../functions/src/domain/submission';
+import type { Coordinates } from '../features/maps/coordinates';
 import type { TrustedDemoQuote } from '../../functions/src/domain/quote';
 import { exact, id, instant, integer, text, validateOrder } from '../backend/validation.ts';
 
 export type QuoteReview = Pick<TrustedDemoQuote, 'policyId' | 'expiresAt'> & { quoteId: string } &
   Pick<Order, 'items' | 'currency' | 'fulfillment' | 'addressSnapshot' | 'subtotalPaise' | 'discountPaise' | 'deliveryFeePaise' | 'totalPaise'> &
   Pick<Partial<Order>, 'estimatedPickupAt' | 'pickupStatus'>;
-export type { OrderSubmission, ConfirmationSubmission };
+export type OrderSubmission = BaseSubmission & { deliveryDestination?: Coordinates };
+export type { ConfirmationSubmission };
 export interface PaymentCheckout {
   intentId: string; providerId: string; amountPaise: number; currency: 'INR'; status: 'creating' | 'pending' | 'failed' | 'paid';
   checkoutData: Record<string, string | number | boolean>;

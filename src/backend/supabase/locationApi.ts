@@ -9,7 +9,12 @@ export function createSupabaseLocationApi(uid: string, getUser: () => FirebaseTo
   const { client } = createSupabaseSession(uid, getUser);
   const { repository, order, request } = createSupabaseRepositories(client, uid, () => getUser()?.uid ?? null);
   async function share(orderId: string, kind: Fulfillment, operation: string, extra: Record<string, unknown> = {}) {
-    await request(client.rpc('desii_share_location', { target_order: id(orderId), location_kind: kind, operation, ...extra }));
+    const cancellation = new AbortController();
+    const timeout = setTimeout(() => cancellation.abort(), 9000);
+    try {
+      await request(client.rpc('desii_share_location', { target_order: id(orderId), location_kind: kind, operation, ...extra })
+        .abortSignal(cancellation.signal));
+    } finally { clearTimeout(timeout); }
   }
   async function read(orderId: string, kind: Fulfillment) {
     const response = await request(client.rpc('desii_read_location', { target_order: id(orderId), location_kind: kind }));

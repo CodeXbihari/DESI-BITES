@@ -34,6 +34,11 @@ function toMenu(row: Row) {
     isVeg: row.is_veg, available: row.available, published: row.published, sortOrder: row.sort_order, revision: row.revision, ...audit(row) });
 }
 
+function toCategory(row: Row) {
+  return entity<MenuCategory>(row.id, { name: row.name, sortOrder: row.sort_order,
+    isActive: row.is_active, imageAssetKey: row.image_asset_key, ...audit(row) }, validateCategory);
+}
+
 const orderProjection = '*,order_items(*),delivery_assignments(*)';
 
 function toOrder(row: Row) {
@@ -102,8 +107,7 @@ export function createSupabaseRepositories(client: SupabaseClient, uid: string, 
       },
       async categories(shopId) {
         const rows = await request(client.from('menu_categories').select('*').eq('shop_id', id(shopId)).eq('is_active', true).order('sort_order').order('id').limit(100));
-        return (rows ?? []).map(row => entity<MenuCategory>(row.id, { name: row.name, sortOrder: row.sort_order,
-          isActive: row.is_active, imageAssetKey: row.image_asset_key, ...audit(row) }, validateCategory));
+        return (rows ?? []).map(toCategory);
       },
       async ownerList(shopId) {
         const member = await repository.membership.get(shopId);
@@ -167,5 +171,15 @@ export function createSupabaseRepositories(client: SupabaseClient, uid: string, 
     if (!row) throw new Error('Order is not available.');
     return toOrder(row);
   }
-  return { repository, order, listOrders, request };
+  async function ownerCategories(shopId: string) {
+    return (await request(client.from('menu_categories').select('*').eq('shop_id', id(shopId))
+      .order('sort_order').order('id').limit(1000)) ?? []).map(toCategory);
+  }
+  async function catalogEntry(shopId: string, entryId: string, category: boolean) {
+    const table = category ? 'menu_categories' : 'menu_items';
+    const row = await request<Row>(client.from(table).select('*').eq('shop_id', id(shopId)).eq('id', id(entryId)).single());
+    if (!row) throw new Error('Saved catalog entry could not be read.');
+    return category ? toCategory(row) : toMenu(row);
+  }
+  return { repository, order, listOrders, request, ownerCategories, catalogEntry };
 }

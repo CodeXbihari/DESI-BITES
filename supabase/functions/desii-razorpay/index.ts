@@ -12,6 +12,9 @@ function id(value: unknown): string {
   return value;
 }
 function money(value: unknown): number {
+  if (typeof value !== 'number' && (typeof value !== 'string' || !/^\d+$/.test(value))) {
+    throw new RequestError(400, 'Invalid amount.');
+  }
   const amount = Number(value);
   if (!Number.isSafeInteger(amount) || amount < 1) throw new RequestError(400, 'Invalid amount.');
   return amount;
@@ -86,24 +89,28 @@ Deno.serve(async request => {
       }
       const eventId = id(request.headers.get('x-razorpay-event-id'));
       const event = JSON.parse(new TextDecoder().decode(raw));
-      if (!['payment.captured', 'payment.failed', 'order.paid', 'refund.processed'].includes(event.event)) return json({ received: true });
+      if (!['payment.captured', 'payment.failed', 'order.paid', 'refund.processed', 'refund.failed'].includes(event.event)) return json({ received: true });
       const entity = event.payload?.payment?.entity;
       const refund = event.payload?.refund?.entity;
       await sql.begin(async tx => {
-        if (event.event === 'refund.processed') {
+        if (event.event === 'refund.processed' || event.event === 'refund.failed') {
+          const outcome = event.event === 'refund.processed' ? 'processed' : 'failed';
           const refundId = id(refund?.id);
-          const [record] = await tx`select r.id, r.amount_paise, r.status, p.id as intent_id, p.provider_payment_id, p.order_id, p.amount_paise as total
+          const [record] = await tx`select r.id, r.amount_paise, r.status, p.id as intent_id, p.provider_payment_id, p.order_id
             from desii_private.payment_refunds r join desii_private.payment_intents p on p.id = r.intent_id
             where r.provider_refund_id = ${refundId} for update of r,p`;
           if (!record) throw new RequestError(503, 'Refund ledger is not yet ready.');
-          if (refund.payment_id !== record.provider_payment_id || money(refund.amount) !== money(record.amount_paise)) throw new RequestError(409, 'Refund does not match.');
+          if (refund.payment_id !== record.provider_payment_id || money(refund.amount) !== money(record.amount_paise)
+            || refund.status !== outcome) throw new RequestError(409, 'Refund does not match.');
           const inserted = await tx`insert into desii_private.payment_webhook_events(id,intent_id,state,received_at)
-            values (${eventId},${record.intent_id},'refund.processed',now()) on conflict do nothing returning id`;
-          if (!inserted.length || record.status === 'processed') return;
-          await tx`update desii_private.payment_refunds set status='processed', updated_at=now() where id=${record.id}`;
+            values (${eventId},${record.intent_id},${event.event},now()) on conflict do nothing returning id`;
+          if (!inserted.length || record.status === outcome || record.status === 'processed') return;
+          await tx`update desii_private.payment_refunds set status=${outcome}, updated_at=now() where id=${record.id}`;
+          const release = record.status === 'failed' ? 0 : money(record.amount_paise);
+          const settle = outcome === 'processed' ? money(record.amount_paise) : 0;
           const [total] = await tx`update desii_private.payment_intents set
-            reserved_refund_amount_paise=reserved_refund_amount_paise-${record.amount_paise},
-            refunded_amount_paise=refunded_amount_paise+${record.amount_paise},updated_at=now()
+            reserved_refund_amount_paise=reserved_refund_amount_paise-${release},
+            refunded_amount_paise=refunded_amount_paise+${settle},updated_at=now()
             where id=${record.intent_id} returning refunded_amount_paise,amount_paise`;
           if (Number(total.refunded_amount_paise) === Number(total.amount_paise)) {
             await tx`update desii_private.payment_intents set status='refunded' where id=${record.intent_id}`;
