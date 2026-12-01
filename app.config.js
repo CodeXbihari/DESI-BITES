@@ -72,10 +72,12 @@ module.exports = ({ config }) => {
       ] : []),
       ['expo-build-properties', {
         android: { kotlinVersion: '2.4.20',
-          // WorkManager loads the Room implementation through its no-arg constructor.
+          // WorkManager and Notifee instantiate their Room databases by reflection.
           extraProguardRules: [
             '-keep class androidx.work.impl.WorkDatabase { public <init>(); }',
             '-keep class androidx.work.impl.WorkDatabase_Impl { public <init>(); }',
+            '-keep class app.notifee.core.database.NotifeeCoreDatabase { public <init>(); }',
+            '-keep class app.notifee.core.database.NotifeeCoreDatabase_Impl { public <init>(); }',
           ].join('\n'),
           ...(process.env.EXPO_PUBLIC_MAPPLS_ANDROID_ENABLED === '1' ? { extraMavenRepos: ['https://maven.mappls.com/repository/mappls/'] } : {}) },
         ios: { useFrameworks: 'dynamic' },
