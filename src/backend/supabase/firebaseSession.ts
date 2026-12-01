@@ -4,7 +4,7 @@ export interface FirebaseTokenUser {
   getIdTokenResult(forceRefresh?: boolean): Promise<{ token: string; claims: Record<string, unknown> }>;
 }
 
-export function createFirebaseAccessToken(uid: string, currentUser: () => FirebaseTokenUser | null) {
+export function createFirebaseAccessToken(uid: string, currentUser: () => FirebaseTokenUser | null, provisionRole?: (token: string) => Promise<void>) {
   let refresh: Promise<{ token: string; claims: Record<string, unknown> }> | undefined;
   return async (): Promise<string> => {
     const user = currentUser();
@@ -14,7 +14,15 @@ export function createFirebaseAccessToken(uid: string, currentUser: () => Fireba
     if (result.claims.role !== 'authenticated') {
       // Firebase normally renews expired ID tokens itself. Force refresh only
       // when the Auth provisioning change is missing from the cached token.
-      refresh ??= user.getIdTokenResult(true).finally(() => { refresh = undefined; });
+      refresh ??= (async () => {
+        const fresh = await user.getIdTokenResult(true);
+        if (provisionRole && fresh.token && fresh.claims.role !== 'authenticated') {
+          if (currentUser()?.uid !== uid) throw new Error('Firebase sign-in changed.');
+          await provisionRole(fresh.token);
+          return user.getIdTokenResult(true);
+        }
+        return fresh;
+      })().finally(() => { refresh = undefined; });
       result = await refresh;
     }
     if (currentUser()?.uid !== uid) throw new Error('Firebase sign-in changed.');

@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { id } from '../validation.ts';
 import { createFirebaseAccessToken, type FirebaseTokenUser } from './firebaseSession.ts';
+import { isSparkAuthPreviewEnabled } from '../../config/supabasePreview.ts';
 
 export { isSupabasePreviewEnabled } from '../../config/supabasePreview.ts';
 
@@ -11,7 +12,9 @@ export function createSupabaseSession(uid: string, currentUser: () => FirebaseTo
     || !/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(endpoint)) {
     throw new Error('Supabase URL and publishable key are required.');
   }
-  const accessToken = createFirebaseAccessToken(uid, currentUser);
+  const accessToken = createFirebaseAccessToken(uid, currentUser, isSparkAuthPreviewEnabled()
+    ? async token => { const { provisionSparkRole } = await import('../../services/sparkRole'); await provisionSparkRole(token); }
+    : undefined);
   const client = createClient(endpoint, key, { accessToken });
   return { client, accessToken };
 }

@@ -1,5 +1,8 @@
 import type { AuthUser, OtpConfirmation } from './authTypes';
 import { invokeCustomerOtpCallable } from './nativeCustomerCallable';
+import { isSparkAuthPreviewEnabled } from '../config/supabasePreview';
+import { requestSparkOtp } from './sparkAuthClient';
+import { getNativeAppCheckToken } from './nativeAppCheck';
 
 // Load only on use so missing native modules produce a setup error, not an app crash.
 function nativeAuth() {
@@ -26,8 +29,9 @@ export async function requestPhoneOtp(phone: string): Promise<OtpConfirmation> {
   return sdk.signInWithPhoneNumber(auth, phone);
 }
 
-export async function requestCustomerOtp(phone: string, options: { allowSignup: boolean; displayName: string }): Promise<OtpConfirmation> {
+export async function requestCustomerOtp(phone: string, options: { allowSignup: boolean; displayName: string; audience?: 'customer' | 'staff' }): Promise<OtpConfirmation> {
   const { sdk, auth } = nativeAuth();
+  if (isSparkAuthPreviewEnabled()) return requestSparkOtp(phone, options, getNativeAppCheckToken, token => sdk.signInWithCustomToken(auth, token));
   const sent = await invokeCustomerOtpCallable<{ challengeId?: string }>('customerOtpSend', { phoneNumber: phone, allowSignup: options.allowSignup, displayName: options.displayName });
   if (!sent.challengeId) throw new Error('The SMS service returned an invalid session. Please try again.');
   return {

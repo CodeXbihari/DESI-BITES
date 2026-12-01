@@ -1,11 +1,12 @@
 import postgres from 'npm:postgres@3.4.7';
 import { GoogleAuth } from 'npm:google-auth-library@10.5.0';
-import { timingSafeEqual } from 'node:crypto';
+import { randomUUID, timingSafeEqual } from 'node:crypto';
 import { Buffer } from 'node:buffer';
 
 const databaseUrl = Deno.env.get('SUPABASE_DB_URL');
 const sql = databaseUrl ? postgres(databaseUrl, { max: 2, prepare: false }) : null;
 const copy: Record<string, string> = {
+  paid_order_placed: 'Your payment is confirmed and your order has been placed.',
   new_paid_order: 'A new paid order is ready for your kitchen.',
   order_accepted: 'Your order has been accepted.',
   order_rejected: 'The shop could not accept your order.',
@@ -13,7 +14,13 @@ const copy: Record<string, string> = {
   order_progress: 'Your order has moved to the next preparation step.',
   ready_for_pickup: 'Your order is ready for pickup.',
   delivery_assigned: 'A delivery partner has been assigned to your order.',
+  delivery_ready_assignment: 'You have a new delivery. The order is ready for pickup.',
+  delivery_assignment_updated: 'A delivery assignment has changed.',
+  delivery_picked_up: 'Your delivery partner picked up your order.',
+  delivery_arriving: 'Your delivery partner is nearby.',
   delivery_progress: 'There is a new update on your delivery.',
+  refund_processed: 'A refund has been processed. Check your order for details.',
+  refund_failed: 'A refund could not be processed. Check your order for details.',
   order_completed: 'Your order has been completed.',
   order_cancelled: 'Your order or delivery has been cancelled.',
 };
@@ -30,12 +37,35 @@ Deno.serve(async request => {
   if (request.method !== 'POST' || !authorized(request)) return new Response(null, { status: 401 });
   const config = Deno.env.get('FIREBASE_FCM_SERVICE_ACCOUNT_JSON');
   if (!sql || !config) return new Response('FCM dispatcher is not configured.', { status: 503 });
+  const lease = randomUUID();
+  let ownsLease = false;
   try {
+    const body = await request.json().catch(() => ({}));
+    const verifyFcm = body?.mode === 'verify-fcm';
+    const [job] = await sql`select exists(select 1 from desii_private.ready_notification_deliveries) as ready`;
+    if (!verifyFcm && !job.ready) return Response.json({ sent: 0, retried: 0, failed: 0 });
+    const acquired = await sql`insert into desii_private.notification_dispatch_lease(id,owner,expires_at)
+      values(true,${lease},now()+interval '90 seconds')
+      on conflict(id) do update set owner=excluded.owner,expires_at=excluded.expires_at
+      where notification_dispatch_lease.expires_at<=now() returning owner`;
+    if (!acquired.length) return Response.json({ busy: true }, { status: 202 });
+    ownsLease = true;
     const credentials = JSON.parse(config);
     if (credentials.project_id !== 'desi-bytes-dbc89') return new Response('FCM project mismatch.', { status: 503 });
     const auth = new GoogleAuth({ credentials, scopes: ['https://www.googleapis.com/auth/firebase.messaging'] });
     const token = await auth.getAccessToken();
     if (!token) return new Response('FCM credentials unavailable.', { status: 503 });
+    if (verifyFcm) {
+      const checked = await fetch('https://fcm.googleapis.com/v1/projects/desi-bytes-dbc89/messages:send', {
+        method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ validate_only: true, message: { topic: 'desii-verify-' + randomUUID(), data: { check: 'permission' } } }),
+        signal: AbortSignal.timeout(8000),
+      });
+      const result = await checked.json().catch(() => null);
+      const reason = result?.error?.details?.find((item: { reason?: string }) => /^[A-Z_0-9]{1,80}$/.test(item.reason ?? ''))?.reason;
+      return Response.json({ validated: checked.ok, providerStatus: checked.status, ...(reason ? { reason } : {}) },
+        { status: checked.ok ? 200 : 502 });
+    }
     let sent = 0, retried = 0, failed = 0;
     const deadline = Date.now() + 22_000;
     for (let index = 0; index < 25 && Date.now() < deadline; index++) {
@@ -78,5 +108,7 @@ Deno.serve(async request => {
   } catch {
     console.error('Desii notification dispatch failed.');
     return new Response('Dispatch temporarily unavailable.', { status: 502 });
+  } finally {
+    if (ownsLease) await sql`delete from desii_private.notification_dispatch_lease where owner=${lease}`.catch(() => {});
   }
 });

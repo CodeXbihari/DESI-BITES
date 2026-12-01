@@ -45,8 +45,8 @@ export function NotificationSettings({ ownerOnly = false }: { ownerOnly?: boolea
     </Text>
     {canPush ? <>
       {ownerOnly ? <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 42 }}>
-        <Text style={{ color: homeTheme.text, fontSize: 12, flex: 1 }}>New paid order alerts</Text>
-        <Switch accessibilityLabel="New paid order alerts" value={preferences.ownerNewOrders === true} disabled={busy || loading || preferences.ownerNewOrders === undefined}
+        <Text style={{ color: homeTheme.text, fontSize: 12, flex: 1 }}>Shop order and payment alerts</Text>
+        <Switch accessibilityLabel="Shop order and payment alerts" value={preferences.ownerNewOrders === true} disabled={busy || loading || preferences.ownerNewOrders === undefined}
           onValueChange={value => void update({ ...preferences, ownerNewOrders: value })} />
       </View> : <>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 42 }}>

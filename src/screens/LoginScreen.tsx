@@ -23,6 +23,7 @@ import {
 } from '../data/loginData';
 
 import { useAuth } from '../context/AuthContext';
+import { isSparkAuthPreviewEnabled } from '../config/supabasePreview';
 import { authErrorMessage } from '../services/authValidation';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
@@ -213,7 +214,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
             <Text style={[styles.termsText, { marginBottom: 12 }]}>
               {isMockAuth
                 ? 'Development preview: no SMS will be sent. Use demo code 123123 on the next screen.'
-                : audience === 'customer' ? 'We will send an SMS verification code using our secure verification provider. Standard SMS rates may apply.' : 'We will send a Firebase phone verification code. Shop access is checked by the server after sign-in.'}
+                : audience === 'customer' || isSparkAuthPreviewEnabled() ? 'We will send an SMS verification code using our secure verification provider. Standard SMS rates may apply.' : 'We will send a Firebase phone verification code. Shop access is checked by the server after sign-in.'}
             </Text>
 
             {/* Primary Button: "Send OTP" */}

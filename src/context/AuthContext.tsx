@@ -6,6 +6,7 @@ import type { AuthUser, OtpConfirmation } from '../services/authTypes';
 import { requestMockOtp, verifyMockOtp } from '../services/mockAuthService';
 import { customerEmulatorEnabled } from '../config/customerEmulator';
 import { otpProviderForAudience } from '../services/authStrategy';
+import { isSparkAuthPreviewEnabled } from '../config/supabasePreview';
 import { subscribeNotificationPreferencesChanged } from '../services/notificationCallable';
 
 // An explicitly selected customer emulator session must use Firebase Auth
@@ -128,15 +129,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const previousName = pendingName.current;
       otpAudience.current = audience;
       if (displayName !== undefined) pendingName.current = displayName.trim().slice(0, 80);
-      const useMsg91 = audience === 'customer' && !isCustomerEmulatorMode;
+      const useSparkAuth = !isCustomerEmulatorMode && isSparkAuthPreviewEnabled();
+      const useMsg91 = !isCustomerEmulatorMode && (audience === 'customer' || useSparkAuth);
       saveNameAfterFirebaseOtp.current = !useMsg91 && Boolean(pendingName.current);
       try {
         if (isMockAuthMode) {
           await requestMockOtp(phone);
         } else {
           const service = await import('../services/authService');
-          confirmation.current = useMsg91 && otpProviderForAudience(audience) === 'msg91-custom-token'
-            ? await service.requestCustomerOtp(phone, { allowSignup, displayName: pendingName.current })
+          confirmation.current = useMsg91 && (useSparkAuth || otpProviderForAudience(audience) === 'msg91-custom-token')
+            ? await service.requestCustomerOtp(phone, { allowSignup, displayName: pendingName.current, audience })
             : await service.requestPhoneOtp(phone);
         }
       } catch (error) { pendingName.current = previousName; throw error; }

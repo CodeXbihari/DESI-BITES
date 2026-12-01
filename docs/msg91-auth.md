@@ -1,5 +1,36 @@
 # Customer OTP with MSG91 and Firebase Auth
 
+## Supabase preview on Firebase Spark
+
+Set `EXPO_PUBLIC_DESII_BACKEND=supabase` and
+`EXPO_PUBLIC_DESII_EDGE_AUTH_ENABLED=1` in the development build. Keep the
+existing Firebase client settings, Supabase URL and publishable key. Web also
+needs the registered public Firebase App Check reCAPTCHA site key. Android uses
+its registered Firebase App Check provider.
+
+The `desii-firebase-auth` Edge Function receives Send, Resend and Verify calls.
+It verifies Firebase App Check before accepting input, limits requests in
+private PostgreSQL tables, and exchanges a verified MSG91 code for a Firebase
+custom token. New customer accounts are created by verified phone number, and
+existing phone numbers retain their Firebase UID. Staff must have an existing
+active shop membership. Firebase phone SMS requires billing, so the staff
+preview uses MSG91 with the same Firebase identities and shop roles.
+
+Add `MSG91_AUTH_KEY` and `MSG91_OTP_TEMPLATE_ID` to
+[Supabase Edge Function Secrets](https://supabase.com/dashboard/project/cxqulxxpaorglpwowaoq/functions/secrets).
+Use the existing approved MSG91 template with the OTP placeholder. Add the
+exact preview browser origin as `DESII_AUTH_WEB_ORIGIN` for web requests.
+The same dashboard stores `FIREBASE_AUTH_SERVICE_ACCOUNT_JSON` and
+`DESII_OTP_DIGEST_KEY`. Keep Auth administration credentials separate from FCM.
+
+Ask an authorized tester to verify SMS send and resend, incorrect and expired
+codes, new registration, and sign-in for existing customers and staff. Check
+Firebase claims and Supabase access after sign-in. Remove production owner test
+phone overrides only after a real sign-in is verified. After cutover, revoke
+previous owner sessions if their test sign-in credentials were shared.
+
+## Legacy Firebase callable implementation
+
 Customer login/signup requests go to callable Firebase Functions. Functions
 send and verify OTP through MSG91 and return a Firebase custom token only after
 MSG91 returns `type: "success"`. The app signs in with Firebase Auth using that
@@ -11,7 +42,10 @@ customer selected account creation.
 Owner and delivery staff sign-in remains Firebase Phone Auth. Their access still
 depends on the existing server-verified shop membership checks.
 
-## Configure Functions secrets later
+### Legacy Functions secret setup
+
+The following applies only to the retained Firebase Cloud Functions deployment
+path. It is outside the Spark preview.
 
 Do not put these values in `.env`, `.env.example`, Expo public variables, or app
 configuration. From an authorized project checkout, set them interactively so

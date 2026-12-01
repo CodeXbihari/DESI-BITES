@@ -1,18 +1,21 @@
 import { getApp, getApps, initializeApp } from 'firebase/app';
 import { getAuth } from 'firebase/auth';
 import { getFunctions, type Functions } from 'firebase/functions';
-import { initializeAppCheck, ReCaptchaV3Provider } from 'firebase/app-check';
+import { initializeAppCheck, ReCaptchaV3Provider, type AppCheck } from 'firebase/app-check';
 import type { FirebaseApp } from 'firebase/app';
 import { customerEmulatorEnabled, getCustomerEmulator } from './customerEmulator.web.ts';
 import { webAppCheckSiteKey } from '../services/appCheckPolicy.ts';
 import { PRODUCTION_PROJECT_ID } from './firebaseTarget.ts';
 
-const appCheckInitialized = new WeakSet<FirebaseApp>();
+const appChecks = new WeakMap<FirebaseApp, AppCheck>();
 
 export function initializeWebAppCheck(app: FirebaseApp, siteKey = webAppCheckSiteKey(process.env.EXPO_PUBLIC_FIREBASE_APPCHECK_SITE_KEY)): void {
-  if (!siteKey || appCheckInitialized.has(app)) return;
-  initializeAppCheck(app, { provider: new ReCaptchaV3Provider(siteKey), isTokenAutoRefreshEnabled: true });
-  appCheckInitialized.add(app);
+  if (!siteKey || appChecks.has(app)) return;
+  appChecks.set(app, initializeAppCheck(app, { provider: new ReCaptchaV3Provider(siteKey), isTokenAutoRefreshEnabled: true }));
+}
+
+export function getConfiguredWebAppCheck() {
+  return appChecks.get(getWebAuth().app);
 }
 
 export function getWebAuth() {

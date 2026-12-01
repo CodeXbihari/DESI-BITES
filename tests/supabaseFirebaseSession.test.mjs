@@ -44,6 +44,21 @@ test('account claim assignment preserves application privileges and refuses conf
   assert.deepEqual(claims, { ...initial, role: 'authenticated' });
 });
 
+test('provisions the signed-in account once when a forced refresh still lacks the database role', async () => {
+  let provisioned = false;
+  let calls = 0;
+  const current = { uid: 'firebase-a', getIdTokenResult: async () => provisioned
+    ? { token: 'updated', claims: { role: 'authenticated' } }
+    : { token: 'verified-account', claims: {} } };
+  const token = createFirebaseAccessToken(current.uid, () => current, async value => {
+    assert.equal(value, 'verified-account');
+    calls++;
+    provisioned = true;
+  });
+  assert.deepEqual(await Promise.all([token(), token()]), ['updated', 'updated']);
+  assert.equal(calls, 1);
+});
+
 test('maps PostgreSQL fractional timestamps into existing UI domain instants', () => {
   assert.deepEqual(postgresInstant('2026-11-30T17:02:01.123456+00:00'), { seconds: 1796058121, nanoseconds: 123456000 });
 });

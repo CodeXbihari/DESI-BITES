@@ -15,6 +15,9 @@ insert into public.delivery_zones(shop_id,id,name,fee_paise,active) values ('qa-
 insert into public.delivery_zone_pincodes(shop_id,zone_id,zone_active,pincode) values ('qa-destination','qa-zone',true,'800001');
 insert into public.customer_addresses(uid,id,label,address_line,area,city,pincode)
   values ('qa-customer','home','Home','Fixture','Fixture','Fixture','800001');
+insert into desii_private.notification_preferences(uid,settings,updated_at)
+values ('qa-customer','{"customerOrderUpdates":true,"staffDeliveryAssignments":false}',now()),
+  ('qa-owner','{"customerOrderUpdates":false,"staffDeliveryAssignments":false,"ownerNewOrders":true}',now());
 
 set local role authenticated;
 select set_config('request.jwt.claims',
@@ -72,11 +75,30 @@ end $$;
 select set_config('request.jwt.claims',
   '{"iss":"https://securetoken.google.com/desi-bytes-dbc89","aud":"desi-bytes-dbc89","sub":"qa-rider"}',true);
 select public.desii_advance_delivery(current_setting('desii.destination_order'),3,'out_for_delivery');
+select public.desii_share_location(current_setting('desii.destination_order'),'delivery','start',true);
+select public.desii_share_location(current_setting('desii.destination_order'),'delivery','update',null,25.6,85.1,10);
+select public.desii_share_location(current_setting('desii.destination_order'),'delivery','update',null,25.6,85.10001,10);
 select public.desii_advance_delivery(current_setting('desii.destination_order'),4,'delivered');
 reset role;
+insert into desii_private.payment_refunds(id,intent_id,amount_paise,status,created_at,updated_at)
+  values ('qa-refund','qa-destination-payment',100,'pending',now(),now());
+update desii_private.payment_refunds set status='processed' where id='qa-refund';
 do $$
+declare o text := current_setting('desii.destination_order');
 begin
   if exists(select 1 from desii_private.quote_destinations where quote_id=current_setting('desii.destination_quote'))
     then raise exception 'Completed delivery retained precise coordinates'; end if;
+  if (select count(*) from desii_private.notification_outbox where order_id=o
+      and payload->>'eventType'='delivery_arriving' and recipient_uid='qa-customer')<>1 then
+    raise exception 'Arrival event was missing or repeated';
+  end if;
+  if not exists(select 1 from desii_private.notification_outbox where order_id=o
+      and payload->>'eventType'='delivery_ready_assignment' and recipient_uid='qa-rider')
+    or not exists(select 1 from desii_private.notification_outbox where order_id=o
+      and payload->>'eventType'='paid_order_placed' and recipient_uid='qa-customer')
+    or (select count(*) from desii_private.notification_outbox where order_id=o
+      and payload->>'eventType'='refund_processed' and recipient_uid in ('qa-customer','qa-owner'))<>2 then
+    raise exception 'Missing paid, assignment or refund notification';
+  end if;
 end $$;
 rollback;

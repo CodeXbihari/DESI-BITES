@@ -73,11 +73,11 @@ backend switch.
 
 Before accepting orders on Supabase:
 
-1. Configure Firebase Functions billing and deploy the claim provisioning
-   trigger from `firebase.production.json`. Verify a newly created test user
-   receives `role: authenticated` and keeps any independent app claims. The
-   customer app uses the separate Firebase/MSG91 callables in
-   [msg91-auth.md](msg91-auth.md).
+1. Keep Firebase on Spark. Use the `desii-firebase-auth` Edge Function with
+   its separate Firebase Auth service account and existing MSG91 credentials.
+   Verify new and existing accounts receive `role: authenticated` while their
+   independent application claims and shop memberships are preserved. See
+   [MSG91 sign-in](msg91-auth.md) for preview settings and staff sign-in.
 2. In Razorpay Test Mode, generate a test key pair. In Supabase Edge Function
    Secrets save `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` and a distinct
    `RAZORPAY_WEBHOOK_SECRET`. Set `DESII_WEB_ORIGIN` to the exact origin used
@@ -95,7 +95,8 @@ Before accepting orders on Supabase:
    opt-in delivery in foreground and background for each role. Add the same
    dispatch key to Supabase Vault as `desii_notification_dispatch_key` and
    run `supabase/operations/install-notification-cron.sql` as a database
-   administrator. Confirm job responses and alert on failed deliveries.
+   administrator. Cron checks for eligible outbox work before invoking the
+   function. Confirm job responses and alert on failed deliveries.
    Its daily cleanup also removes expired drop-off pins from unpaid quotes.
 4. Configure the shop pin, real service pincodes, fees, and an approved
    delivery agent in Supabase. For Android preview, supply the matching

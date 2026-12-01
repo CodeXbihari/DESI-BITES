@@ -2,6 +2,9 @@ import { onAuthStateChanged, RecaptchaVerifier, signInWithPhoneNumber, signInWit
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { getWebAuth } from '../config/firebase.web';
 import type { AuthUser, OtpConfirmation } from './authTypes';
+import { isSparkAuthPreviewEnabled } from '../config/supabasePreview';
+import { requestSparkOtp } from './sparkAuthClient';
+import { getWebAppCheckToken } from './sparkRole.web';
 
 export function observeAuth(callback: (user: AuthUser | null) => void, onError: (error: unknown) => void): () => void {
   try {
@@ -42,8 +45,10 @@ export async function requestPhoneOtp(phone: string): Promise<OtpConfirmation> {
   }
 }
 
-export async function requestCustomerOtp(phone: string, options: { allowSignup: boolean; displayName: string }): Promise<OtpConfirmation> {
-  const auth = getWebAuth(), functions = getFunctions(auth.app, 'us-central1');
+export async function requestCustomerOtp(phone: string, options: { allowSignup: boolean; displayName: string; audience?: 'customer' | 'staff' }): Promise<OtpConfirmation> {
+  const auth = getWebAuth();
+  if (isSparkAuthPreviewEnabled()) return requestSparkOtp(phone, options, getWebAppCheckToken, token => signInWithCustomToken(auth, token));
+  const functions = getFunctions(auth.app, 'us-central1');
   type SendRequest = { phoneNumber: string; allowSignup: boolean; displayName: string };
   const send = httpsCallable<SendRequest, { challengeId: string }>(functions, 'customerOtpSend');
   const sent = (await send({ phoneNumber: phone, allowSignup: options.allowSignup, displayName: options.displayName })).data;

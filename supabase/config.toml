@@ -12,3 +12,7 @@ verify_jwt = false
 [functions.desii-notification-dispatch]
 # The scheduler authenticates with its dedicated server-only dispatch key.
 verify_jwt = false
+
+[functions.desii-firebase-auth]
+# Before login, verify Firebase App Check. Claim repair also verifies Firebase Auth.
+verify_jwt = false
