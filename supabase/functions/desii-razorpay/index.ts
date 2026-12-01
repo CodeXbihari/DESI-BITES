@@ -144,6 +144,9 @@ Deno.serve(async request => {
     if (origin && origin !== appOrigin) return json({ message: 'Origin not permitted.' }, 403);
     const uid = await verifiedUser(request);
     const input = await request.json();
+    if (['createCustomerPaymentOrder', 'verifyCustomerPayment', 'requestPaymentRefund', 'reconcileOwnerPayment'].includes(input.action)) {
+      credentials();
+    }
     if (input.action === 'createCustomerPaymentOrder') {
       const quoteId = id(input.quoteId);
       const intentId = stableId(uid, quoteId);
