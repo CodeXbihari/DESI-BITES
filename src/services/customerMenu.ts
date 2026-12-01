@@ -61,5 +61,7 @@ export async function loadCustomerDeliveryAvailability(repository: CustomerMenuR
 
 export async function loadCustomerShopState(repository: CustomerMenuRepository, shopId: string) {
   const shop = await repository.shop.get(shopId);
-  return shop ? { deliveryEnabled: shop.data.deliveryEnabled, menuVersion: shop.data.menuVersion } : { deliveryEnabled: null, menuVersion: undefined };
+  return shop ? { deliveryEnabled: shop.data.deliveryEnabled, menuVersion: shop.data.menuVersion,
+    ...(shop.data.deliveryRadiusMeters === undefined ? {} : { deliveryRadiusMeters: shop.data.deliveryRadiusMeters }) }
+    : { deliveryEnabled: null, menuVersion: undefined };
 }

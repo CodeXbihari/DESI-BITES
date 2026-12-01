@@ -96,6 +96,7 @@ export function createSupabaseRepositories(client: SupabaseClient, uid: string, 
       const row = await request<Row>(client.from('shops').select('*').eq('id', id(shopId)).maybeSingle());
       return row && entity<Shop>(row.id, { name: row.name, currency: row.currency, timezone: row.timezone,
         acceptsOrders: row.accepts_orders, deliveryEnabled: row.delivery_enabled, menuVersion: row.menu_version,
+        ...(row.delivery_radius_meters != null ? { deliveryRadiusMeters: row.delivery_radius_meters } : {}),
         fulfillmentOptions: row.fulfillment_options, shopLocation: row.latitude === null ? null
           : { latitude: row.latitude, longitude: row.longitude }, ...audit(row) }, validateShop);
     } },

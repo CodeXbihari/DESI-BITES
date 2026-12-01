@@ -49,7 +49,7 @@ const auditKeys = ['createdAt', 'updatedAt'];
 function audit(d: Record<string, unknown>): void { instant(d.createdAt); instant(d.updatedAt); }
 export function validateShop(value: unknown): void {
   const raw = record(value);
-  const d = exact(raw, ['name', ...(Object.hasOwn(raw, 'contactEmail') ? ['contactEmail'] : []), 'currency', 'timezone', 'acceptsOrders', 'deliveryEnabled', 'fulfillmentOptions', 'menuVersion', ...(Object.hasOwn(raw, 'shopLocation') ? ['shopLocation'] : []), ...(Object.hasOwn(raw, 'deliveryZones') ? ['deliveryZones'] : []), ...auditKeys]);
+  const d = exact(raw, ['name', ...(Object.hasOwn(raw, 'contactEmail') ? ['contactEmail'] : []), 'currency', 'timezone', 'acceptsOrders', 'deliveryEnabled', 'fulfillmentOptions', 'menuVersion', ...(Object.hasOwn(raw, 'shopLocation') ? ['shopLocation'] : []), ...(Object.hasOwn(raw, 'deliveryZones') ? ['deliveryZones'] : []), ...(Object.hasOwn(raw, 'deliveryRadiusMeters') ? ['deliveryRadiusMeters'] : []), ...auditKeys]);
   text(d.name, 1, 200); if (d.contactEmail !== undefined) text(d.contactEmail, 1, 254); audit(d); integer(d.menuVersion, 1);
   if (d.currency !== 'INR' || d.timezone !== 'Asia/Kolkata' || typeof d.acceptsOrders !== 'boolean' || typeof d.deliveryEnabled !== 'boolean'
     || !Array.isArray(d.fulfillmentOptions) || !d.fulfillmentOptions.length
@@ -61,6 +61,7 @@ export function validateShop(value: unknown): void {
       || typeof point.longitude !== 'number' || !Number.isFinite(point.longitude) || point.longitude < -180 || point.longitude > 180) throw new Error('Invalid shop location.');
   }
   if (d.deliveryZones !== undefined) validateDeliveryZones(d.deliveryZones);
+  if (d.deliveryRadiusMeters !== undefined) integer(d.deliveryRadiusMeters, 1);
 }
 export function validateDeliveryZones(value: unknown): void {
   if (!Array.isArray(value) || value.length > 200) throw new Error('Invalid delivery zones.');

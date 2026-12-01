@@ -7,6 +7,7 @@ export interface CustomerMenuSnapshot {
   error: string | null;
   source: CustomerMenuRepository['kind'];
   deliveryEnabled?: boolean | null;
+  deliveryRadiusMeters?: number;
   menuVersion?: number;
 }
 
@@ -14,7 +15,7 @@ export interface CustomerMenuSnapshot {
 // Requests are not aborted at the repository layer, but cleaned-up requests
 // cannot publish either a success or failure into the current consumer state.
 export function startCustomerMenuRequest(
-  load: () => Promise<Pick<CustomerMenuSnapshot, 'items' | 'source' | 'deliveryEnabled' | 'menuVersion'>>,
+  load: () => Promise<Pick<CustomerMenuSnapshot, 'items' | 'source' | 'deliveryEnabled' | 'deliveryRadiusMeters' | 'menuVersion'>>,
   source: CustomerMenuSnapshot['source'],
   publish: (state: CustomerMenuSnapshot) => void,
 ): () => void {

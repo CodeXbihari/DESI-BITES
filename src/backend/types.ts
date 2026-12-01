@@ -15,6 +15,7 @@ export interface Shop extends AuditFields {
   timezone: 'Asia/Kolkata';
   acceptsOrders: boolean;
   deliveryEnabled: boolean;
+  deliveryRadiusMeters?: number;
   shopLocation?: GeoLocation | null;
   fulfillmentOptions: Fulfillment[];
   menuVersion: number;

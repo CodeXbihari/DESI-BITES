@@ -47,7 +47,7 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
     deliveryAddressDraft, cartVersion, cartInstance,
   } = useApp();
   const account = useCustomerAccount();
-  const { deliveryEnabled, shopId } = useCustomerMenu();
+  const { deliveryEnabled, deliveryRadiusMeters, shopId } = useCustomerMenu();
   const orders = useCustomerOrders();
   const seenSuccess = useRef(orders.success?.id);
   const [promoCode, setPromoCode] = useState('');
@@ -73,7 +73,8 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
   useEffect(() => { orders.updateDraft(draft); }, [draft.key, orders.updateDraft]);
   useEffect(() => { if (orders.success && seenSuccess.current !== orders.success.id) { seenSuccess.current = orders.success.id; onConfirmed?.(orders.success.id); } }, [orders.success, onConfirmed]);
   const ready = orders.enabled && !orders.restoring && !['quoting', 'confirming', 'uncertain'].includes(orders.phase)
-    && canReviewCheckout(cart, fulfillment, deliveryAddressDraft) && (fulfillment === 'pickup' || (deliveryEnabled !== false && hasValidDeliveryAddress(account)));
+    && canReviewCheckout(cart, fulfillment, deliveryAddressDraft) && (fulfillment === 'pickup'
+      || (deliveryEnabled !== false && hasValidDeliveryAddress(account) && (!deliveryRadiusMeters || destination !== null)));
   const items = cart.map(({ product, quantity }) => ({ ...product, quantity }));
   async function captureDropoff() {
     if (!addressKey || locating) return;
@@ -327,7 +328,10 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
                 </TouchableOpacity>
               ))}
             </View>
-            <Text style={styles.timeText}>{fulfillment === 'pickup' ? 'No delivery address or delivery fee required.' : deliveryEnabled === false ? 'Delivery is currently unavailable. Pickup remains available.' : 'Delivery is handled manually by the shop. No delivery charge is configured.'}</Text>
+            <Text style={styles.timeText}>{fulfillment === 'pickup' ? 'No delivery address or delivery fee required.' : deliveryEnabled === false
+              ? 'Delivery is currently unavailable. Pickup remains available.'
+              : deliveryRadiusMeters ? 'Your delivery eligibility and fee are confirmed before payment.'
+              : 'Delivery is handled manually by the shop. No delivery charge is configured.'}</Text>
             {fulfillment === 'pickup' ? <View style={styles.pickupEstimate}><Text style={styles.billLabel}>Expected collection time · optional</Text><View style={styles.fulfillmentOptions}>{[[null, 'No estimate'], ['30', 'In 30 minutes'], ['60', 'In 1 hour'], ['120', 'In 2 hours']].map(([minutes, label]) => <TouchableOpacity key={minutes ?? 'none'} accessibilityRole="button" accessibilityState={{ selected: pickupEstimate === minutes }} onPress={() => setPickupEstimate(minutes)} style={[styles.fulfillmentOption, pickupEstimate === minutes && styles.fulfillmentSelected]}><Text style={styles.billLabel}>{label}</Text></TouchableOpacity>)}</View><Text style={styles.timeText}>This is your estimate; it does not mark the order collected.</Text></View> : null}
           </View>
 
@@ -369,7 +373,9 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
                 <TouchableOpacity accessibilityRole="button" disabled={locating} onPress={() => void captureDropoff()} style={styles.fulfillmentOption}>
                   <Text style={styles.billLabel}>{locating ? 'Reading your location…' : destination ? 'Remove drop-off pin' : 'Use current location for this drop-off'}</Text>
                 </TouchableOpacity>
-                <Text style={styles.timeText}>Optional. Add a pin from the delivery address. The assigned agent can use it in Mappls after pickup.</Text>
+                <Text style={styles.timeText}>{deliveryRadiusMeters
+                  ? `Add your drop-off pin before checkout so we can confirm it is within ${deliveryRadiusMeters / 1000} km of the shop. The assigned agent can use the pin after pickup.`
+                  : 'Optional. Add a pin from the delivery address. The assigned agent can use it in Mappls after pickup.'}</Text>
                 {locationError ? <Text accessibilityRole="alert" style={styles.errorText}>{locationError}</Text> : null}
               </> : null}
             </View>

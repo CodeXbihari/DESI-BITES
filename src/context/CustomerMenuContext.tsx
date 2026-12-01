@@ -42,7 +42,8 @@ export function CustomerMenuProvider({ children, repository, shopId = DEMO_MENU_
           setAttempt(value => value + 1);
           return;
         }
-        setState(current => ({ ...current, deliveryEnabled: shop?.data.deliveryEnabled ?? null }));
+        setState(current => ({ ...current, deliveryEnabled: shop?.data.deliveryEnabled ?? null,
+          deliveryRadiusMeters: shop?.data.deliveryRadiusMeters }));
       } catch { /* Keep the last server-confirmed value; checkout still rechecks on the server. */ }
     };
     const timer = setInterval(() => { void refreshShop(); }, 10_000);

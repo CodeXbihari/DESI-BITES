@@ -34,6 +34,7 @@ export interface AdminShop {
   fulfillmentOptions: Array<'pickup' | 'delivery'>; menuVersion: number;
   shopLocation?: { latitude: number; longitude: number } | null;
   deliveryZones?: DeliveryZone[];
+  deliveryRadiusMeters?: number;
   createdAt: { seconds: number; nanoseconds: number }; updatedAt: { seconds: number; nanoseconds: number };
 }
 export interface AdminHistory {
