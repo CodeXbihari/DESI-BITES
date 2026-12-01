@@ -72,6 +72,11 @@ module.exports = ({ config }) => {
       ] : []),
       ['expo-build-properties', {
         android: { kotlinVersion: '2.4.20',
+          // WorkManager loads the Room implementation through its no-arg constructor.
+          extraProguardRules: [
+            '-keep class androidx.work.impl.WorkDatabase { public <init>(); }',
+            '-keep class androidx.work.impl.WorkDatabase_Impl { public <init>(); }',
+          ].join('\n'),
           ...(process.env.EXPO_PUBLIC_MAPPLS_ANDROID_ENABLED === '1' ? { extraMavenRepos: ['https://maven.mappls.com/repository/mappls/'] } : {}) },
         ios: { useFrameworks: 'dynamic' },
       }],

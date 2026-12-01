@@ -64,6 +64,7 @@
   "overrides": {
     "@firebase/app": "0.16.4",
     "@firebase/app-compat": "0.5.20",
-    "@grpc/grpc-js": "^1.14.7"
+    "@grpc/grpc-js": "^1.14.7",
+    "cross-spawn": "7.1.0"
   }
 }
