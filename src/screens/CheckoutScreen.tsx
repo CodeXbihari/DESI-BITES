@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -15,32 +15,55 @@ import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import {
   CHECKOUT_THEME,
-  CHECKOUT_HEADER_IMAGE,
-  CHECKOUT_FOOTER_IMAGE,
 } from '../data/checkoutData';
 
 import { useApp } from '../context/AppContext';
 import { canReviewCheckout } from '../services/cart';
+import { readDeliveryLocation } from '../features/maps/currentLocation';
 
 interface CheckoutScreenProps {
   onBack?: () => void;
+  onProceedToPayment: (amount: number) => void;
 }
 
-export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack }) => {
+export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onProceedToPayment }) => {
   const {
     cart, updateQuantity, cartSubtotal: subtotal, deliveryFee,
     appliedDiscount: discount, appliedCoupon, applyCoupon, removeCoupon,
     finalTotal: grandTotal, fulfillment, setFulfillment,
     deliveryAddressDraft, setDeliveryAddressDraft,
+    deliveryCoordinates, setDeliveryCoordinates,
   } = useApp();
   const [promoCode, setPromoCode] = useState('');
   const [promoError, setPromoError] = useState('');
-  const [reviewed, setReviewed] = useState(false);
-  useEffect(() => {
-    setReviewed(false);
-  }, [cart, appliedCoupon, subtotal, deliveryFee, discount, grandTotal, fulfillment, deliveryAddressDraft]);
+  const [locationBusy, setLocationBusy] = useState(false);
+  const [locationError, setLocationError] = useState('');
+  const locationRequest = useRef(0);
+  useEffect(() => () => { locationRequest.current += 1; }, [fulfillment]);
   const ready = canReviewCheckout(cart, fulfillment, deliveryAddressDraft);
   const items = cart.map(({ product, quantity }) => ({ ...product, quantity }));
+
+  function cancelLocationRequest() {
+    locationRequest.current += 1;
+    setLocationBusy(false);
+    setLocationError('');
+  }
+
+  async function attachLocation() {
+    const request = ++locationRequest.current;
+    setLocationBusy(true);
+    setLocationError('');
+    try {
+      const point = await readDeliveryLocation();
+      if (locationRequest.current === request) setDeliveryCoordinates(point);
+    } catch (error) {
+      if (locationRequest.current === request) {
+        setLocationError(error instanceof Error ? error.message : 'Could not read your current location.');
+      }
+    } finally {
+      if (locationRequest.current === request) setLocationBusy(false);
+    }
+  }
 
   const handleApplyPromo = () => {
     setPromoError('');
@@ -60,14 +83,8 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack }) => {
         bounces={false}
         keyboardShouldPersistTaps="handled"
       >
-        {/* ── 1. HEADER SECTION (HERITAGE TEMPLE SILHOUETTE, NO APP NAME) ── */}
+        {/* ── 1. HEADER SECTION ── */}
         <View style={styles.headerSection}>
-          <Image
-            source={{ uri: CHECKOUT_HEADER_IMAGE }}
-            style={styles.headerImage}
-            resizeMode="cover"
-          />
-
           {/* Top Navigation Bar: Back Button (Left), Help (Right), NO APP NAME */}
           <SafeAreaView edges={['top']} style={styles.topNavOverlay}>
             <View style={styles.topBar}>
@@ -232,7 +249,10 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack }) => {
                   key={option}
                   accessibilityRole="radio"
                   accessibilityState={{ checked: fulfillment === option }}
-                  onPress={() => { setFulfillment(option); setReviewed(false); }}
+                  onPress={() => {
+                    if (fulfillment !== option) cancelLocationRequest();
+                    setFulfillment(option);
+                  }}
                   style={[styles.fulfillmentOption, fulfillment === option && styles.fulfillmentSelected]}
                 >
                   <Text style={styles.billLabel}>{option === 'pickup' ? 'Pickup' : 'Delivery'}</Text>
@@ -278,37 +298,51 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack }) => {
                 accessibilityLabel="Delivery address"
                 style={styles.addressInput}
                 value={deliveryAddressDraft}
-                onChangeText={value => { setDeliveryAddressDraft(value); setReviewed(false); }}
+                onChangeText={value => {
+                  cancelLocationRequest();
+                  setDeliveryAddressDraft(value);
+                }}
                 placeholder="Enter your full delivery address"
                 placeholderTextColor={CHECKOUT_THEME.textMutedBrown}
                 multiline
                 textAlignVertical="top"
               />
               {!deliveryAddressDraft.trim() && <Text style={styles.errorText}>Enter a delivery address to review checkout.</Text>}
+              {deliveryAddressDraft.trim() ? (
+                <>
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityState={{ busy: locationBusy }}
+                    disabled={locationBusy}
+                    style={styles.locationButton}
+                    onPress={() => void attachLocation()}
+                  >
+                    <Text style={styles.locationButtonText}>
+                      {locationBusy ? 'Finding your location…' : deliveryCoordinates ? 'Update current location' : 'Use my current location'}
+                    </Text>
+                  </TouchableOpacity>
+                  {deliveryCoordinates && <Text style={styles.addressDetail}>Location attached. Use it only if you’re at the delivery address.</Text>}
+                  {!!locationError && <Text accessibilityRole="alert" style={styles.errorText}>{locationError}</Text>}
+                </>
+              ) : null}
             </View>
           )}
 
           <Text style={styles.reviewNotice}>
             Estimate only. Pricing and coupons are temporary, pending shop-owner confirmation.
-            No payment is collected and no order is created.
+            No payment is collected. Completing demo payment creates a local demo order.
           </Text>
           <TouchableOpacity
             accessibilityRole="button"
             accessibilityState={{ disabled: !ready }}
             disabled={!ready}
             style={[styles.continueButton, !ready && styles.disabledButton]}
-            onPress={() => setReviewed(true)}
-            activeOpacity={0.88}
+            onPress={() => { if (ready) onProceedToPayment(grandTotal); }}
           >
             <View style={styles.continueButtonInner}>
-              <Text style={styles.continueButtonText}>Review checkout · no charge</Text>
+              <Text style={styles.continueButtonText}>Proceed to payment</Text>
             </View>
           </TouchableOpacity>
-          {reviewed && ready && (
-            <Text accessibilityRole="status" style={styles.reviewNotice}>
-              Your current checkout estimate is ready for review. No order has been placed and no payment collected.
-            </Text>
-          )}
 
           {/* ── BOTTOM DECORATIVE LOTUS DIVIDER ── */}
           <View style={styles.bottomDividerRow}>
@@ -321,14 +355,6 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack }) => {
             <View style={styles.dividerLine} />
           </View>
 
-          {/* ── BOTTOM HERITAGE VILLAGE LANDSCAPE ── */}
-          <View style={styles.footerLandscapeContainer}>
-            <Image
-              source={{ uri: CHECKOUT_FOOTER_IMAGE }}
-              style={styles.footerLandscapeImage}
-              resizeMode="cover"
-            />
-          </View>
         </View>
       </ScrollView>
     </View>
@@ -340,6 +366,8 @@ const styles = StyleSheet.create({
   fulfillmentOption: { flex: 1, padding: 12, borderWidth: 1, borderRadius: 12, borderColor: CHECKOUT_THEME.cardBorder, alignItems: 'center' },
   fulfillmentSelected: { backgroundColor: '#F0D8BB', borderColor: CHECKOUT_THEME.primaryMaroon },
   addressInput: { minHeight: 88, padding: 12, marginTop: 8, borderWidth: 1, borderRadius: 12, borderColor: CHECKOUT_THEME.cardBorder, color: CHECKOUT_THEME.textDarkBrown, backgroundColor: CHECKOUT_THEME.inputBg },
+  locationButton: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
+  locationButtonText: { color: CHECKOUT_THEME.textDarkBrown, fontWeight: '800', textDecorationLine: 'underline' },
   errorText: { color: '#A02020', marginBottom: 12, marginTop: 6, fontSize: 12 },
   reviewNotice: { color: CHECKOUT_THEME.textMutedBrown, fontSize: 12, marginBottom: 16, lineHeight: 18 },
   disabledButton: { opacity: 0.5 },
@@ -830,17 +858,5 @@ const styles = StyleSheet.create({
     transform: [{ rotate: '25deg' }],
   },
 
-  // Footer landscape
-  footerLandscapeContainer: {
-    width: '100%',
-    height: 70,
-    overflow: 'hidden',
-    borderRadius: 10,
-    opacity: 0.7,
-  },
-  footerLandscapeImage: {
-    width: '100%',
-    height: '100%',
-  },
 });
 

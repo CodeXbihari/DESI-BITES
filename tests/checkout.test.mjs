@@ -50,15 +50,17 @@ function render(overrides = {}) {
     updateQuantity() {}, applyCoupon() {}, removeCoupon() {},
     setFulfillment() {}, setDeliveryAddressDraft() {}, ...overrides,
   };
-  return renderToStaticMarkup(React.createElement(CheckoutScreen));
+  return renderToStaticMarkup(React.createElement(CheckoutScreen, { onProceedToPayment() {} }));
 }
 
-test('empty checkout renders no seeded items and disables review', () => {
+test('empty checkout renders no seeded items and disables proceeding to payment', () => {
   const html = render();
   assert.match(html, /Your cart is empty/);
-  assert.match(html, /aria-disabled="true"/);
   assert.doesNotMatch(html, /Paneer Butter Masala|Butter Naan|Masala Chaas/);
   assert.match(html, /No payment is collected/);
+  assert.match(html, /Proceed to payment/);
+  assert.match(html, /aria-disabled="true"/);
+  assert.doesNotMatch(html, /Review checkout|Place order|Payment Successful/);
 });
 
 test('pickup renders shared cart and estimate without an address field', () => {
@@ -66,6 +68,7 @@ test('pickup renders shared cart and estimate without an address field', () => {
   assert.match(html, /Synthetic checkout fixture/);
   assert.match(html, /₹240/);
   assert.doesNotMatch(html, /aria-label="Delivery address"/);
+  assert.match(html, /Proceed to payment/);
   assert.doesNotMatch(html, /aria-disabled="true"/);
   assert.doesNotMatch(html, /Payment Successful|paid successfully|Track Order/);
 });
@@ -74,9 +77,12 @@ test('delivery exposes a cross-platform text input and requires a nonblank draft
   const values = { cart: [fixture], cartSubtotal: 240, deliveryFee: 35, finalTotal: 275 };
   const blank = render({ ...values, deliveryAddressDraft: '   ' });
   assert.match(blank, /aria-label="Delivery address"/);
+  assert.match(blank, /Enter a delivery address to review checkout/);
   assert.match(blank, /aria-disabled="true"/);
   const entered = render({ ...values, deliveryAddressDraft: 'Synthetic delivery address' });
   assert.match(entered, /Synthetic delivery address/);
   assert.match(entered, /₹275/);
+  assert.doesNotMatch(entered, /Enter a delivery address to review checkout/);
+  assert.match(entered, /Proceed to payment/);
   assert.doesNotMatch(entered, /aria-disabled="true"/);
 });

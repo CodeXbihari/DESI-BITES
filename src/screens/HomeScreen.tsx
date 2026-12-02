@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { View, Text, ScrollView, Image, TouchableOpacity, StyleSheet, Platform } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { Header } from '../components/Header';
 import { HomeFoodCategories } from '../components/HomeFoodCategories';
 import { RestaurantFoodCard } from '../components/RestaurantFoodCard';
@@ -18,12 +19,10 @@ export function HomeScreen({ bottomContentInset = 0, onOpenMenu, onOpenProfile, 
   const [bannerWidth, setBannerWidth] = useState(0);
   const bannerRef=useRef<React.ComponentRef<typeof ScrollView>>(null);
   const popularRef = useRef<React.ComponentRef<typeof ScrollView>>(null), recommendedRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
-  const popularOffset = useRef(0), recommendedOffset = useRef(0);
   const section = (title: string, icon: string, ids: string[], testID: string) => {
     const rowRef = testID === 'home-popular-row' ? popularRef : recommendedRef;
-    const rowOffset = testID === 'home-popular-row' ? popularOffset : recommendedOffset;
     return <View key={testID}>
-    <View style={styles.headingRow}><Text style={styles.heading}>{icon} {title}</Text><View style={styles.headingActions}><TouchableOpacity onPress={() => { const next=Math.max(0,rowOffset.current+178);rowOffset.current=next;rowRef.current?.scrollTo({x:next,animated:true}); }} accessibilityRole="button" accessibilityLabel={`Scroll ${title} right`} style={styles.scrollButton}><Text style={styles.scrollButtonText}>›</Text></TouchableOpacity><TouchableOpacity onPress={() => onOpenSearch('', testID === 'home-popular-row' ? 'popular' : 'recommended')} accessibilityRole="button" accessibilityLabel={`View all ${title}`}><Text style={styles.viewAll}>View All →</Text></TouchableOpacity></View></View>
+    <View style={styles.headingRow}><Text style={styles.heading}>{icon} {title}</Text><View style={styles.headingActions}><TouchableOpacity onPress={() => onOpenSearch('', testID === 'home-popular-row' ? 'popular' : 'recommended')} accessibilityRole="button" accessibilityLabel={`View all ${title}`} style={styles.viewAllAction}><Text style={styles.viewAll}>View All</Text><Ionicons name="arrow-forward" size={14} color={theme.primary} /></TouchableOpacity></View></View>
     <ScrollView
       ref={rowRef}
       horizontal
@@ -35,7 +34,6 @@ export function HomeScreen({ bottomContentInset = 0, onOpenMenu, onOpenProfile, 
       accessibilityLabel={`${title}, horizontal list`}
       contentContainerStyle={styles.row}
       showsHorizontalScrollIndicator
-      onScroll={event=>{rowOffset.current=event.nativeEvent.contentOffset.x;}}
       scrollEventThrottle={16}
       keyboardShouldPersistTaps="handled"
     >
@@ -72,6 +70,6 @@ const styles = StyleSheet.create({
   banner: { marginHorizontal: 14, height: 166, borderRadius: 14, overflow: 'hidden', backgroundColor: '#351C0C' }, bannerSlide: { width: '100%', height: '100%' }, bannerImage: { width: '68%', height: '100%', position: 'absolute', right: 0 }, bannerCopy: { width: '55%', backgroundColor: 'rgba(53,28,12,0.75)', paddingLeft: 18, paddingTop: 19, height: '100%' },
   bannerTitle: { fontFamily: Platform.OS === 'android' ? 'serif' : 'Georgia', color: '#fff', fontSize: 27, fontWeight: '700', fontStyle: 'italic' }, bannerAccent: { fontFamily: Platform.OS === 'android' ? 'serif' : 'Georgia', color: '#FFD02F', fontSize: 29, fontWeight: '700', fontStyle: 'italic' }, orderButton: { alignSelf: 'flex-start', marginTop: 14, paddingHorizontal: 13, paddingVertical: 7, borderRadius: 22, backgroundColor: '#FFD02F' }, orderText: { color: '#241800', fontSize: 13, fontWeight: '600' },
   dots: { position: 'absolute', bottom: 7, left: '41%', flexDirection: 'row', alignItems: 'center', gap: 5 }, dot: { width: 5, height: 5, borderRadius: 3, borderWidth: 1, borderColor: '#fff' }, activeDot: { width: 17, height: 5, borderRadius: 4, backgroundColor: '#FFD02F' },
-  headingRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginHorizontal: 14, marginTop: 18, marginBottom: 10, gap: 8 }, headingActions: { flexDirection:'row', alignItems:'center', gap:8 }, scrollButton:{width:26,height:26,alignItems:'center',justifyContent:'center',borderWidth:1,borderColor:theme.border,borderRadius:13},scrollButtonText:{color:theme.primary,fontSize:22,lineHeight:24},heading: { flexShrink: 1, color: theme.text, fontSize: 20, fontWeight: '700' }, viewAll: { color: theme.primary, fontSize: 13, fontWeight: '600' },
+  headingRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginHorizontal: 14, marginTop: 18, marginBottom: 10, gap: 8 }, headingActions: { flexDirection:'row', alignItems:'center' }, heading: { flexShrink: 1, color: theme.text, fontSize: 20, fontWeight: '700' }, viewAllAction: { flexDirection: 'row', alignItems: 'center', gap: 4 }, viewAll: { color: theme.primary, fontSize: 13, fontWeight: '600' },
   row: { gap: 12, paddingHorizontal: 14, paddingBottom: 10, flexGrow: 0 }, cell: { width: 166, minWidth: 0 },
 });

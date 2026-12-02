@@ -53,7 +53,7 @@ export function ReorderScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: theme.background },
   header: { backgroundColor: theme.header, paddingHorizontal: 18, paddingVertical: 18, borderBottomWidth: 1, borderBottomColor: theme.border },
-  title: { color: theme.primary, fontSize: 24, fontWeight: '800' },
+  title: { color: theme.text, fontSize: 24, fontWeight: '800' },
   subtitle: { color: theme.muted, marginTop: 4, fontSize: 13 },
   content: { padding: 16, paddingBottom: 36 },
   notice: { color: theme.primary, fontSize: 13, marginBottom: 12 },

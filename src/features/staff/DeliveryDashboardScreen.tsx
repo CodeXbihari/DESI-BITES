@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useStaff } from './StaffContext';
 import { errorMessage, StaffBrand, StaffButton, StaffNotice, staffColors, staffStyles, StatusBadge } from './StaffUI';
 import { deliveryAction, deliveryCounts, deliveryStatusLabel } from './staffDemo';
 import type { DeliveryOrder } from './staffDemo';
+import { DeliveryRouteScreen } from './DeliveryRouteScreen';
 
 const tabs = [
   { key: 'home', label: 'Home', icon: 'home-outline' },
@@ -20,6 +21,7 @@ export function DeliveryDashboardScreen({ onLogout }: { onLogout: () => void }) 
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [routeOrderId, setRouteOrderId] = useState<string | null>(null);
   if (account?.role !== 'delivery') return null;
 
   const counts = deliveryCounts(orders);
@@ -31,6 +33,17 @@ export function DeliveryDashboardScreen({ onLogout }: { onLogout: () => void }) 
   ] as const;
   const history = tab === 'history';
   const visibleOrders = orders.filter(order => (order.status === 'delivered') === history);
+  const routeOrder = orders.find(order => order.id === routeOrderId && order.partnerId === account.id);
+
+  function openRoute(orderId: string) {
+    setError('');
+    setNotice('');
+    setRouteOrderId(orderId);
+  }
+
+  function closeRoute() {
+    setRouteOrderId(null);
+  }
 
   async function advance(order: DeliveryOrder) {
     if (pending) return;
@@ -82,7 +95,10 @@ export function DeliveryDashboardScreen({ onLogout }: { onLogout: () => void }) 
             <Text accessibilityRole="header" style={tab === 'home' ? staffStyles.sectionTitle : staffStyles.title}>{history ? 'Delivery history' : 'My Assigned Orders'}</Text>
             {error ? <StaffNotice message={error} error /> : null}
             {notice ? <StaffNotice message={notice} /> : null}
-            {visibleOrders.length ? visibleOrders.map(order => <OrderCard key={order.id} order={order} pending={pending} onAdvance={() => void advance(order)} />) : (
+            {visibleOrders.length ? visibleOrders.map(order => (
+              <OrderCard key={order.id} order={order} pending={pending}
+                onOpenRoute={() => openRoute(order.id)} onAdvance={() => void advance(order)} />
+            )) : (
               <View style={staffStyles.card}>
                 <Text style={staffStyles.sectionTitle}>{history ? 'No completed deliveries yet' : 'No orders assigned right now'}</Text>
                 <Text style={staffStyles.muted}>{history ? 'Delivered orders will appear here.' : 'Orders assigned to your account will appear here.'}</Text>
@@ -98,11 +114,22 @@ export function DeliveryDashboardScreen({ onLogout }: { onLogout: () => void }) 
           <Text style={styles.navText}>{item.label}</Text>
         </Pressable>)}
       </View>
+      {routeOrder && (
+        <Modal visible animationType="slide" onRequestClose={closeRoute}>
+          <DeliveryRouteScreen key={routeOrder.id} order={routeOrder} onBack={closeRoute}
+            onAdvance={() => void advance(routeOrder)} busy={pending !== null} error={error} notice={notice} />
+        </Modal>
+      )}
     </SafeAreaView>
   );
 }
 
-function OrderCard({ order, pending, onAdvance }: { order: DeliveryOrder; pending: string | null; onAdvance: () => void }) {
+function OrderCard({ order, pending, onAdvance, onOpenRoute }: {
+  order: DeliveryOrder;
+  pending: string | null;
+  onAdvance: () => void;
+  onOpenRoute: () => void;
+}) {
   const action = deliveryAction[order.status];
   return (
     <View style={staffStyles.card}>
@@ -122,6 +149,7 @@ function OrderCard({ order, pending, onAdvance }: { order: DeliveryOrder; pendin
         <Text style={staffStyles.label}>₹{order.total.toLocaleString('en-IN')} · {order.payment}</Text>
         {action ? <StaffButton primary label={action.label} onPress={onAdvance} busy={pending === order.id} disabled={pending !== null} /> : null}
       </View>
+      <StaffButton label="View delivery route" icon="navigate-outline" onPress={onOpenRoute} disabled={pending !== null} />
     </View>
   );
 }

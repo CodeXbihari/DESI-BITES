@@ -1,3 +1,5 @@
+import type { Coordinates } from '../maps/coordinates';
+
 export type StaffRole = 'admin' | 'delivery';
 export const STAFF_DEMO_ENABLED = typeof __DEV__ !== 'undefined' && __DEV__;
 export type StaffPath = '/login' | '/admin/dashboard' | '/admin/delivery' | '/delivery/dashboard';
@@ -28,6 +30,7 @@ export interface DeliveryOrder {
   customer: string;
   phone: string;
   address: string;
+  deliveryCoordinates?: Coordinates;
   items: { name: string; quantity: number }[];
   total: number;
   payment: 'UPI' | 'Card' | 'Cash';

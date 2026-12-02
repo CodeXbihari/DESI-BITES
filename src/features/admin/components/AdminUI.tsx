@@ -216,7 +216,7 @@ export function AdminToast({ message, bottomOffset = 12 }: { message: string | n
 }
 
 export function AdminDemoLabel() {
-  return <View style={styles.demoLabel}><View style={styles.demoDot} /><Text style={styles.demoLabelText}>DEMO DATA · LOCAL PREVIEW</Text></View>;
+  return <View style={styles.demoLabel}><View style={styles.demoDot} /><Text style={styles.demoLabelText}>DEV ADMIN DEMO · MOCK SESSION</Text></View>;
 }
 
 const styles = StyleSheet.create({

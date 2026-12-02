@@ -17,6 +17,12 @@
       "expo-asset",
       "expo-font",
       [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Allow Desi Bites to attach your current location to your delivery address when you ask."
+        }
+      ],
+      [
         "expo-splash-screen",
         {
           "backgroundColor": "#FF6B00"

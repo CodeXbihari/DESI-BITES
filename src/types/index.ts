@@ -1,3 +1,5 @@
+import type { Coordinates } from '../features/maps/coordinates';
+
 export type CategoryType = 
   | 'all'
   | 'groceries'
@@ -57,6 +59,8 @@ export interface Order {
   totalAmount: number;
   status: 'confirmed' | 'preparing' | 'on_the_way' | 'delivered';
   deliveryAddress: string;
+  deliveryCoordinates?: Coordinates;
+  fulfillment?: FulfillmentType;
   paymentMethod: string;
   estimatedDelivery: string;
 }

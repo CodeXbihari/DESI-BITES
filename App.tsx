@@ -24,6 +24,7 @@ import type { SearchMenuItem } from './src/data/searchMenuData';
 
 import { HomeScreen } from './src/screens/HomeScreen';
 import { OrdersScreen } from './src/screens/OrdersScreen';
+import { CustomerTrackingScreen } from './src/screens/CustomerTrackingScreen';
 import { ProfileScreen } from './src/screens/ProfileScreen';
 import { OnboardingScreen } from './src/screens/OnboardingScreen';
 import { LoginScreen } from './src/screens/LoginScreen';
@@ -31,6 +32,7 @@ import { OtpScreen } from './src/screens/OtpScreen';
 import { SearchResultsScreen } from './src/screens/SearchResultsScreen';
 import { ReorderScreen } from './src/screens/ReorderScreen';
 import { CheckoutScreen } from './src/screens/CheckoutScreen';
+import { RusticPaymentScreen } from './src/screens/RusticPaymentScreen';
 
 import { CartFloatingBar } from './src/components/CartFloatingBar';
 import { CartModal } from './src/components/CartModal';
@@ -49,6 +51,8 @@ export type RootStackParamList = {
   Main: undefined;
   SearchResults: { query?: string; collection?: 'popular' | 'recommended'; category?: SearchMenuItem['category'] } | undefined;
   Checkout: undefined;
+  CustomerTracking: { orderId: string };
+  Payment: { amount: number };
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -60,9 +64,10 @@ interface MainAppProps {
   onReplayOnboarding: () => void;
   onOpenSearch: (query: string, collection?: 'popular' | 'recommended', category?: SearchMenuItem['category']) => void;
   onCheckout: () => void;
+  onTrackOrder: (orderId: string) => void;
 }
 
-function MainApp({ onLogout, onReplayOnboarding, onOpenSearch, onCheckout }: MainAppProps) {
+function MainApp({ onLogout, onReplayOnboarding, onOpenSearch, onCheckout, onTrackOrder }: MainAppProps) {
   const insets = useSafeAreaInsets();
   const [currentTab, setCurrentTab] = useState<Tab>('home');
   const [cartBottomSpace, setCartBottomSpace] = useState(0);
@@ -71,8 +76,9 @@ function MainApp({ onLogout, onReplayOnboarding, onOpenSearch, onCheckout }: Mai
   const isHome = currentTab === 'home';
   const isProfile = currentTab === 'profile';
   const usesLoginPalette = isHome || isProfile;
-  const activeTabColor = usesLoginPalette ? homeTheme.primary : colors.primary;
-  const inactiveTabColor = usesLoginPalette ? homeTheme.muted : colors.textMuted;
+  const usesThemedTabBar = usesLoginPalette || currentTab === 'orders' || currentTab === 'reorder';
+  const activeTabColor = usesThemedTabBar ? homeTheme.primary : colors.primary;
+  const inactiveTabColor = usesThemedTabBar ? homeTheme.muted : colors.textMuted;
 
   // The tab bar already sits outside the screen container. Reserve only the
   // part of the cart's measured height and bottom offset that covers Home.
@@ -94,7 +100,7 @@ function MainApp({ onLogout, onReplayOnboarding, onOpenSearch, onCheckout }: Mai
             onOpenProfile={() => setCurrentTab('profile')}
           />
         )}
-        {currentTab === 'orders' && <OrdersScreen />}
+        {currentTab === 'orders' && <OrdersScreen onTrackOrder={onTrackOrder} />}
         {currentTab === 'reorder' && <ReorderScreen />}
         {currentTab === 'profile' && (
           <ProfileScreen
@@ -112,7 +118,7 @@ function MainApp({ onLogout, onReplayOnboarding, onOpenSearch, onCheckout }: Mai
 
       {/* Bottom Tab Bar */}
       <View
-        style={[styles.tabBar, usesLoginPalette && styles.homeTabBar, { height: 56 + insets.bottom, paddingBottom: insets.bottom }]}
+        style={[styles.tabBar, usesThemedTabBar && styles.homeTabBar, { height: 56 + insets.bottom, paddingBottom: insets.bottom }]}
         onLayout={({ nativeEvent: { layout } }) => setTabBarHeight(layout.height)}
       >
         <TouchableOpacity
@@ -128,9 +134,9 @@ function MainApp({ onLogout, onReplayOnboarding, onOpenSearch, onCheckout }: Mai
           <Text
             style={[
               styles.tabLabel,
-              usesLoginPalette && styles.homeTabLabel,
+              usesThemedTabBar && styles.homeTabLabel,
               currentTab === 'home' && styles.tabLabelActive,
-              currentTab === 'home' && usesLoginPalette && styles.homeTabLabelActive,
+              currentTab === 'home' && usesThemedTabBar && styles.homeTabLabelActive,
             ]}
           >
             Home
@@ -153,9 +159,9 @@ function MainApp({ onLogout, onReplayOnboarding, onOpenSearch, onCheckout }: Mai
           <Text
             style={[
               styles.tabLabel,
-              usesLoginPalette && styles.homeTabLabel,
+              usesThemedTabBar && styles.homeTabLabel,
               currentTab === 'orders' && styles.tabLabelActive,
-              currentTab === 'orders' && usesLoginPalette && styles.homeTabLabelActive,
+              currentTab === 'orders' && usesThemedTabBar && styles.homeTabLabelActive,
             ]}
           >
             Orders
@@ -171,9 +177,9 @@ function MainApp({ onLogout, onReplayOnboarding, onOpenSearch, onCheckout }: Mai
           <Text
             style={[
               styles.tabLabel,
-              usesLoginPalette && styles.homeTabLabel,
+              usesThemedTabBar && styles.homeTabLabel,
               currentTab === 'reorder' && styles.tabLabelActive,
-              currentTab === 'reorder' && usesLoginPalette && styles.homeTabLabelActive,
+              currentTab === 'reorder' && usesThemedTabBar && styles.homeTabLabelActive,
             ]}
           >
             Reorder
@@ -193,9 +199,9 @@ function MainApp({ onLogout, onReplayOnboarding, onOpenSearch, onCheckout }: Mai
           <Text
             style={[
               styles.tabLabel,
-              usesLoginPalette && styles.homeTabLabel,
+              usesThemedTabBar && styles.homeTabLabel,
               currentTab === 'profile' && styles.tabLabelActive,
-              currentTab === 'profile' && usesLoginPalette && styles.homeTabLabelActive,
+              currentTab === 'profile' && usesThemedTabBar && styles.homeTabLabelActive,
             ]}
           >
             Profile
@@ -229,7 +235,7 @@ function SplashScreen() {
 // ── ROOT STACK NAVIGATOR ──
 function RootNavigator({ initialRoute, onOnboardingChange }: { initialRoute: 'Onboarding' | 'Login'; onOnboardingChange: (completed: boolean) => void }) {
   const { user, logout } = useAuth();
-  const { setIsCartOpen } = useApp();
+  const { setIsCartOpen, orders, activeOrder, placeOrder } = useApp();
   return (
     <Stack.Navigator
       initialRouteName={user ? 'Main' : initialRoute}
@@ -286,6 +292,7 @@ function RootNavigator({ initialRoute, onOnboardingChange }: { initialRoute: 'On
         {({ navigation }: NativeStackScreenProps<RootStackParamList, 'Main'>) => (
           <MainApp
             onCheckout={() => navigation.navigate('Checkout')}
+            onTrackOrder={orderId => navigation.navigate('CustomerTracking', { orderId })}
             onLogout={() => {
               void logout().catch(error => Alert.alert('Sign out failed', authErrorMessage(error)));
             }}
@@ -312,8 +319,38 @@ function RootNavigator({ initialRoute, onOnboardingChange }: { initialRoute: 'On
       <Stack.Screen name="Checkout">
         {({ navigation }: NativeStackScreenProps<RootStackParamList, 'Checkout'>) => (
           <CheckoutScreen
+            onProceedToPayment={amount => navigation.navigate('Payment', { amount })}
             onBack={() => {
               navigation.goBack();
+            }}
+          />
+        )}
+      </Stack.Screen>
+
+      <Stack.Screen name="CustomerTracking">
+        {({ navigation, route }: NativeStackScreenProps<RootStackParamList, 'CustomerTracking'>) => (
+          <CustomerTrackingScreen
+            order={orders.find(order => order.id === route.params.orderId)
+              ?? (activeOrder?.id === route.params.orderId ? activeOrder : undefined)}
+            onBack={() => navigation.goBack()}
+          />
+        )}
+      </Stack.Screen>
+
+      <Stack.Screen name="Payment">
+        {({ navigation, route }: NativeStackScreenProps<RootStackParamList, 'Payment'>) => (
+          <RusticPaymentScreen
+            amount={route.params.amount}
+            onBack={() => navigation.goBack()}
+            onPaymentSuccess={paymentMethod => {
+              const order = placeOrder(paymentMethod);
+              navigation.reset({
+                index: 1,
+                routes: [
+                  { name: 'Main' },
+                  { name: 'CustomerTracking', params: { orderId: order.id } },
+                ],
+              });
             }}
           />
         )}

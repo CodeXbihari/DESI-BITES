@@ -16,10 +16,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import {
-  OTP_HEADER_IMAGE,
   OTP_BOTTOM_IMAGE,
 } from '../data/otpData';
-import { LOGIN_THEME } from '../data/loginData';
+import { LOGIN_HERO_IMAGE, LOGIN_THEME } from '../data/loginData';
 
 import { useAuth } from '../context/AuthContext';
 import { authErrorMessage, OTP_LENGTH } from '../services/authValidation';
@@ -102,19 +101,13 @@ export const OtpScreen: React.FC<OtpScreenProps> = ({
           bounces={false}
           keyboardShouldPersistTaps="handled"
         >
-          {/* ── 1. HEADER SECTION (AUTHENTIC CRIMSON PALACE ARTWORK) ── */}
+          {/* ── 1. HEADER SECTION (SHARED LOGIN HERO ARTWORK) ── */}
           <View style={styles.headerContainer}>
-            {/* The artwork contains the palace, curved gold border, typography & divider */}
             <Image
-              source={{ uri: OTP_HEADER_IMAGE }}
+              source={{ uri: LOGIN_HERO_IMAGE }}
               style={styles.headerBgImage}
               resizeMode="cover"
             />
-
-            {/* The reference image contains a four-digit instruction; replace only that label. */}
-            <View pointerEvents="none" style={styles.codeInstruction}>
-              <Text style={styles.codeInstructionText}>Enter the 6-digit code sent to you</Text>
-            </View>
             {/* Transparent Touch Overlays */}
             <SafeAreaView edges={['top']} style={styles.headerSafeArea}>
               <View style={styles.topNavRow}>
@@ -139,6 +132,11 @@ export const OtpScreen: React.FC<OtpScreenProps> = ({
 
           {/* ── 2. MAIN PARCHMENT SECTION WITH INTERACTIVE OTP INPUTS ── */}
           <View style={styles.parchmentBody}>
+            <Text accessibilityRole="header" style={styles.verifyTitle}>Verify Code</Text>
+            <View style={styles.codeInstruction}>
+              <Text style={styles.codeInstructionText}>Enter the 6-digit code sent to you</Text>
+            </View>
+
             {/* Error Message Notice if any */}
             {errorMessage ? (
               <View style={styles.errorBanner}>
@@ -298,18 +296,25 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 0,
     left: 0,
+    transform: [{ translateY: 20}],
+  },
+  verifyTitle: {
+    color: LOGIN_THEME.darkBrownText,
+    fontSize: 28,
+    fontWeight: '700',
+    fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
+    textAlign: 'center',
+    marginBottom: 12,
   },
   codeInstruction: {
-    position: 'absolute',
-    top: '64%',
-    left: 0,
     width: '100%',
-    paddingHorizontal: 24,
-    minHeight: 30,
-    paddingVertical: 5,
+    paddingHorizontal: 16,
+    minHeight: 40,
+    paddingVertical: 8,
     backgroundColor: LOGIN_THEME.buttonMaroon,
-    borderRadius: 4,
+    borderRadius: 8,
     justifyContent: 'center',
+    marginBottom: 20,
   },
   codeInstructionText: {
     color: LOGIN_THEME.parchmentBg,
@@ -323,8 +328,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingTop: Platform.OS === 'android' ? 12 : 6,
+    paddingHorizontal: 8,
+    paddingTop: 0,
   },
   backButtonTouch: {
     padding: 8,

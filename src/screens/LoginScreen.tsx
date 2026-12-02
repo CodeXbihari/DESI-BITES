@@ -235,7 +235,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
               </View>
             )}
 
-            {(errorMessage || setupError) ? (
+            {(errorMessage || (!isDeliveryLogin && setupError)) ? (
               <Text accessibilityRole="alert" style={{ color: LOGIN_THEME.deepMaroon, marginBottom: 12 }}>{errorMessage || setupError}</Text>
             ) : null}
             <Text style={[styles.termsText, { marginBottom: 12 }]}>

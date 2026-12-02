@@ -15,6 +15,19 @@ test('demo OTP creates an authenticated mock user', async () => {
   });
 });
 
+test('Admin demo OTP is restricted to the configured development test phone', async () => {
+  const adminDemo = { enabled: true, phoneNumber: '+917644940067', otp: '022007' };
+  assert.deepEqual(await verifyMockOtp('+917644940067', '022007', '', adminDemo), {
+    uid: 'mock-admin-demo-917644940067',
+    phoneNumber: '+917644940067',
+    displayName: 'Admin Demo',
+    isAdminDemo: true,
+  });
+  await assert.rejects(verifyMockOtp('+919876543210', '022007', '', adminDemo), /Incorrect demo code/);
+  await assert.rejects(verifyMockOtp('+917644940067', '123123', '', adminDemo), /Incorrect Admin demo code/);
+  await assert.rejects(verifyMockOtp('+917644940067', '022007', '', { ...adminDemo, enabled: false }), /Incorrect demo code/);
+});
+
 test('incorrect demo OTP is rejected', async () => {
   await assert.rejects(
     verifyMockOtp('+919876543210', '111111', ''),

@@ -28,3 +28,9 @@ Thumbs.db
 !.env.example
 google-services.json
 GoogleService-Info.plist
+
+# App-specific Mappls SDK configuration and license files
+*.a.conf
+*.a.olf
+*.i.conf
+*.i.olf

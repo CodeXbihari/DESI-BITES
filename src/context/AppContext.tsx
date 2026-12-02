@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useMemo } from 'react';
 import { Product, CartProduct, CartItem, Order, CategoryType, DeliveryAddress, FulfillmentType } from '../types';
 import { addCartItem, setCartQuantity, calculateCartEstimate, normalizeCoupon } from '../services/cart';
 import { PRODUCTS, INITIAL_ADDRESSES } from '../data/mockData';
+import type { Coordinates } from '../features/maps/coordinates';
 
 interface AppContextType {
   products: Product[];
@@ -33,6 +34,8 @@ interface AppContextType {
   setFulfillment: (value: FulfillmentType) => void;
   deliveryAddressDraft: string;
   setDeliveryAddressDraft: (value: string) => void;
+  deliveryCoordinates: Coordinates | undefined;
+  setDeliveryCoordinates: (point: Coordinates | undefined) => void;
 
   // Delivery & Address
   addresses: DeliveryAddress[];
@@ -63,7 +66,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [searchQuery, setSearchQuery] = useState('');
   const [cart, setCart] = useState<CartItem[]>([]);
   const [fulfillment, setFulfillment] = useState<FulfillmentType>('delivery');
-  const [deliveryAddressDraft, setDeliveryAddressDraft] = useState('');
+  const [deliveryAddressDraft, setAddressText] = useState('');
+  const [deliveryCoordinates, setDeliveryCoordinates] = useState<Coordinates>();
+  const setDeliveryAddressDraft = (value: string) => {
+    setAddressText(value);
+    setDeliveryCoordinates(undefined);
+  };
   const [favorites, setFavorites] = useState<string[]>([]);
   const [addresses, setAddresses] = useState<DeliveryAddress[]>(INITIAL_ADDRESSES);
   const [selectedAddress, setSelectedAddress] = useState<DeliveryAddress>(INITIAL_ADDRESSES[0]);
@@ -118,7 +126,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       items: [...cart],
       totalAmount: finalTotal,
       status: 'confirmed',
-      deliveryAddress: `${selectedAddress.addressLine}, ${selectedAddress.area}`,
+      fulfillment,
+      deliveryAddress: fulfillment === 'pickup' ? '' : deliveryAddressDraft.trim()
+        || `${selectedAddress.addressLine}, ${selectedAddress.area}`,
+      deliveryCoordinates: fulfillment === 'delivery' ? deliveryCoordinates : undefined,
       paymentMethod,
       estimatedDelivery: '15 - 20 mins',
     };
@@ -157,6 +168,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setFulfillment,
         deliveryAddressDraft,
         setDeliveryAddressDraft,
+        deliveryCoordinates,
+        setDeliveryCoordinates,
         favorites,
         toggleFavorite,
         addresses,
