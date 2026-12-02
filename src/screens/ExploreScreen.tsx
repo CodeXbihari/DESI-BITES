@@ -8,21 +8,20 @@ import {
   FlatList,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { CATEGORIES } from '../data/mockData';
-import { ProductCard } from '../components/ProductCard';
-import { useApp } from '../context/AppContext';
+import { RestaurantFoodCard } from '../components/RestaurantFoodCard';
+import { useCustomerMenu } from '../context/CustomerMenuContext';
 import { colors } from '../theme/colors';
 
 export const ExploreScreen: React.FC = () => {
-  const { products, activeCategory, setActiveCategory } = useApp();
-  const [filterBestseller, setFilterBestseller] = useState(false);
+  const { items, loading, error, retry } = useCustomerMenu();
+  const [activeCategory, setActiveCategory] = useState('all');
   const [filterUnder200, setFilterUnder200] = useState(false);
+  const categories = [...new Set(items.map(item => item.category))];
 
-  const filtered = products.filter(p => {
+  const filtered = items.filter(p => {
     const matchesCat = activeCategory === 'all' || p.category === activeCategory;
-    const matchesBestseller = !filterBestseller || p.isBestseller;
     const matchesPrice = !filterUnder200 || p.price <= 200;
-    return matchesCat && matchesBestseller && matchesPrice;
+    return matchesCat && matchesPrice;
   });
 
   return (
@@ -36,24 +35,24 @@ export const ExploreScreen: React.FC = () => {
       {/* Category Icons Row */}
       <View style={styles.catGrid}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.catList}>
-          {CATEGORIES.map(cat => {
-            const isSelected = activeCategory === cat.id;
+          {['all', ...categories].map(category => {
+            const isSelected = activeCategory === category;
             return (
               <TouchableOpacity
-                key={cat.id}
+                key={category}
                 style={[styles.catCard, isSelected && styles.catCardSelected]}
-                onPress={() => setActiveCategory(cat.id)}
+                onPress={() => setActiveCategory(category)}
                 activeOpacity={0.7}
               >
                 <View style={[styles.iconWrap, isSelected && styles.iconWrapSelected]}>
                   <Ionicons
-                    name={cat.icon as any}
+                    name={category === 'all' ? 'grid' : 'restaurant'}
                     size={20}
                     color={isSelected ? '#FFFFFF' : colors.primary}
                   />
                 </View>
                 <Text style={[styles.catName, isSelected && styles.catNameSelected]} numberOfLines={1}>
-                  {cat.label}
+                  {category === 'all' ? 'All' : category}
                 </Text>
               </TouchableOpacity>
             );
@@ -63,20 +62,6 @@ export const ExploreScreen: React.FC = () => {
 
       {/* Filter Badges */}
       <View style={styles.filtersRow}>
-        <TouchableOpacity
-          style={[styles.filterChip, filterBestseller && styles.filterChipActive]}
-          onPress={() => setFilterBestseller(!filterBestseller)}
-        >
-          <Ionicons
-            name="flame"
-            size={14}
-            color={filterBestseller ? '#FFFFFF' : colors.textMuted}
-          />
-          <Text style={[styles.filterChipText, filterBestseller && styles.filterChipTextActive]}>
-            Bestsellers
-          </Text>
-        </TouchableOpacity>
-
         <TouchableOpacity
           style={[styles.filterChip, filterUnder200 && styles.filterChipActive]}
           onPress={() => setFilterUnder200(!filterUnder200)}
@@ -91,11 +76,10 @@ export const ExploreScreen: React.FC = () => {
           </Text>
         </TouchableOpacity>
 
-        {(filterBestseller || filterUnder200) && (
+        {filterUnder200 && (
           <TouchableOpacity
             style={styles.clearFilters}
             onPress={() => {
-              setFilterBestseller(false);
               setFilterUnder200(false);
             }}
           >
@@ -112,16 +96,10 @@ export const ExploreScreen: React.FC = () => {
         columnWrapperStyle={styles.columnWrapper}
         contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}
-        renderItem={({ item }) => (
-          <View style={styles.cardWrapper}>
-            <ProductCard product={item} />
-          </View>
-        )}
+        renderItem={({ item }) => <View style={styles.cardWrapper}><RestaurantFoodCard item={item} /></View>}
         ListEmptyComponent={
           <View style={styles.emptyContainer}>
-            <Ionicons name="filter-outline" size={48} color={colors.textLight} />
-            <Text style={styles.emptyTitle}>No matching items</Text>
-            <Text style={styles.emptySub}>Try removing some filters</Text>
+            {loading || error ? <><Text style={styles.emptyTitle}>{loading ? 'Loading menu…' : error}</Text>{error ? <TouchableOpacity onPress={retry}><Text style={styles.emptySub}>Retry</Text></TouchableOpacity> : null}</> : <><Ionicons name="filter-outline" size={48} color={colors.textLight} /><Text style={styles.emptyTitle}>No matching items</Text><Text style={styles.emptySub}>Try removing some filters</Text></>}
           </View>
         }
       />

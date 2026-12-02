@@ -1,25 +1,54 @@
 const fs = require('fs');
+const plist = require('@expo/plist').default;
 
 module.exports = ({ config }) => {
   const target = process.env.DESII_BUILD_TARGET;
-  const releaseBuild = process.env.NODE_ENV === 'production'
-    || target === 'production' || target === 'web-production';
-  if (releaseBuild) {
-    // Expo inlines EXPO_PUBLIC_* values into the JavaScript bundle. Strip the
-    // local mock credential before Metro reads env values for a release export.
-    process.env.EXPO_PUBLIC_ADMIN_DEMO_ENABLED = '0';
-    delete process.env.EXPO_PUBLIC_ADMIN_DEMO_PHONE;
-    delete process.env.EXPO_PUBLIC_ADMIN_DEMO_OTP;
-    if (process.env.EXPO_PUBLIC_AUTH_MODE === 'mock') process.env.EXPO_PUBLIC_AUTH_MODE = 'firebase';
-    if (process.env.EXPO_PUBLIC_ADMIN_PREVIEW === '1') {
-      throw new Error('Production builds cannot include the Admin preview.');
-    }
-    throw new Error('Production builds are blocked: this main app still creates orders from local state instead of a verified production backend.');
+  if (target && !['stage1', 'production', 'web-production'].includes(target)) throw new Error('Unknown DESII_BUILD_TARGET.');
+  const stage1 = target === 'stage1';
+  const production = target === 'production';
+  const webProduction = target === 'web-production';
+  if ((production || webProduction) && process.env.EXPO_PUBLIC_DESII_BACKEND === 'supabase') {
+    throw new Error('Supabase backend is available for local preview only until the migration is verified.');
+  }
+  const iosProduction = production && process.env.EAS_BUILD_PLATFORM === 'ios';
+  if (stage1 && (process.env.EXPO_PUBLIC_AUTH_MODE === 'mock' || process.env.EXPO_PUBLIC_ADMIN_PREVIEW === '1')) {
+    throw new Error('Stage 1 cannot use mock authentication or the admin preview.');
   }
   const androidConfig = process.env.GOOGLE_SERVICES_JSON || './google-services.json';
   const iosConfig = process.env.GOOGLE_SERVICE_INFO_PLIST || './GoogleService-Info.plist';
   const hasAndroid = fs.existsSync(androidConfig);
   const hasIos = fs.existsSync(iosConfig);
+  const androidApiKey = process.env.EXPO_PUBLIC_GOOGLE_MAPS_ANDROID_API_KEY;
+  if (production || webProduction) {
+    if (!process.env.EXPO_PUBLIC_DESII_SHOP_ID || process.env.EXPO_PUBLIC_DESII_SHOP_ID === 'demo-desi-bites') throw new Error('Production builds require the owner-provisioned EXPO_PUBLIC_DESII_SHOP_ID.');
+  }
+  if (webProduction) {
+    const requiredWebConfig = ['EXPO_PUBLIC_FIREBASE_API_KEY', 'EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN', 'EXPO_PUBLIC_FIREBASE_APP_ID', 'EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID', 'EXPO_PUBLIC_FIREBASE_APPCHECK_SITE_KEY', 'EXPO_PUBLIC_FIREBASE_VAPID_KEY', 'EXPO_PUBLIC_GOOGLE_MAPS_WEB_API_KEY'];
+    const missing = requiredWebConfig.filter(name => !process.env[name]);
+    if (missing.length) throw new Error(`Production builds require configured public web values: ${missing.join(', ')}.`);
+    if (process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID !== 'desi-bytes-dbc89') throw new Error('Production web builds require EXPO_PUBLIC_FIREBASE_PROJECT_ID=desi-bytes-dbc89.');
+  }
+  if (iosProduction) {
+    if (!hasIos) throw new Error('Production iOS builds require the registered GoogleService-Info.plist file.');
+    const nativeFirebase = plist.parse(fs.readFileSync(iosConfig, 'utf8'));
+    if (nativeFirebase.PROJECT_ID !== 'desi-bytes-dbc89'
+      || nativeFirebase.BUNDLE_ID !== config.ios?.bundleIdentifier
+      || typeof nativeFirebase.GOOGLE_APP_ID !== 'string' || !nativeFirebase.GOOGLE_APP_ID.trim()) {
+      throw new Error('GoogleService-Info.plist must match the production Firebase project and iOS bundle identifier.');
+    }
+  }
+  if (production && !iosProduction) {
+    if (!hasAndroid) throw new Error('Production Android builds require the registered google-services.json file.');
+    const nativeFirebase = JSON.parse(fs.readFileSync(androidConfig, 'utf8'));
+    if (nativeFirebase.project_info?.project_id !== 'desi-bytes-dbc89') throw new Error('google-services.json must belong to the configured Desi Bytes production project.');
+    if (!process.env.EXPO_PUBLIC_GOOGLE_MAPS_ANDROID_API_KEY) throw new Error('Production Android builds require a restricted Google Maps Android key.');
+  }
+  if ((production || webProduction) && (process.env.EXPO_PUBLIC_AUTH_MODE === 'mock' || process.env.EXPO_PUBLIC_ADMIN_PREVIEW === '1')) {
+    throw new Error('Production builds cannot include mock authentication or the Admin preview.');
+  }
+  if (production || webProduction) {
+    throw new Error('Production release is blocked until the Supabase migration acceptance checks pass.');
+  }
   return {
     ...config,
     ios: {
@@ -32,19 +61,39 @@ module.exports = ({ config }) => {
         },
       } : {}),
     },
-    android: { ...config.android, ...(hasAndroid ? { googleServicesFile: androidConfig } : {}) },
+    android: {
+      ...config.android,
+      ...(hasAndroid ? { permissions: [...new Set([...(config.android?.permissions || []), 'POST_NOTIFICATIONS'])] } : {}),
+      ...(hasAndroid ? { googleServicesFile: androidConfig } : {}),
+      ...(androidApiKey ? { config: { ...config.android?.config, googleMaps: { ...config.android?.config?.googleMaps, apiKey: androidApiKey } } } : {}),
+    },
     plugins: [
+      './plugins/withAndroidSplashCompatibility.cjs',
       ...(config.plugins || []),
       ...((hasAndroid || hasIos) ? [
         '@react-native-firebase/app',
         '@react-native-firebase/auth',
+        '@react-native-firebase/app-check',
+        '@react-native-firebase/messaging',
       ] : []),
       ['expo-build-properties', {
-        android: {
-          kotlinVersion: '2.4.20',
-          extraMavenRepos: ['https://maven.mappls.com/repository/mappls/'],
-        },
+        android: { kotlinVersion: '2.4.20',
+          // WorkManager and Notifee instantiate their Room databases by reflection.
+          extraProguardRules: [
+            '-keep class androidx.work.impl.WorkDatabase { public <init>(); }',
+            '-keep class androidx.work.impl.WorkDatabase_Impl { public <init>(); }',
+            '-keep class app.notifee.core.database.NotifeeCoreDatabase { public <init>(); }',
+            '-keep class app.notifee.core.database.NotifeeCoreDatabase_Impl { public <init>(); }',
+          ].join('\n'),
+          ...(process.env.EXPO_PUBLIC_MAPPLS_ANDROID_ENABLED === '1' ? { extraMavenRepos: ['https://maven.mappls.com/repository/mappls/'] } : {}) },
         ios: { useFrameworks: 'dynamic' },
+      }],
+      './plugins/withStage1Android.cjs',
+      ['expo-location', {
+        locationWhenInUsePermission: 'Share your location with the shop or delivery customer only during an active order.',
+        isAndroidBackgroundLocationEnabled: process.env.EXPO_PUBLIC_DESII_BACKGROUND_TRACKING_ENABLED === '1',
+        isAndroidForegroundServiceEnabled: process.env.EXPO_PUBLIC_DESII_BACKGROUND_TRACKING_ENABLED === '1',
+        isIosBackgroundLocationEnabled: false,
       }],
     ],
   };

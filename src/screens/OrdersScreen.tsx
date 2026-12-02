@@ -1,98 +1,66 @@
 import React from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useApp } from '../context/AppContext';
+import { useCustomerOrders } from '../context/CustomerOrdersContext';
 import { colors } from '../theme/colors';
 import { homeTheme } from '../theme/homeTheme';
 
-export const OrdersScreen: React.FC<{ onTrackOrder: (orderId: string) => void }> = ({ onTrackOrder }) => {
-  const { orders, activeOrder } = useApp();
+const closedStatuses = new Set(['completed', 'rejected', 'cancelled']);
+const displayStatus = (status: string) => status.replaceAll('_', ' ').replace(/^./, letter => letter.toUpperCase());
 
-  return (
-    <View style={styles.container}>
-      <View style={styles.header}>
-        <Text style={styles.title}>Your Orders</Text>
-        <Text style={styles.subtitle}>View order status and receipt history</Text>
-      </View>
-
-      <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
-        {/* Active Order Card */}
-        {activeOrder && activeOrder.status !== 'delivered' && (
-          <View style={styles.activeOrderCard}>
-            <View style={styles.activeHeader}>
-              <View style={styles.pulsingBadge}>
-                <View style={styles.dot} />
-                <Text style={styles.activeBadgeText}>ACTIVE ORDER</Text>
-              </View>
-            </View>
-
-            <Text style={styles.activeOrderId}>{activeOrder.id}</Text>
-            <Text style={styles.activeSummary}>
-              {activeOrder.items.length} items • ₹{activeOrder.totalAmount}
-            </Text>
-
-            <TouchableOpacity
-              style={styles.trackBtn}
-              activeOpacity={0.8}
-              onPress={() => onTrackOrder(activeOrder.id)}
-            >
-              <Text style={styles.trackBtnText}>Track Delivery Status</Text>
-              <Ionicons name="arrow-forward" size={16} color="#FFFFFF" />
-            </TouchableOpacity>
-          </View>
-        )}
-
-        {/* Previous Orders Header */}
-        <Text style={styles.sectionTitle}>
-          {orders.length === 0 ? 'No Past Orders' : 'Past Deliveries'}
-        </Text>
-
-        {orders.length === 0 ? (
-          <View style={styles.emptyState}>
-            <Ionicons name="receipt-outline" size={56} color={homeTheme.muted} />
-            <Text style={styles.emptyTitle}>No orders yet</Text>
-            <Text style={styles.emptySub}>
-              Your placed orders and invoices will show up right here.
-            </Text>
-          </View>
-        ) : (
-          orders.map((order) => (
-            <View key={order.id} style={styles.orderCard}>
-              <View style={styles.orderCardTop}>
-                <View>
-                  <Text style={styles.orderId}>{order.id}</Text>
-                  <Text style={styles.orderDate}>Ordered on {order.date}</Text>
-                </View>
-                <View style={styles.statusPill}>
-                  <Text style={styles.statusText}>{order.status.toUpperCase()}</Text>
-                </View>
-              </View>
-
-              <View style={styles.itemsSummary}>
-                {order.items.map((item) => (
-                  <Text key={item.product.id} style={styles.itemLine}>
-                    • {item.quantity}x {item.product.name}
-                  </Text>
-                ))}
-              </View>
-
-              <View style={styles.orderFooter}>
-                <Text style={styles.totalLabel}>
-                  Total Paid: <Text style={styles.totalPrice}>₹{order.totalAmount}</Text>
-                </Text>
-                <TouchableOpacity
-                  style={styles.reorderBtn}
-                  onPress={() => onTrackOrder(order.id)}
-                >
-                  <Text style={styles.reorderText}>View Tracking</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-          ))
-        )}
-      </ScrollView>
+export const OrdersScreen: React.FC<{ onOpenOrder?: (id: string) => void; onBack?: () => void }> = ({ onOpenOrder, onBack }) => {
+  const orders = useCustomerOrders();
+  const activeOrder = orders.orders.find(order => !closedStatuses.has(order.data.status));
+  return <View style={styles.container}>
+    <View style={styles.header}>
+      {onBack && <TouchableOpacity accessibilityRole="button" onPress={onBack}><Text>Back</Text></TouchableOpacity>}
+      <Text style={styles.title}>Your Orders</Text>
+      <Text style={styles.subtitle}>View order status and receipt history</Text>
     </View>
-  );
+    <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      {orders.loading && <Text>Loading orders…</Text>}
+      {!!orders.error && <View><Text accessibilityRole="alert">{orders.error}</Text>
+        {orders.enabled && <TouchableOpacity accessibilityRole="button" onPress={() => { void orders.history(); }}><Text>Retry orders</Text></TouchableOpacity>}</View>}
+      {!orders.loading && !orders.error && !orders.orders.length && <View style={styles.emptyState}>
+        <Ionicons name="receipt-outline" size={56} color={homeTheme.muted} />
+        <Text style={styles.emptyTitle}>No orders yet</Text>
+        <Text style={styles.emptySub}>Your orders and receipts will appear here.</Text>
+      </View>}
+      {activeOrder && onOpenOrder && <View style={styles.activeOrderCard}>
+        <View style={styles.activeHeader}>
+          <View style={styles.pulsingBadge}><View style={styles.dot} /><Text style={styles.activeBadgeText}>ACTIVE ORDER</Text></View>
+        </View>
+        <Text style={styles.activeOrderId}>{activeOrder.id}</Text>
+        <Text style={styles.activeSummary}>{displayStatus(activeOrder.data.status)} · ₹{(activeOrder.data.totalPaise / 100).toFixed(2)}</Text>
+        <TouchableOpacity accessibilityRole="button" onPress={() => onOpenOrder(activeOrder.id)} style={styles.trackBtn}>
+          <Text style={styles.trackBtnText}>Track order</Text><Ionicons name="arrow-forward" size={16} color="#FFFFFF" />
+        </TouchableOpacity>
+      </View>}
+      {orders.orders.length > 0 && <Text style={styles.sectionTitle}>Order history</Text>}
+      {orders.orders.map(order => <View key={order.id} style={styles.orderCard}>
+        <View style={styles.orderCardTop}>
+          <View style={{ flex: 1 }}><Text style={styles.orderId}>{order.id}</Text>
+            <Text style={styles.orderDate}>{new Date(order.data.createdAt.seconds * 1000).toLocaleString()}</Text></View>
+          <View style={styles.statusPill}><Text style={styles.statusText}>{displayStatus(order.data.status)}</Text></View>
+        </View>
+        <View style={styles.itemsSummary}>
+          <Text style={styles.itemLine}>{displayStatus(order.data.fulfillment)}{order.data.delivery ? ` · ${displayStatus(order.data.delivery.status)}` : ''}</Text>
+          {order.data.items.map(item => <Text style={styles.itemLine} key={item.menuItemId}>{item.quantity} × {item.nameSnapshot}</Text>)}
+        </View>
+        <View style={styles.orderFooter}>
+          <View><Text style={styles.totalLabel}>Total <Text style={styles.totalPrice}>₹{(order.data.totalPaise / 100).toFixed(2)}</Text></Text>
+            <Text style={styles.orderDate}>Payment: {order.data.payment.method === 'cash_on_delivery'
+              ? order.data.payment.status === 'paid' ? 'Cash collected' : 'Cash due at delivery'
+              : displayStatus(order.data.payment.status)}</Text></View>
+          {onOpenOrder && <TouchableOpacity accessibilityRole="button" style={styles.reorderBtn} onPress={() => onOpenOrder(order.id)}>
+            <Text style={styles.reorderText}>View order details</Text>
+          </TouchableOpacity>}
+        </View>
+      </View>)}
+      {orders.enabled && <TouchableOpacity accessibilityRole="button" disabled={orders.loading} onPress={() => { void orders.history(); }}><Text>Refresh orders</Text></TouchableOpacity>}
+      {orders.more && <TouchableOpacity accessibilityRole="button" disabled={orders.loading} onPress={() => { void orders.history(true); }}><Text>Load more orders</Text></TouchableOpacity>}
+    </ScrollView>
+  </View>;
 };
 
 const styles = StyleSheet.create({
@@ -111,11 +79,11 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 20,
     fontWeight: '800',
-    color: homeTheme.text,
+    color: colors.text,
   },
   subtitle: {
     fontSize: 12,
-    color: homeTheme.muted,
+    color: colors.textMuted,
     marginTop: 2,
   },
   content: {
@@ -188,7 +156,7 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 15,
     fontWeight: '700',
-    color: homeTheme.text,
+    color: colors.text,
     marginBottom: 12,
   },
   emptyState: {
@@ -198,21 +166,21 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 16,
     fontWeight: '700',
-    color: homeTheme.text,
+    color: colors.text,
     marginTop: 12,
   },
   emptySub: {
     fontSize: 12,
-    color: homeTheme.muted,
+    color: colors.textMuted,
     textAlign: 'center',
     marginTop: 4,
   },
   orderCard: {
-    backgroundColor: homeTheme.card,
+    backgroundColor: colors.card,
     borderRadius: 14,
     padding: 14,
     borderWidth: 1,
-    borderColor: homeTheme.border,
+    borderColor: colors.borderLight,
     marginBottom: 12,
   },
   orderCardTop: {
@@ -220,18 +188,18 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'flex-start',
     borderBottomWidth: 1,
-    borderBottomColor: homeTheme.border,
+    borderBottomColor: colors.borderLight,
     paddingBottom: 8,
     marginBottom: 8,
   },
   orderId: {
     fontSize: 14,
     fontWeight: '700',
-    color: homeTheme.text,
+    color: colors.text,
   },
   orderDate: {
     fontSize: 11,
-    color: homeTheme.muted,
+    color: colors.textMuted,
     marginTop: 1,
   },
   statusPill: {
@@ -250,7 +218,7 @@ const styles = StyleSheet.create({
   },
   itemLine: {
     fontSize: 12,
-    color: homeTheme.text,
+    color: colors.text,
     lineHeight: 18,
   },
   orderFooter: {
@@ -258,28 +226,28 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     borderTopWidth: 1,
-    borderTopColor: homeTheme.border,
+    borderTopColor: colors.borderLight,
     paddingTop: 8,
     marginTop: 6,
   },
   totalLabel: {
     fontSize: 12,
-    color: homeTheme.muted,
+    color: colors.textMuted,
   },
   totalPrice: {
     fontWeight: '800',
-    color: homeTheme.text,
+    color: colors.text,
   },
   reorderBtn: {
     paddingHorizontal: 12,
     paddingVertical: 4,
     borderRadius: 6,
-    backgroundColor: homeTheme.header,
+    backgroundColor: '#FFF7ED',
   },
   reorderText: {
     fontSize: 11,
     fontWeight: '700',
-    color: homeTheme.primary,
+    color: colors.primary,
   },
 });
 

@@ -16,8 +16,9 @@ export function configuredCafeCoordinates(): Coordinates | undefined {
   return validCoordinates(point) ? point : undefined;
 }
 
-export function mapplsBikingUrl(point: Coordinates): string {
-  return `https://mappls.com/navigation?places=${point.latitude},${point.longitude}&isNav=true&mode=biking`;
+export function mapplsBikingUrl(point: Coordinates, native = false): string {
+  const origin = native ? 'mappls://' : 'https://mappls.com/';
+  return `${origin}navigation?places=${point.latitude},${point.longitude}&isNav=true&mode=biking`;
 }
 
 export function googleMapsDirectionsUrl(point?: Coordinates, address?: string): string | undefined {

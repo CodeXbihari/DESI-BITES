@@ -1,6 +1,10 @@
-import { onAuthStateChanged, RecaptchaVerifier, signInWithPhoneNumber, signOut } from 'firebase/auth';
+import { onAuthStateChanged, RecaptchaVerifier, signInWithPhoneNumber, signInWithCustomToken as signInWithFirebaseCustomToken, signOut } from 'firebase/auth';
+import { getFunctions, httpsCallable } from 'firebase/functions';
 import { getWebAuth } from '../config/firebase.web';
 import type { AuthUser, OtpConfirmation } from './authTypes';
+import { isSparkAuthPreviewEnabled } from '../config/supabasePreview';
+import { requestSparkOtp } from './sparkAuthClient';
+import { getWebAppCheckToken } from './sparkRole.web';
 
 export function observeAuth(callback: (user: AuthUser | null) => void, onError: (error: unknown) => void): () => void {
   try {
@@ -41,8 +45,32 @@ export async function requestPhoneOtp(phone: string): Promise<OtpConfirmation> {
   }
 }
 
+export async function requestCustomerOtp(phone: string, options: { allowSignup: boolean; displayName: string; audience?: 'customer' | 'staff' }): Promise<OtpConfirmation> {
+  const auth = getWebAuth();
+  if (isSparkAuthPreviewEnabled()) return requestSparkOtp(phone, options, getWebAppCheckToken, token => signInWithFirebaseCustomToken(auth, token));
+  const functions = getFunctions(auth.app, 'us-central1');
+  type SendRequest = { phoneNumber: string; allowSignup: boolean; displayName: string };
+  const send = httpsCallable<SendRequest, { challengeId: string }>(functions, 'customerOtpSend');
+  const sent = (await send({ phoneNumber: phone, allowSignup: options.allowSignup, displayName: options.displayName })).data;
+  if (!sent.challengeId) throw new Error('The SMS service returned an invalid session. Please try again.');
+  const resend = httpsCallable<{ challengeId: string }, { resent: boolean }>(functions, 'customerOtpResend');
+  const verify = httpsCallable<{ challengeId: string; code: string }, { customToken: string }>(functions, 'customerOtpVerify');
+  return {
+    resend: async () => { await resend({ challengeId: sent.challengeId }); },
+    confirm: async code => {
+      const result = await verify({ challengeId: sent.challengeId, code });
+      if (!result.data.customToken) throw new Error('The verification service did not issue a sign-in token.');
+      return signInWithFirebaseCustomToken(auth, result.data.customToken);
+    },
+  };
+}
+
 export async function signOutUser(): Promise<void> {
   await signOut(getWebAuth());
+}
+
+export async function signInWithCustomToken(token: string) {
+  return signInWithFirebaseCustomToken(getWebAuth(), token);
 }
 
 export async function saveDisplayName(displayName: string): Promise<void> {

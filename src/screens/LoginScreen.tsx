@@ -23,32 +23,35 @@ import {
 } from '../data/loginData';
 
 import { useAuth } from '../context/AuthContext';
+import { isSparkAuthPreviewEnabled } from '../config/supabasePreview';
 import { authErrorMessage } from '../services/authValidation';
-import { useStaff } from '../features/staff/StaffContext';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
 interface LoginScreenProps {
   onNavigateToOtp?: (phoneNumber: string) => void;
   onBackToOnboarding?: () => void;
+  forceAudience?: 'customer' | 'staff';
 }
 
 export const LoginScreen: React.FC<LoginScreenProps> = ({
   onNavigateToOtp,
   onBackToOnboarding,
+  forceAudience,
 }) => {
   const [phoneNumber, setPhoneNumber] = useState('');
-  const [deliveryPin, setDeliveryPin] = useState('');
-  const [deliveryBusy, setDeliveryBusy] = useState(false);
   const [fullName, setFullName] = useState('');
   const [isRegisterMode, setIsRegisterMode] = useState(false);
+  const [audience, setAudience] = useState<'customer' | 'staff'>(forceAudience ?? 'customer');
+  const [deliveryPinMode, setDeliveryPinMode] = useState(false);
+  const [adminPinMode, setAdminPinMode] = useState(false);
+  const [deliveryPin, setDeliveryPin] = useState('');
   const [showHelpModal, setShowHelpModal] = useState(false);
   const [showTermsModal, setShowTermsModal] = useState(false);
   const mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const countryCode = '+91';
-  const { sendOtp, busy, setupError, resendAt, isMockAuth } = useAuth();
-  const { login: loginDelivery, hasDeliveryPhone, loading: staffLoading } = useStaff();
+  const { sendOtp, loginDeliveryWithPin, loginOwnerWithPin, busy, setupError, resendAt, isMockAuth } = useAuth();
   const [errorMessage, setErrorMessage] = useState('');
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
@@ -56,28 +59,26 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
     return () => clearInterval(timer);
   }, []);
   const remaining = Math.max(0, Math.ceil((resendAt - now) / 1000));
-  const isDeliveryLogin = !isRegisterMode && phoneNumber.length === 10 && hasDeliveryPhone(phoneNumber);
-  const checkingDeliveryAccount = !isRegisterMode && phoneNumber.length === 10 && staffLoading;
 
   const handleSendOtp = async () => {
     setErrorMessage('');
-    if (checkingDeliveryAccount) {
-      setErrorMessage('Checking your account. Please try again in a moment.');
-      return;
-    }
     try {
-      if (isDeliveryLogin) {
-        setDeliveryBusy(true);
-        await loginDelivery(phoneNumber, deliveryPin);
-        return;
-      }
-      await sendOtp(phoneNumber, isRegisterMode ? fullName.trim() : '');
+      await sendOtp(phoneNumber, isRegisterMode ? fullName.trim() : '', audience === 'customer' && isRegisterMode, audience);
       if (mounted.current) onNavigateToOtp?.(phoneNumber);
     } catch (error) {
       if (mounted.current) setErrorMessage(authErrorMessage(error));
-    } finally {
-      if (mounted.current) setDeliveryBusy(false);
     }
+  };
+
+  const handleDeliveryPinLogin = async () => {
+    setErrorMessage('');
+    try { await loginDeliveryWithPin(phoneNumber, deliveryPin); }
+    catch (error) { if (mounted.current) setErrorMessage(authErrorMessage(error)); }
+  };
+  const handleOwnerPinLogin = async () => {
+    setErrorMessage('');
+    try { await loginOwnerWithPin(phoneNumber, deliveryPin); }
+    catch (error) { if (mounted.current) setErrorMessage(authErrorMessage(error)); }
   };
 
   return (
@@ -143,14 +144,14 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
             {/* Heading in Devanagari */}
             <View style={styles.headingWrapper}>
               <Text style={styles.hindiHeading}>
-                {isRegisterMode ? 'नया खाता बनाएं' : 'फिर से स्वागत है'}
+                {audience === 'staff' ? 'स्टाफ लॉगिन' : isRegisterMode ? 'नया खाता बनाएं' : 'फिर से स्वागत है'}
               </Text>
               {/* Maroon Underline below Heading */}
               <View style={styles.brushUnderline} />
             </View>
 
             {/* Registration Name Field (If Register Mode) */}
-            {isRegisterMode && (
+            {audience === 'customer' && isRegisterMode && (
               <View style={styles.inputGroup}>
                 <Text style={styles.inputLabel}>FULL NAME</Text>
                 <View style={styles.phoneInputBox}>
@@ -212,57 +213,59 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
               </View>
             </View>
 
-            {isDeliveryLogin && (
-              <View style={styles.inputGroup}>
-                <Text style={styles.inputLabel}>DELIVERY PIN · 6 DIGITS</Text>
-                <View style={styles.phoneInputBox}>
-                  <Ionicons name="key-outline" size={18} color="#7B321F" style={{ marginLeft: 14, marginRight: 8 }} />
-                  <TextInput
-                    style={styles.textInput}
-                    placeholder="Enter your assigned PIN"
-                    placeholderTextColor="#A48978"
-                    keyboardType="number-pad"
-                    maxLength={6}
-                    secureTextEntry
-                    value={deliveryPin}
-                    onChangeText={value => { setDeliveryPin(value.replace(/\D/g, '')); setErrorMessage(''); }}
-                    editable={!deliveryBusy}
-                    accessibilityLabel="Delivery partner 6-digit PIN"
-                    onSubmitEditing={() => void handleSendOtp()}
-                  />
-                </View>
-                <Text style={styles.termsText}>Use the six-digit PIN assigned by your cafe admin.</Text>
-              </View>
-            )}
-
-            {(errorMessage || (!isDeliveryLogin && setupError)) ? (
+            {(errorMessage || setupError) ? (
               <Text accessibilityRole="alert" style={{ color: LOGIN_THEME.deepMaroon, marginBottom: 12 }}>{errorMessage || setupError}</Text>
             ) : null}
+            {!forceAudience ? <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 14, marginBottom: 12 }}>
+              <TouchableOpacity onPress={() => { setAudience('customer'); setDeliveryPinMode(false); setAdminPinMode(false); setIsRegisterMode(false); setErrorMessage(''); }} accessibilityRole="button">
+                <Text style={{ color: audience === 'customer' ? LOGIN_THEME.deepMaroon : LOGIN_THEME.darkBrownText, fontWeight: audience === 'customer' ? '800' : '500' }}>Customer</Text>
+              </TouchableOpacity>
+              <Text style={{ color: LOGIN_THEME.darkBrownText }}>·</Text>
+              <TouchableOpacity onPress={() => { setAudience('staff'); setDeliveryPinMode(false); setAdminPinMode(false); setIsRegisterMode(false); setErrorMessage(''); }} accessibilityRole="button">
+                <Text style={{ color: audience === 'staff' ? LOGIN_THEME.deepMaroon : LOGIN_THEME.darkBrownText, fontWeight: audience === 'staff' ? '800' : '500' }}>Shop owner / staff</Text>
+              </TouchableOpacity>
+            </View> : null}
+            {audience === 'staff' && !isMockAuth ? <View style={{ alignItems: 'center', gap: 8, marginBottom: 12 }}>
+              <TouchableOpacity onPress={() => { setDeliveryPinMode(value => !value); setAdminPinMode(false); setDeliveryPin(''); setErrorMessage(''); }} accessibilityRole="button">
+                <Text style={{ color: LOGIN_THEME.deepMaroon, fontWeight: '700' }}>{deliveryPinMode ? 'Use owner sign-in' : 'Delivery agent? Sign in with phone and PIN'}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={() => { setAdminPinMode(value => !value); setDeliveryPinMode(false); setDeliveryPin(''); setErrorMessage(''); }} accessibilityRole="button">
+                <Text style={{ color: LOGIN_THEME.deepMaroon, fontWeight: '700' }}>{adminPinMode ? 'Use OTP sign-in' : 'Admin? Sign in with phone and PIN'}</Text>
+              </TouchableOpacity>
+            </View> : null}
+            {deliveryPinMode || adminPinMode ? <View style={styles.inputGroup}>
+              <Text style={styles.inputLabel}>{adminPinMode ? 'ADMIN PIN · 6 DIGITS' : 'DELIVERY PIN · 6 DIGITS'}</Text>
+              <View style={styles.phoneInputBox}>
+                <Ionicons name="key-outline" size={18} color="#7B321F" style={{ marginLeft: 14, marginRight: 8 }} />
+                <TextInput style={styles.textInput} placeholder="Enter your assigned PIN" placeholderTextColor="#A48978" keyboardType="number-pad"
+                  secureTextEntry value={deliveryPin} maxLength={6} onChangeText={value => { setDeliveryPin(value.replace(/\D/g, '')); setErrorMessage(''); }}
+                  editable={!busy} accessibilityLabel={adminPinMode ? 'Admin PIN' : 'Delivery agent PIN'}
+                  onSubmitEditing={() => { if (!busy && deliveryPin.length === 6) void (adminPinMode ? handleOwnerPinLogin() : handleDeliveryPinLogin()); }} />
+              </View>
+            </View> : null}
             <Text style={[styles.termsText, { marginBottom: 12 }]}>
-              {isDeliveryLogin
-                ? 'Delivery partner access is available for accounts created by your cafe admin.'
-                : isMockAuth
-                ? 'Development preview: no SMS will be sent. Customer demo code: 123123. Admin test account uses its displayed demo code.'
-                : 'We will send an SMS verification code. Standard SMS rates may apply. Your number is processed by Google for verification and abuse prevention.'}
+              {adminPinMode ? 'Sign in with the admin phone number and PIN.' : deliveryPinMode ? 'Use the phone number and PIN given to you by the shop owner.' : isMockAuth
+                ? 'Development preview: no SMS will be sent. Use demo code 123123 on the next screen.'
+                : audience === 'customer' || isSparkAuthPreviewEnabled() ? 'We will send an SMS verification code using our secure verification provider. Standard SMS rates may apply.' : 'We will send a Firebase phone verification code. Shop access is checked by the server after sign-in.'}
             </Text>
 
             {/* Primary Button: "Send OTP" */}
             <TouchableOpacity
               style={styles.sendOtpButton}
-              onPress={handleSendOtp}
-              disabled={busy || deliveryBusy || checkingDeliveryAccount || (isDeliveryLogin ? deliveryPin.length !== 6 : remaining > 0)}
-              accessibilityState={{ disabled: busy || deliveryBusy || checkingDeliveryAccount || (isDeliveryLogin ? deliveryPin.length !== 6 : remaining > 0), busy: busy || deliveryBusy }}
+              onPress={adminPinMode ? handleOwnerPinLogin : deliveryPinMode ? handleDeliveryPinLogin : handleSendOtp}
+              disabled={busy || (deliveryPinMode || adminPinMode ? deliveryPin.length !== 6 : remaining > 0)}
+              accessibilityState={{ disabled: busy || (deliveryPinMode || adminPinMode ? deliveryPin.length !== 6 : remaining > 0), busy }}
               activeOpacity={0.88}
             >
-              {(busy || deliveryBusy) && <ActivityIndicator size="small" color="#FFFFFF" />}
+              {busy && <ActivityIndicator size="small" color="#FFFFFF" />}
               <Ionicons
-                name={isDeliveryLogin ? 'log-in-outline' : 'send'}
+                name={deliveryPinMode || adminPinMode ? 'log-in-outline' : 'send'}
                 size={16}
                 color="#FFFFFF"
                 style={styles.paperPlaneIcon}
               />
               <Text style={styles.sendOtpText}>
-                {deliveryBusy ? 'Signing in…' : busy ? 'Sending OTP…' : checkingDeliveryAccount ? 'Checking account…' : isDeliveryLogin ? 'Login to Delivery' : remaining > 0 ? `Try again in ${remaining}s` : isRegisterMode ? 'Create Account & Send OTP' : 'Send OTP'}
+                {busy ? (deliveryPinMode || adminPinMode ? 'Signing in…' : 'Sending OTP…') : adminPinMode ? 'Sign in to Admin' : deliveryPinMode ? 'Sign in to Delivery' : remaining > 0 ? `Try again in ${remaining}s` : isRegisterMode ? 'Create Account & Send OTP' : 'Send OTP'}
               </Text>
             </TouchableOpacity>
 
@@ -278,12 +281,12 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
             </View>
 
             {/* Sub-question: "नए हैं?" */}
-            <Text style={styles.newHereText}>
+            {audience === 'customer' ? <Text style={styles.newHereText}>
               {isRegisterMode ? 'पहले से खाता है?' : 'नए हैं?'}
-            </Text>
+            </Text> : null}
 
             {/* Outlined Button: "Create an account" */}
-            <TouchableOpacity
+            {audience === 'customer' ? <TouchableOpacity
               style={styles.createAccountButton}
               onPress={() => setIsRegisterMode(!isRegisterMode)}
               activeOpacity={0.8}
@@ -297,7 +300,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
               <Text style={styles.createAccountText}>
                 {isRegisterMode ? 'Log in to existing account' : 'Create an account'}
               </Text>
-            </TouchableOpacity>
+            </TouchableOpacity> : null}
 
             {/* Legal Terms & Privacy Footer */}
             <View style={styles.termsContainer}>

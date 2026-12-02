@@ -220,7 +220,7 @@ export function AdminDemoLabel() {
 }
 
 const styles = StyleSheet.create({
-  button: { minHeight: 40, paddingHorizontal: 13, borderWidth: 1, borderColor: theme.border, borderRadius: 11, backgroundColor: theme.card, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 },
+  button: { maxWidth: '100%', minHeight: 40, paddingHorizontal: 13, borderWidth: 1, borderColor: theme.border, borderRadius: 11, backgroundColor: theme.card, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 },
   button_primary: { backgroundColor: theme.primary, borderColor: theme.primary },
   button_secondary: { backgroundColor: theme.card },
   button_quiet: { backgroundColor: 'transparent', borderColor: 'transparent' },
@@ -228,7 +228,7 @@ const styles = StyleSheet.create({
   buttonCompact: { minHeight: 34, paddingHorizontal: 10 },
   buttonDisabled: { opacity: 0.5 },
   pressed: { opacity: 0.78 },
-  buttonText: { color: theme.primary, fontSize: 12, fontWeight: '700' },
+  buttonText: { color: theme.primary, fontSize: 12, fontWeight: '700', flexShrink: 1, textAlign: 'center' },
   buttonTextLight: { color: theme.card },
   pageTitleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, marginBottom: 17 },
   pageTitleCopy: { flex: 1, minWidth: 0 },

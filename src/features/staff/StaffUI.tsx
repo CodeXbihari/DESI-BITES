@@ -48,23 +48,6 @@ export function StaffField({ label, ...props }: TextInputProps & { label: string
   );
 }
 
-export function PinField({ value, onChange, onSubmit, disabled, label = '6-Digit PIN' }: {
-  value: string; onChange: (value: string) => void; onSubmit?: () => void; disabled?: boolean; label?: string;
-}) {
-  const [visible, setVisible] = React.useState(false);
-  return (
-    <View style={staffStyles.field}>
-      <Text style={staffStyles.label}>{label}</Text>
-      <View style={staffStyles.pinRow}>
-        <TextInput accessibilityLabel={label} style={[staffStyles.input, staffStyles.pinInput]} value={value} onChangeText={text => onChange(text.replace(/\D/g, ''))}
-          secureTextEntry={!visible} keyboardType="number-pad" maxLength={6} editable={!disabled}
-          onSubmitEditing={onSubmit} returnKeyType="done" autoComplete="off" autoCapitalize="none" />
-        <StaffButton label={visible ? 'Hide PIN' : 'Show PIN'} onPress={() => setVisible(current => !current)} disabled={disabled} />
-      </View>
-    </View>
-  );
-}
-
 export function StaffNotice({ message, error = false }: { message: string; error?: boolean }) {
   return (
     <Text accessibilityRole={error ? 'alert' : undefined} accessibilityLiveRegion="polite" style={[staffStyles.notice, error && staffStyles.error]}>
@@ -106,8 +89,6 @@ export const staffStyles = StyleSheet.create({
   dimmed: { opacity: 0.7 },
   field: { gap: 5 },
   input: { minHeight: 46, minWidth: 0, paddingHorizontal: 12, borderRadius: 11, borderWidth: 1, borderColor: staffColors.beige, backgroundColor: staffColors.ivory, color: staffColors.brown, fontSize: 16 },
-  pinRow: { flexDirection: 'row', gap: 8, alignItems: 'center' },
-  pinInput: { flex: 1 },
   notice: { padding: 10, borderRadius: 10, backgroundColor: staffColors.activeSurface, color: staffColors.activeText, fontSize: 14 },
   error: { backgroundColor: '#F7E0DB', color: staffColors.burgundy },
   badge: { alignSelf: 'flex-start', overflow: 'hidden', borderRadius: 18, paddingHorizontal: 10, paddingVertical: 5, color: staffColors.terracotta, backgroundColor: staffColors.peach, fontSize: 12, fontWeight: '700' },

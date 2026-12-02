@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -12,19 +12,26 @@ import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { NavigationContainer } from '@react-navigation/native';
+import { createNavigationContainerRef, NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator, NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import { AuthProvider, useAuth } from './src/context/AuthContext';
 import { authErrorMessage } from './src/services/authValidation';
+import { CustomerAccountProvider } from './src/context/CustomerAccountContext';
+import { CustomerMenuProvider } from './src/context/CustomerMenuContext';
+import { CustomerExperienceProviders } from './src/context/CustomerExperienceProviders';
+import { useCustomerOrders } from './src/context/CustomerOrdersContext';
+import { CustomerOrderDetailsScreen } from './src/screens/CustomerOrderDetailsScreen';
 import { AppProvider, useApp } from './src/context/AppContext';
 import { colors } from './src/theme/colors';
 import { homeTheme } from './src/theme/homeTheme';
 import type { SearchMenuItem } from './src/data/searchMenuData';
+import { AdminOwnerExperience } from './src/features/admin/AdminOwnerExperience';
+import { StaffProvider, useStaff } from './src/features/staff/StaffContext';
+import { DeliveryDashboardScreen } from './src/features/staff/DeliveryDashboardScreen';
 
 import { HomeScreen } from './src/screens/HomeScreen';
 import { OrdersScreen } from './src/screens/OrdersScreen';
-import { CustomerTrackingScreen } from './src/screens/CustomerTrackingScreen';
 import { ProfileScreen } from './src/screens/ProfileScreen';
 import { OnboardingScreen } from './src/screens/OnboardingScreen';
 import { LoginScreen } from './src/screens/LoginScreen';
@@ -32,15 +39,10 @@ import { OtpScreen } from './src/screens/OtpScreen';
 import { SearchResultsScreen } from './src/screens/SearchResultsScreen';
 import { ReorderScreen } from './src/screens/ReorderScreen';
 import { CheckoutScreen } from './src/screens/CheckoutScreen';
-import { RusticPaymentScreen } from './src/screens/RusticPaymentScreen';
 
 import { CartFloatingBar } from './src/components/CartFloatingBar';
 import { CartModal } from './src/components/CartModal';
-import { AdminPreviewExperience } from './src/features/admin/AdminPreviewExperience';
-import { StaffProvider, useStaff } from './src/features/staff/StaffContext';
-import { DeliveryDashboardScreen } from './src/features/staff/DeliveryDashboardScreen';
-import { DeliveryManagementScreen } from './src/features/staff/DeliveryManagementScreen';
-import { STAFF_DEMO_ENABLED } from './src/features/staff/staffDemo';
+import { subscribeNotificationOpens } from './src/services/notificationOpen';
 
 const ONBOARDING_STORAGE_KEY = '@desi_onboarding_completed';
 
@@ -51,11 +53,13 @@ export type RootStackParamList = {
   Main: undefined;
   SearchResults: { query?: string; collection?: 'popular' | 'recommended'; category?: SearchMenuItem['category'] } | undefined;
   Checkout: undefined;
-  CustomerTracking: { orderId: string };
-  Payment: { amount: number };
+  OrderConfirmation: { orderId: string };
+  OrderDetails: { orderId: string };
+  OrdersHistory: undefined;
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
+const rootNavigationRef = createNavigationContainerRef<RootStackParamList>();
 
 type Tab = 'home' | 'orders' | 'reorder' | 'profile';
 
@@ -64,15 +68,17 @@ interface MainAppProps {
   onReplayOnboarding: () => void;
   onOpenSearch: (query: string, collection?: 'popular' | 'recommended', category?: SearchMenuItem['category']) => void;
   onCheckout: () => void;
-  onTrackOrder: (orderId: string) => void;
+  onOpenOrder: (id: string) => void;
+  onOpenAdmin: () => void;
 }
 
-function MainApp({ onLogout, onReplayOnboarding, onOpenSearch, onCheckout, onTrackOrder }: MainAppProps) {
+function MainApp({ onLogout, onReplayOnboarding, onOpenSearch, onCheckout, onOpenOrder, onOpenAdmin }: MainAppProps) {
   const insets = useSafeAreaInsets();
   const [currentTab, setCurrentTab] = useState<Tab>('home');
   const [cartBottomSpace, setCartBottomSpace] = useState(0);
   const [tabBarHeight, setTabBarHeight] = useState(styles.tabBar.height + insets.bottom);
-  const { orders, cartCount } = useApp();
+  const { cartCount } = useApp();
+  const { orders } = useCustomerOrders();
   const isHome = currentTab === 'home';
   const isProfile = currentTab === 'profile';
   const usesLoginPalette = isHome || isProfile;
@@ -100,12 +106,13 @@ function MainApp({ onLogout, onReplayOnboarding, onOpenSearch, onCheckout, onTra
             onOpenProfile={() => setCurrentTab('profile')}
           />
         )}
-        {currentTab === 'orders' && <OrdersScreen onTrackOrder={onTrackOrder} />}
+        {currentTab === 'orders' && <OrdersScreen onOpenOrder={onOpenOrder} />}
         {currentTab === 'reorder' && <ReorderScreen />}
         {currentTab === 'profile' && (
           <ProfileScreen
             onReplayOnboarding={onReplayOnboarding}
             onLogout={onLogout}
+            onAdminOpen={onOpenAdmin}
           />
         )}
       </View>
@@ -233,9 +240,9 @@ function SplashScreen() {
 }
 
 // ── ROOT STACK NAVIGATOR ──
-function RootNavigator({ initialRoute, onOnboardingChange }: { initialRoute: 'Onboarding' | 'Login'; onOnboardingChange: (completed: boolean) => void }) {
+function RootNavigator({ initialRoute, onOnboardingChange, onOpenAdmin }: { initialRoute: 'Onboarding' | 'Login'; onOnboardingChange: (completed: boolean) => void; onOpenAdmin: () => void }) {
   const { user, logout } = useAuth();
-  const { setIsCartOpen, orders, activeOrder, placeOrder } = useApp();
+  const { setIsCartOpen } = useApp();
   return (
     <Stack.Navigator
       initialRouteName={user ? 'Main' : initialRoute}
@@ -291,8 +298,9 @@ function RootNavigator({ initialRoute, onOnboardingChange }: { initialRoute: 'On
       <Stack.Screen name="Main">
         {({ navigation }: NativeStackScreenProps<RootStackParamList, 'Main'>) => (
           <MainApp
+            onOpenOrder={orderId => navigation.navigate('OrderDetails', { orderId })}
+            onOpenAdmin={onOpenAdmin}
             onCheckout={() => navigation.navigate('Checkout')}
-            onTrackOrder={orderId => navigation.navigate('CustomerTracking', { orderId })}
             onLogout={() => {
               void logout().catch(error => Alert.alert('Sign out failed', authErrorMessage(error)));
             }}
@@ -319,7 +327,7 @@ function RootNavigator({ initialRoute, onOnboardingChange }: { initialRoute: 'On
       <Stack.Screen name="Checkout">
         {({ navigation }: NativeStackScreenProps<RootStackParamList, 'Checkout'>) => (
           <CheckoutScreen
-            onProceedToPayment={amount => navigation.navigate('Payment', { amount })}
+            onConfirmed={orderId => navigation.replace('OrderConfirmation', { orderId })}
             onBack={() => {
               navigation.goBack();
             }}
@@ -327,60 +335,50 @@ function RootNavigator({ initialRoute, onOnboardingChange }: { initialRoute: 'On
         )}
       </Stack.Screen>
 
-      <Stack.Screen name="CustomerTracking">
-        {({ navigation, route }: NativeStackScreenProps<RootStackParamList, 'CustomerTracking'>) => (
-          <CustomerTrackingScreen
-            order={orders.find(order => order.id === route.params.orderId)
-              ?? (activeOrder?.id === route.params.orderId ? activeOrder : undefined)}
-            onBack={() => navigation.goBack()}
-          />
-        )}
-      </Stack.Screen>
-
-      <Stack.Screen name="Payment">
-        {({ navigation, route }: NativeStackScreenProps<RootStackParamList, 'Payment'>) => (
-          <RusticPaymentScreen
-            amount={route.params.amount}
-            onBack={() => navigation.goBack()}
-            onPaymentSuccess={paymentMethod => {
-              const order = placeOrder(paymentMethod);
-              navigation.reset({
-                index: 1,
-                routes: [
-                  { name: 'Main' },
-                  { name: 'CustomerTracking', params: { orderId: order.id } },
-                ],
-              });
-            }}
-          />
-        )}
-      </Stack.Screen>
-
+      <Stack.Screen name="OrderConfirmation">{({ navigation, route }) => <CustomerOrderDetailsScreen orderId={route.params.orderId} confirmation
+        onBack={() => navigation.navigate('Main')} onHistory={() => navigation.navigate('OrdersHistory')}
+        onDetails={() => navigation.navigate('OrderDetails', { orderId: route.params.orderId })} />}</Stack.Screen>
+      <Stack.Screen name="OrderDetails">{({ navigation, route }) => <CustomerOrderDetailsScreen orderId={route.params.orderId}
+        onBack={() => navigation.goBack()} onHistory={() => navigation.navigate('OrdersHistory')} />}</Stack.Screen>
+      <Stack.Screen name="OrdersHistory">{({ navigation }) => <OrdersScreen onBack={() => navigation.goBack()}
+        onOpenOrder={orderId => navigation.navigate('OrderDetails', { orderId })} />}</Stack.Screen>
       </Stack.Group>}
     </Stack.Navigator>
   );
 }
 
 function AppContent() {
-  const { user, initializing, logout } = useAuth();
-  const { account: staffAccount, loading: staffLoading, activateAdminDemo, logout: logoutStaff } = useStaff();
+  const { user, initializing, isMockAuth, logout, adminPinLoginUid, clearAdminPinLogin } = useAuth();
+  const staff = useStaff();
   const [isLoading, setIsLoading] = useState(true);
   const [hasCompletedOnboarding, setHasCompletedOnboarding] = useState(false);
-  const [adminSessionReady, setAdminSessionReady] = useState(false);
-  const [adminDeliveryOpen, setAdminDeliveryOpen] = useState(false);
-  const activatedAdminUid = useRef<string | null>(null);
+  const [adminUid, setAdminUid] = useState<string | null>(null);
+  const [navigationReady, setNavigationReady] = useState(false);
+  const [customerNotificationOrderId, setCustomerNotificationOrderId] = useState<string | null>(null);
+  const [staffNotificationOrderId, setStaffNotificationOrderId] = useState<string | null>(null);
+  const [ownerNotificationOrderId, setOwnerNotificationOrderId] = useState<string | null>(null);
+
+  useEffect(() => subscribeNotificationOpens(target => {
+    if (target.audience === 'staff') setStaffNotificationOrderId(target.orderId);
+    else if (target.audience === 'owner') setOwnerNotificationOrderId(target.orderId);
+    else setCustomerNotificationOrderId(target.orderId);
+  }), []);
 
   useEffect(() => {
-    if (user?.isAdminDemo && activatedAdminUid.current !== user.uid) {
-      activatedAdminUid.current = user.uid;
-      setAdminSessionReady(false);
-      void activateAdminDemo().then(() => setAdminSessionReady(true)).catch(() => setAdminSessionReady(false));
-    } else if (!user?.isAdminDemo) {
-      activatedAdminUid.current = null;
-      setAdminSessionReady(false);
-      setAdminDeliveryOpen(false);
-    }
-  }, [user?.uid, user?.isAdminDemo]);
+    if (!customerNotificationOrderId || !user || staff.account?.uid === user.uid || adminUid || !navigationReady || !rootNavigationRef.isReady()) return;
+    rootNavigationRef.navigate('OrderDetails', { orderId: customerNotificationOrderId });
+    setCustomerNotificationOrderId(null);
+  }, [customerNotificationOrderId, user?.uid, staff.account?.uid, adminUid, navigationReady]);
+
+  useEffect(() => { setAdminUid(null); }, [user?.uid]);
+  useEffect(() => {
+    if (!adminPinLoginUid || user?.uid !== adminPinLoginUid || isMockAuth) return;
+    setAdminUid(adminPinLoginUid);
+    clearAdminPinLogin();
+  }, [adminPinLoginUid, user?.uid, isMockAuth, clearAdminPinLogin]);
+  useEffect(() => {
+    if (ownerNotificationOrderId && user && !isMockAuth) setAdminUid(user.uid);
+  }, [ownerNotificationOrderId, user?.uid, isMockAuth]);
 
   useEffect(() => {
     async function checkOnboardingStatus() {
@@ -397,32 +395,27 @@ function AppContent() {
     checkOnboardingStatus();
   }, []);
 
-  if (isLoading || initializing || staffLoading) {
+  if (isLoading || initializing) {
     return <SplashScreen />;
   }
 
-  if (user?.isAdminDemo && adminSessionReady) {
-    return <AdminPreviewExperience
-      onExit={() => { void logoutStaff().then(logout); }}
-      staffNavigation={{
-        deliveryOpen: adminDeliveryOpen,
-        deliveryContent: <DeliveryManagementScreen />,
-        onDeliveryChange: setAdminDeliveryOpen,
-      }}
-    />;
+  if (staff.account && user?.uid === staff.account.uid) {
+    return <SafeAreaProvider><DeliveryDashboardScreen highlightOrderId={staffNotificationOrderId} onLogout={() => { void logout().catch(error => Alert.alert('Sign out failed', authErrorMessage(error))); }} /></SafeAreaProvider>;
   }
 
-  if (STAFF_DEMO_ENABLED && staffAccount?.role === 'delivery') {
-    return <SafeAreaProvider><DeliveryDashboardScreen onLogout={() => { void logoutStaff(); }} /></SafeAreaProvider>;
+  if (adminUid && user?.uid === adminUid) {
+    return <SafeAreaProvider><AdminOwnerExperience key={adminUid} uid={adminUid} notificationOrderId={ownerNotificationOrderId}
+      onNotificationOpened={() => setOwnerNotificationOrderId(null)}
+      onExit={() => { setOwnerNotificationOrderId(null); setAdminUid(null); }} /></SafeAreaProvider>;
   }
 
   return (
     <SafeAreaProvider>
-      <AppProvider key={user?.uid ?? 'guest'}>
-        <NavigationContainer>
-          <RootNavigator initialRoute={hasCompletedOnboarding ? 'Login' : 'Onboarding'} onOnboardingChange={setHasCompletedOnboarding} />
+      <CustomerExperienceProviders>
+        <NavigationContainer ref={rootNavigationRef} onReady={() => setNavigationReady(true)}>
+          <RootNavigator initialRoute={hasCompletedOnboarding ? 'Login' : 'Onboarding'} onOnboardingChange={setHasCompletedOnboarding} onOpenAdmin={() => { if (user && !isMockAuth) setAdminUid(user.uid); }} />
         </NavigationContainer>
-      </AppProvider>
+      </CustomerExperienceProviders>
     </SafeAreaProvider>
   );
 }

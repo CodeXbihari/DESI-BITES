@@ -1,7 +1,7 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useState } from 'react';
 import {
-  ActivityIndicator, Image, KeyboardAvoidingView, Modal, Platform, Pressable,
-  ScrollView, StyleSheet, Text, TextInput, View,
+  ActivityIndicator, Image, Modal, Platform, Pressable,
+  ScrollView, StyleSheet, Text, View,
   useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -24,80 +24,19 @@ const methods = [
   { id: 'bank', title: 'Net Banking', subtitle: 'Pay from your bank account', icon: 'business-outline' },
 ] as const;
 
-const banks = ['State Bank of India (SBI)', 'HDFC Bank', 'ICICI Bank', 'Axis Bank', 'Kotak Mahindra Bank'];
-type Method = (typeof methods)[number]['id'];
-type Stage = 'select' | 'processing' | 'success' | 'failed';
-
-export function RusticPaymentScreen({ amount, onBack, onPaymentSuccess }: { amount: number; onBack: () => void; onPaymentSuccess: (paymentMethod: string) => void }) {
+export function RusticPaymentScreen({ amount, busy, recovering, error, onBack, onPay }: {
+  amount: number;
+  busy: boolean;
+  recovering?: boolean;
+  error: string | null;
+  onBack: () => void;
+  onPay: () => void;
+}) {
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const [sheet, setSheet] = useState<Method | 'help' | null>(null);
-  const [selection, setSelection] = useState('');
-  const [upiId, setUpiId] = useState('');
-  const [bankQuery, setBankQuery] = useState('');
-  const [error, setError] = useState('');
-  const [stage, setStage] = useState<Stage>('select');
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => () => {
-    if (timer.current !== null) clearTimeout(timer.current);
-  }, []);
-
+  const [helpOpen, setHelpOpen] = useState(false);
   const formattedAmount = amount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const heroWidth = Math.min(width, 520);
-  const heroHeight = heroWidth * (540 / 941);
-  const matchingBanks = banks.filter(bank => bank.toLowerCase().includes(bankQuery.trim().toLowerCase()));
-
-  function openSheet(next: Method | 'help') {
-    setSelection('');
-    setUpiId('');
-    setBankQuery('');
-    setError('');
-    setStage('select');
-    setSheet(next);
-  }
-
-  function closeSheet() {
-    if (timer.current !== null) clearTimeout(timer.current);
-    timer.current = null;
-    setUpiId('');
-    setSheet(null);
-  }
-
-  function simulate(result: 'success' | 'failed') {
-    if (timer.current !== null) return;
-    if (!selection) {
-      setError('Choose an option to continue.');
-      return;
-    }
-    if (selection === 'Enter a demo UPI ID' && !/^[a-z0-9._-]+@[a-z0-9-]+$/i.test(upiId.trim())) {
-      setError('Enter a valid demo UPI ID, such as demo@example.');
-      return;
-    }
-    setError('');
-    setStage('processing');
-    timer.current = setTimeout(() => {
-      timer.current = null;
-      setStage(result);
-    }, 700);
-  }
-
-  function finishPayment() {
-    if (stage === 'success') {
-      const paymentMethod = methods.find(method => method.id === sheet)?.title ?? 'Demo payment';
-      closeSheet();
-      onPaymentSuccess(paymentMethod);
-      return;
-    }
-    if (stage === 'failed') {
-      setStage('select');
-      return;
-    }
-    closeSheet();
-  }
-
-  const choices = sheet === 'upi' ? ['Google Pay', 'PhonePe', 'Paytm', 'Enter a demo UPI ID']
-    : sheet === 'card' ? ['Visa', 'Mastercard', 'RuPay'] : matchingBanks;
-
+  const heroHeight = Math.min(width, 520) * (540 / 941);
   return (
     <SafeAreaView style={styles.screen} edges={['left', 'right', 'bottom']}>
       <StatusBar style="light" />
@@ -106,10 +45,10 @@ export function RusticPaymentScreen({ amount, onBack, onPaymentSuccess }: { amou
           <View style={[styles.heroContainer, { height: heroHeight }]}>
             <Image source={art.hero} style={styles.hero} resizeMode="cover" />
             <View style={[styles.header, { paddingTop: insets.top + 4 }]}>
-              <Pressable accessibilityRole="button" accessibilityLabel="Back to checkout" onPress={onBack} style={styles.headerAction}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Back to checkout" disabled={busy} onPress={onBack} style={styles.headerAction}>
                 <Ionicons name="arrow-back" color={palette.cream} size={26} />
               </Pressable>
-              <Pressable accessibilityRole="button" onPress={() => openSheet('help')} style={styles.headerAction}>
+              <Pressable accessibilityRole="button" onPress={() => setHelpOpen(true)} style={styles.headerAction}>
                 <Text style={styles.help}>Help</Text>
                 <Ionicons name="help-circle-outline" color={palette.cream} size={22} />
               </Pressable>
@@ -121,7 +60,7 @@ export function RusticPaymentScreen({ amount, onBack, onPaymentSuccess }: { amou
               <Text accessibilityRole="header" style={styles.title}>Make a Payment</Text>
               <Ionicons name="sparkles" color={palette.burnt} size={20} />
             </View>
-            <Text style={styles.subtitle}>Choose a payment method to complete your order</Text>
+            <Text style={styles.subtitle}>Choose your payment method in Razorpay</Text>
             <View style={styles.amountCard}>
               <View style={styles.amountInner}>
                 <View style={styles.amountCopy}>
@@ -132,15 +71,21 @@ export function RusticPaymentScreen({ amount, onBack, onPaymentSuccess }: { amou
               </View>
             </View>
 
+            {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
+            <Pressable accessibilityRole="button" accessibilityState={{ disabled: busy, busy }}
+              disabled={busy} style={styles.primary} onPress={onPay}>
+              {busy ? <ActivityIndicator color={palette.cream} accessibilityLabel="Checking payment" />
+                : <Text style={styles.primaryText}>{recovering ? 'Check or retry payment' : 'Continue to Razorpay'}</Text>}
+            </Pressable>
+
             <View style={styles.sectionHeading}>
               <View style={styles.line} />
-              <Text accessibilityRole="header" style={styles.sectionTitle}>Select Payment Method</Text>
+              <Text accessibilityRole="header" style={styles.sectionTitle}>Payment methods</Text>
               <View style={styles.line} />
             </View>
 
             {methods.map(method => (
-              <Pressable key={method.id} accessibilityRole="button" onPress={() => openSheet(method.id)}
-                style={({ pressed }) => [styles.method, (pressed || sheet === method.id) && styles.selected]}>
+              <View key={method.id} style={styles.method}>
                 <View style={styles.methodIcon}>
                   <Ionicons name={method.icon} size={23} color={palette.maroon} />
                 </View>
@@ -148,73 +93,27 @@ export function RusticPaymentScreen({ amount, onBack, onPaymentSuccess }: { amou
                   <Text style={styles.methodTitle}>{method.title}</Text>
                   <Text style={styles.methodSubtitle}>{method.subtitle}</Text>
                 </View>
-                <Ionicons name="chevron-forward" color={palette.brown} size={19} />
-              </Pressable>
+              </View>
             ))}
-            <Text style={styles.demo}>Demo · No money charged</Text>
           </View>
         </View>
       </ScrollView>
 
-      <Modal visible={sheet !== null} transparent animationType="slide" onRequestClose={closeSheet}>
-        <KeyboardAvoidingView style={styles.overlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <Modal visible={helpOpen} transparent animationType="slide" onRequestClose={() => setHelpOpen(false)}>
+        <View style={styles.overlay}>
           <SafeAreaView edges={['bottom']} style={styles.sheet} accessibilityViewIsModal>
-            <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.sheetContent}>
+            <View style={styles.sheetContent}>
               <View style={styles.sheetHeader}>
-                <Text accessibilityRole="header" style={styles.sectionTitle}>
-                  {sheet === 'help' ? 'Payment help' : methods.find(method => method.id === sheet)?.title}
-                </Text>
-                <Pressable accessibilityRole="button" accessibilityLabel="Close payment options" onPress={closeSheet} style={styles.close}>
+                <Text accessibilityRole="header" style={styles.sectionTitle}>Payment help</Text>
+                <Pressable accessibilityRole="button" accessibilityLabel="Close payment help"
+                  onPress={() => setHelpOpen(false)} style={styles.close}>
                   <Ionicons name="close" color={palette.brown} size={23} />
                 </Pressable>
               </View>
-              {sheet === 'help' ? (
-                <Text style={styles.methodSubtitle}>This preview uses simulated payments. Return to checkout to review your cart or delivery details.</Text>
-              ) : stage === 'select' ? (
-                <>
-                  <Text style={styles.methodSubtitle}>Demo only. Use sample details.</Text>
-                  {sheet === 'bank' && (
-                    <TextInput accessibilityLabel="Search banks" placeholder="Search banks" placeholderTextColor={palette.brown}
-                      value={bankQuery} onChangeText={setBankQuery} style={styles.input} />
-                  )}
-                  {choices.map(choice => (
-                    <Pressable key={choice} accessibilityRole="radio" accessibilityState={{ checked: selection === choice }}
-                      onPress={() => { setSelection(choice); setError(''); }}
-                      style={[styles.choice, selection === choice && styles.selected]}>
-                      <Text style={styles.methodSubtitle}>{choice}</Text>
-                      <Ionicons name={selection === choice ? 'radio-button-on' : 'radio-button-off'} size={19} color={palette.maroon} />
-                    </Pressable>
-                  ))}
-                  {choices.length === 0 && <Text style={styles.methodSubtitle}>No banks match your search.</Text>}
-                  {selection === 'Enter a demo UPI ID' && (
-                    <TextInput accessibilityLabel="Demo UPI ID" placeholder="demo@example" placeholderTextColor={palette.brown}
-                      autoCapitalize="none" autoCorrect={false} maxLength={100} value={upiId}
-                      onChangeText={value => { setUpiId(value); setError(''); }} style={styles.input} />
-                  )}
-                  {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
-                  <Pressable accessibilityRole="button" style={styles.primary} onPress={() => simulate('success')}>
-                    <Text style={styles.primaryText}>Simulate payment</Text>
-                  </Pressable>
-                  <Pressable accessibilityRole="button" style={styles.secondary} onPress={() => simulate('failed')}>
-                    <Text style={styles.secondaryText}>Simulate failure</Text>
-                  </Pressable>
-                </>
-              ) : (
-                <View style={styles.status} accessibilityLiveRegion="polite">
-                  {stage === 'processing' && <ActivityIndicator color={palette.maroon} />}
-                  <Text style={styles.sectionTitle}>
-                    {stage === 'processing' ? 'Processing demo payment…' : stage === 'success' ? 'Demo payment complete' : 'Demo payment failed'}
-                  </Text>
-                  <Text style={styles.methodSubtitle}>{stage === 'success' ? 'No money was charged. Finish to create your demo order and track it.' : 'No money was charged and no order was placed.'}</Text>
-                  <Pressable accessibilityRole="button" style={styles.primary}
-                    onPress={finishPayment}>
-                    <Text style={styles.primaryText}>{stage === 'failed' ? 'Retry' : stage === 'processing' ? 'Cancel' : 'Track demo order'}</Text>
-                  </Pressable>
-                </View>
-              )}
-            </ScrollView>
+              <Text style={styles.methodSubtitle}>If payment was interrupted, reopen the same quote to check payment before trying again.</Text>
+            </View>
           </SafeAreaView>
-        </KeyboardAvoidingView>
+        </View>
       </Modal>
     </SafeAreaView>
   );
@@ -244,23 +143,16 @@ const styles = StyleSheet.create({
   sectionTitle: { color: palette.brown, textAlign: 'center', fontSize: 17, fontWeight: '800' },
   line: { flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: palette.brown },
   method: { minHeight: 60, flexDirection: 'row', gap: 9, alignItems: 'center', borderWidth: 1, borderColor: palette.brown, borderRadius: 15, padding: 9, backgroundColor: '#FFF4E0' },
-  selected: { borderColor: palette.maroon, backgroundColor: palette.goldCream },
   methodIcon: { width: 37, height: 37, borderRadius: 10, backgroundColor: palette.goldCream, alignItems: 'center', justifyContent: 'center' },
   methodCopy: { flex: 1 },
   methodTitle: { color: palette.brown, fontWeight: '800', fontSize: 16 },
   methodSubtitle: { color: palette.brown, fontSize: 12, lineHeight: 17 },
-  demo: { color: palette.brown, textAlign: 'center', fontSize: 12, marginVertical: 5 },
   overlay: { flex: 1, backgroundColor: 'rgba(45,15,5,0.60)', justifyContent: 'flex-end', alignItems: 'center' },
   sheet: { width: '100%', maxWidth: 520, maxHeight: '85%', backgroundColor: palette.cream, borderTopLeftRadius: 22, borderTopRightRadius: 22 },
   sheetContent: { paddingHorizontal: 18, paddingBottom: 20, paddingTop: 9, gap: 9 },
   sheetHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   close: { minWidth: 44, minHeight: 44, justifyContent: 'center', alignItems: 'center' },
-  choice: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12, borderWidth: 1, borderColor: palette.terracotta, borderRadius: 12 },
-  input: { minHeight: 44, paddingHorizontal: 12, borderWidth: 1, borderColor: palette.terracotta, borderRadius: 12, color: palette.brown },
   error: { color: palette.maroon, fontWeight: '600' },
   primary: { minHeight: 44, paddingHorizontal: 15, justifyContent: 'center', alignItems: 'center', backgroundColor: palette.maroon, borderRadius: 12 },
   primaryText: { color: palette.cream, fontWeight: '800' },
-  secondary: { minHeight: 44, justifyContent: 'center', alignItems: 'center' },
-  secondaryText: { color: palette.maroon, fontWeight: '700' },
-  status: { gap: 12, alignItems: 'center', paddingVertical: 12 },
 });

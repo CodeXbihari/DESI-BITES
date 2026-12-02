@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { homeTheme as theme } from '../../theme/homeTheme';
 import type { DeliveryMapProps } from './DeliveryMap';
@@ -23,8 +23,14 @@ type MapplsViews = {
 export function DeliveryMap({ point, label }: DeliveryMapProps) {
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
+  const enabled = process.env.EXPO_PUBLIC_MAPPLS_ANDROID_ENABLED === '1';
+  useEffect(() => {
+    if (!enabled || !loading || failed) return;
+    const timeout = setTimeout(() => setFailed(true), 15_000);
+    return () => clearTimeout(timeout);
+  }, [enabled, failed, loading]);
   // A mismatched Mappls registration can throw during native initialization.
-  if (process.env.EXPO_PUBLIC_MAPPLS_ANDROID_ENABLED !== '1') return null;
+  if (!enabled) return null;
 
   const { MapView, Camera, PointAnnotation } = require('mappls-map-react-native') as MapplsViews;
   const coordinate = [point.longitude, point.latitude];

@@ -1,163 +1,97 @@
-import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
-import { checkCredentials, createStaffData, progressOrder, removeDeliveryPartner, saveDeliveryPartner } from './staffDemo';
-import { STAFF_DEMO_ENABLED } from './staffDemo';
-import type { DeliveryStatus, PartnerDraft, StaffAccount, StaffData } from './staffDemo';
+import { useAuth } from '../../context/AuthContext';
+import { customerEmulatorEnabled } from '../../config/customerEmulator';
+import { requireNativeStage1 } from '../../config/nativeStage1';
+import type { StaffAccess, StaffOrder } from './staffApi.web';
+import type { DeliveryStatus } from '../../backend/types';
+import { isSupabasePreviewEnabled } from '../../backend/supabase/client';
 
-const storageKey = 'desi-bites.staff-demo.v1';
-const web = Platform.OS === 'web' && typeof window !== 'undefined';
-
-type Snapshot = { data: StaffData; sessionId: string | null };
-
-function activeAccount(snapshot: Snapshot): StaffAccount | undefined {
-  return snapshot.data.accounts.find(account => account.id === snapshot.sessionId && account.active);
+type Account = { uid: string; name: string; phone: string; shopLocation?: StaffAccess['shopLocation'] };
+interface StaffValue {
+  account?: Account; loading: boolean; orders: StaffOrder[]; error: string | null;
+  reload: () => Promise<void>; advanceOrder: (order: StaffOrder, cashReceived?: boolean) => Promise<void>;
 }
-
-async function readSnapshot(): Promise<Snapshot> {
-  const raw = web ? window.localStorage.getItem(storageKey) : await AsyncStorage.getItem(storageKey);
-  if (raw === null) return { data: createStaffData(), sessionId: null };
-  const value = JSON.parse(raw) as Snapshot;
-  if (!Array.isArray(value?.data?.accounts) || !Array.isArray(value.data.orders)) {
-    throw new Error('The saved staff demo data could not be read.');
-  }
-  return value;
-}
-
-async function writeSnapshot(snapshot: Snapshot) {
-  const raw = JSON.stringify(snapshot);
-  if (web) window.localStorage.setItem(storageKey, raw);
-  else await AsyncStorage.setItem(storageKey, raw);
-}
-
-type AccountView = Omit<StaffAccount, 'pin'>;
-
-interface StaffContextValue {
-  account: AccountView | undefined;
-  loading: boolean;
-  error: string | null;
-  partners: AccountView[];
-  orders: StaffData['orders'];
-  reload: () => void;
-  login: (phone: string, pin: string) => Promise<void>;
-  hasDeliveryPhone: (phone: string) => boolean;
-  activateAdminDemo: () => Promise<void>;
-  logout: () => Promise<void>;
-  savePartner: (draft: PartnerDraft, id?: string) => Promise<void>;
-  setPartnerActive: (id: string, active: boolean) => Promise<void>;
-  resetPartnerPin: (id: string, pin: string) => Promise<void>;
-  deletePartner: (id: string) => Promise<void>;
-  advanceOrder: (id: string, status: DeliveryStatus) => Promise<void>;
-}
-
-const StaffContext = createContext<StaffContextValue | null>(null);
-
-function withoutPin(account: StaffAccount): AccountView {
-  const { pin: _pin, ...view } = account;
-  return view;
-}
-
-function requireRole(snapshot: Snapshot, role: StaffAccount['role']): StaffAccount {
-  const account = activeAccount(snapshot);
-  if (!account || account.role !== role) throw new Error('This demo session no longer has access.');
-  return account;
-}
+const Context = createContext<StaffValue>({ loading: false, orders: [], error: null, reload: async () => {}, advanceOrder: async () => {} });
+const next: Partial<Record<DeliveryStatus, DeliveryStatus>> = { assigned: 'accepted', accepted: 'picked_up', picked_up: 'out_for_delivery', out_for_delivery: 'delivered' };
+type StaffApi = ReturnType<typeof import('./staffApi.web').createStaffApi>;
+type StaffSnapshot = Pick<StaffValue, 'account' | 'orders' | 'loading' | 'error'>;
+const empty: StaffSnapshot = { orders: [], loading: false, error: null };
 
 export function StaffProvider({ children }: { children: React.ReactNode }) {
-  const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const locked = useRef(false);
-
-  async function reload() {
-    try {
-      const next = await readSnapshot();
-      setSnapshot(next);
-      setError(null);
-    } catch {
-      setError('Staff demo storage is unavailable. Check that local storage is enabled and try again.');
-    }
+  const { user, isMockAuth } = useAuth();
+  const uid = user?.uid ?? '';
+  let nativeEnabled = false;
+  if (Platform.OS === 'android') {
+    try { const { NativeModules } = require('react-native') as typeof import('react-native'); requireNativeStage1(NativeModules.DesiiStage1Runtime); nativeEnabled = true; }
+    catch { nativeEnabled = false; }
   }
-
+  const enabled = Boolean(uid && !isMockAuth && ((Platform.OS === 'web' && customerEmulatorEnabled()) || nativeEnabled
+    || isSupabasePreviewEnabled() || (typeof __DEV__ !== 'undefined' && !__DEV__)));
+  const [connection, setConnection] = useState<{ uid: string; api: StaffApi }>();
+  const [snapshot, setSnapshot] = useState<{ uid: string; value: StaffSnapshot }>();
+  const [attempt, retry] = useState(0);
+  const request = useRef(0);
+  const currentUid = useRef(uid);
+  currentUid.current = uid;
+  const currentApi = useRef<StaffApi | null>(null);
+  const api = enabled && connection?.uid === uid ? connection.api : null;
+  currentApi.current = api;
+  const { account, orders, loading, error } = enabled && snapshot?.uid === uid ? snapshot.value : empty;
   useEffect(() => {
-    void reload();
-    if (!web) return;
-    const sync = (event: StorageEvent) => {
-      if (event.key === storageKey || event.key === null) void reload();
-    };
-    window.addEventListener('storage', sync);
-    return () => window.removeEventListener('storage', sync);
-  }, []);
-
-  async function change(update: (current: Snapshot) => Snapshot) {
-    if (locked.current) throw new Error('Please wait for the current action to finish.');
-    locked.current = true;
-    try {
-      const current = await readSnapshot();
-      const next = update(current);
-      await writeSnapshot(next);
-      setSnapshot(next);
-    } finally {
-      locked.current = false;
+    let active = true;
+    if (!enabled) {
+      setConnection(undefined);
+      setSnapshot(undefined);
+      return;
     }
-  }
-
-  function updateData(role: StaffAccount['role'], update: (data: StaffData, actor: StaffAccount) => StaffData) {
-    return change(current => {
-      const data = update(current.data, requireRole(current, role));
-      const next = { ...current, data };
-      if (!activeAccount(next)) next.sessionId = null;
-      return next;
-    });
-  }
-
-  const currentAccount = snapshot ? activeAccount(snapshot) : undefined;
-  const accounts = snapshot?.data.accounts ?? [];
-  const orders = snapshot?.data.orders ?? [];
-
-  return (
-    <StaffContext.Provider value={{
-      account: currentAccount ? withoutPin(currentAccount) : undefined,
-      loading: snapshot === null && error === null,
-      error,
-      partners: currentAccount?.role === 'admin' ? accounts.filter(account => account.role === 'delivery').map(withoutPin) : [],
-      orders: currentAccount?.role === 'admin' ? orders : orders.filter(order => Boolean(currentAccount) && order.partnerId === currentAccount?.id),
-      reload: () => { void reload(); },
-      login: (phone, pin) => {
-        if (!STAFF_DEMO_ENABLED) return Promise.reject(new Error('Delivery PIN preview is available only in development.'));
-        return change(current => ({ ...current, sessionId: checkCredentials(current.data, phone, pin).id }));
-      },
-      hasDeliveryPhone: phone => STAFF_DEMO_ENABLED && Boolean(snapshot?.data.accounts.some(account => account.role === 'delivery' && account.phone === phone.replace(/\D/g, '').slice(-10))),
-      activateAdminDemo: () => change(current => {
-        if (!STAFF_DEMO_ENABLED) throw new Error('Admin demo is available only in development.');
-        if (!current.data.accounts.some(account => account.id === 'demo-admin' && account.role === 'admin')) {
-          throw new Error('Admin demo account is unavailable.');
-        }
-        return { ...current, sessionId: 'demo-admin' };
-      }),
-      logout: () => change(current => ({ ...current, sessionId: null })),
-      savePartner: (draft, id) => updateData('admin', data => {
-        const previous = id ? data.accounts.find(item => item.id === id) : undefined;
-        const partnerId = id ?? `partner-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-        return saveDeliveryPartner(data, partnerId, { ...draft, pin: id ? previous?.pin ?? '' : draft.pin }, Boolean(id));
-      }),
-      setPartnerActive: (id, active) => updateData('admin', data => {
-        const partner = data.accounts.find(item => item.id === id && item.role === 'delivery');
-        if (!partner) throw new Error('This partner record is no longer available.');
-        return saveDeliveryPartner(data, id, { ...partner, active }, true);
-      }),
-      resetPartnerPin: (id, pin) => updateData('admin', data => {
-        const partner = data.accounts.find(item => item.id === id && item.role === 'delivery');
-        if (!partner) throw new Error('This partner record is no longer available.');
-        return saveDeliveryPartner(data, id, { ...partner, pin }, true);
-      }),
-      deletePartner: id => updateData('admin', data => removeDeliveryPartner(data, id)),
-      advanceOrder: (id, status) => updateData('delivery', (data, actor) => progressOrder(data, actor.id, id, status)),
-    }}>{children}</StaffContext.Provider>
-  );
+    setSnapshot({ uid, value: { ...empty, loading: true } });
+    void (Platform.OS === 'web' ? import('./staffApi.web') : import('./staffApi.native')).then(module => {
+      if (active) setConnection({ uid, api: module.createStaffApi(uid) });
+    }).catch(cause => { if (active) setSnapshot({ uid, value: { ...empty,
+      error: cause instanceof Error ? cause.message : 'Delivery services are unavailable.' } }); });
+    return () => { active = false; };
+  }, [enabled, uid, attempt]);
+  const reload = useCallback(async () => {
+    if (!api) { if (enabled) retry(value => value + 1); return; }
+    const id = ++request.current;
+    const update = (change: (previous: StaffSnapshot) => StaffSnapshot) => {
+      if (currentApi.current !== api || currentUid.current !== uid || request.current !== id) return;
+      setSnapshot(previous => ({ uid, value: change(previous?.uid === uid ? previous.value : empty) }));
+    };
+    update(previous => ({ ...previous, loading: true }));
+    let verified: Account | undefined;
+    try {
+      const access = await api.access();
+      verified = { uid: access.uid, name: access.displayName, phone: access.phoneNumber, shopLocation: access.shopLocation };
+      const result = await api.orders();
+      update(() => ({ account: verified, orders: result.orders, loading: false, error: null }));
+    } catch (cause) {
+      const code = (cause as { code?: string })?.code;
+      if (['functions/permission-denied', 'functions/unauthenticated', '42501'].includes(code ?? '')) update(() => empty);
+      else update(previous => ({ ...previous, account: verified ?? previous.account, loading: false,
+        error: cause instanceof Error ? cause.message : 'Staff access verification failed.' }));
+    }
+  }, [api, enabled, uid]);
+  useEffect(() => { if (api) void reload(); }, [api, reload]);
+  useEffect(() => {
+    if (!api || (!account && !error)) return;
+    const unsubscribe = account ? api.subscribe?.(() => { void reload(); }) : undefined;
+    const timer = setInterval(() => { void reload(); }, 15_000);
+    return () => { unsubscribe?.(); clearInterval(timer); };
+  }, [account?.uid, Boolean(error), api, reload]);
+  const advanceOrder = useCallback(async (order: StaffOrder, cashReceived = false) => {
+    if (!api || !order.data.delivery) throw new Error('Order assignment is unavailable.');
+    const status = next[order.data.delivery.status];
+    if (!status) throw new Error('This delivery is complete.');
+    const result = await api.status(order.id, order.data.delivery.statusVersion, status, cashReceived);
+    if (currentApi.current !== api || currentUid.current !== uid) return;
+    setSnapshot(previous => previous?.uid === uid ? { uid, value: { ...previous.value,
+      orders: previous.value.orders.map(item => item.id === order.id && (item.data.delivery?.statusVersion ?? 0) < (result.order.data.delivery?.statusVersion ?? 0)
+        ? result.order : item) } } : previous);
+    void reload();
+  }, [api, reload, uid]);
+  return <Context.Provider value={{ account, loading, orders, error, reload, advanceOrder }}>{children}</Context.Provider>;
 }
 
-export function useStaff() {
-  const value = useContext(StaffContext);
-  if (!value) throw new Error('useStaff requires StaffProvider.');
-  return value;
-}
+export function useStaff() { return useContext(Context); }
