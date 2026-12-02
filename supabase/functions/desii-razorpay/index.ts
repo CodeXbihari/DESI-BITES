@@ -172,6 +172,22 @@ Deno.serve(async request => {
           const checkoutData = { key: credentials().publicKey, amount, currency:'INR', order_id:providerOrderId };
           [intent] = await tx`update desii_private.payment_intents set status='pending', provider_order_id=${providerOrderId},
             checkout_data=${tx.json(checkoutData)},updated_at=now() where id=${intentId} returning *`;
+        } else if (intent.status !== 'paid') {
+          // A customer can lose the Android callback after capture. Check the
+          // existing provider order before asking them to pay again.
+          const payments = await provider('orders/' + id(intent.provider_order_id) + '/payments');
+          if (!Array.isArray(payments.items)) throw new RequestError(502, 'Razorpay payment status is unavailable. Retry the same quote.');
+          const captured = payments.items.filter((payment: Record<string, unknown>) =>
+            payment.status === 'captured' && payment.captured === true);
+          for (const payment of captured) verifyPaymentMatches(intent, payment);
+          if (captured.length > 1) throw new RequestError(409, 'More than one payment was captured. Contact the shop before retrying.');
+          if (captured.length === 1) {
+            [intent] = await tx`update desii_private.payment_intents set status='paid',
+              provider_payment_id=${id(captured[0].id)},verified_at=now(),updated_at=now()
+              where id=${intentId} returning *`;
+          } else if (payments.items.some((payment: Record<string, unknown>) => payment.status === 'authorized')) {
+            throw new RequestError(409, 'Your payment is awaiting capture. Check payment status again before retrying.');
+          }
         }
         return { intentId, providerId:'razorpay', status:intent.status, amountPaise:money(intent.amount_paise), currency:'INR', checkoutData:intent.checkout_data };
       });

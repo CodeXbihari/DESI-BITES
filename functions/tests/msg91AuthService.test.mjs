@@ -142,5 +142,5 @@ test('staff and owner audience continues to select the existing Firebase phone p
   assert.match(native, /sdk\.signInWithPhoneNumber\(auth, phone\)/);
   assert.match(web, /signInWithPhoneNumber\(auth, phone, verifier\)/);
   assert.match(native, /sdk\.signInWithCustomToken\(auth, result\.customToken\)/);
-  assert.match(web, /signInWithCustomToken\(auth, result\.data\.customToken\)/);
+  assert.match(web, /signInWithFirebaseCustomToken\(auth, result\.data\.customToken\)/);
 });

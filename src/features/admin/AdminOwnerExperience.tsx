@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -17,7 +17,7 @@ type Page = 'dashboard' | 'orders' | 'menu' | 'categories' | 'settings' | 'team'
 const tabs: Array<{ id: Page; label: string; icon: React.ComponentProps<typeof Ionicons>['name'] }> = [
   { id: 'dashboard', label: 'Overview', icon: 'grid-outline' }, { id: 'orders', label: 'Orders', icon: 'receipt-outline' },
   { id: 'menu', label: 'Menu', icon: 'restaurant-outline' }, { id: 'categories', label: 'Categories', icon: 'pricetags-outline' },
-  { id: 'settings', label: 'Orders setting', icon: 'settings-outline' }, { id: 'team', label: 'Staff', icon: 'people-outline' },
+  { id: 'settings', label: 'Settings', icon: 'settings-outline' }, { id: 'team', label: 'Staff', icon: 'people-outline' },
   { id: 'locations', label: 'Live locations', icon: 'navigate-outline' },
   { id: 'payments', label: 'Payments', icon: 'card-outline' },
 ];
@@ -58,11 +58,16 @@ export function AdminOwnerExperience({ uid, onExit, adminApi, staffApi: provided
   const [search, setSearch] = useState('');
   const [team, setTeam] = useState<StaffMember[]>([]);
   const [teamError, setTeamError] = useState<string | null>(null);
+  const [readyDeliveries, setReadyDeliveries] = useState<AdminOrderPage>({ orders: [], more: false });
   const [paymentRows, setPaymentRows] = useState<Array<Record<string, any>>>([]);
   const [paymentCursor, setPaymentCursor] = useState<string | null>(null);
   const [paymentMore, setPaymentMore] = useState(false);
   const [refundAmounts, setRefundAmounts] = useState<Record<string, string>>({});
   const [refundKeys, setRefundKeys] = useState<Record<string, string>>({});
+  const loadRequest = useRef(0);
+  const visibleOrderId = useRef<string | undefined>(undefined);
+  visibleOrderId.current = detail?.order.id;
+  const teamRequest = useRef(0);
 
   useEffect(() => {
     let active = true;
@@ -88,29 +93,55 @@ export function AdminOwnerExperience({ uid, onExit, adminApi, staffApi: provided
 
   const load = useCallback(async (refresh = false) => {
     if (!api) return;
+    const request = ++loadRequest.current;
     refresh ? setRefreshing(true) : setBusy(true); setError(null);
     try {
       // This callable verifies the current UID's active owner membership before returning any shop data.
-      await api!.access(); setAuthorized(true); setAccessChecked(true);
-      const [summary, orders] = await Promise.all([api!.bootstrap('today'), api!.orders(orderFilter, null)]);
+      await api.access();
+      if (request !== loadRequest.current) return;
+      setAuthorized(true); setAccessChecked(true);
+      const [summary, orders] = await Promise.all([api.bootstrap('today'), api.orders(orderFilter, null)]);
+      if (request !== loadRequest.current) return;
       setBootstrap(summary); setOrderPage(orders);
-      if (detail) setDetail(await api!.order(detail.order.id));
-    } catch (cause) { setError(message(cause)); setAuthorized(false); setAccessChecked(true); }
-    finally { setBusy(false); setRefreshing(false); }
+      const orderId = visibleOrderId.current;
+      if (orderId) {
+        const updated = await api.order(orderId);
+        if (request === loadRequest.current) setDetail(current => current?.order.id === orderId ? updated : current);
+      }
+    } catch (cause) {
+      if (request !== loadRequest.current) return;
+      const code = (cause as { code?: string })?.code;
+      if (['functions/permission-denied', 'functions/unauthenticated', '42501'].includes(code ?? '')) setAuthorized(false);
+      setError(message(cause)); setAccessChecked(true);
+    } finally {
+      if (request === loadRequest.current) { setBusy(false); setRefreshing(false); }
+    }
   }, [api, orderFilter]);
-  useEffect(() => { void load(); }, [load]);
-  const loadTeam = useCallback(async () => {
-    if (!staffApi) return;
-    try { const result = await staffApi!.team(); setTeam(result.members); setTeamError(null); }
-    catch (cause) { setTeamError(message(cause)); }
-  }, [staffApi]);
+  useEffect(() => { void load(); return () => { loadRequest.current++; }; }, [load]);
+  const loadTeam = useCallback(async (cursor: string | null = null) => {
+    if (!staffApi || !api) return;
+    const request = ++teamRequest.current;
+    try {
+      const [teamResult, pageResult] = await Promise.all([staffApi.team(), api.orders('food_ready', cursor)]);
+      if (request !== teamRequest.current) return;
+      setTeam(teamResult.members);
+      setReadyDeliveries(previous => ({ ...pageResult, orders: cursor
+        ? [...new Map([...previous.orders, ...pageResult.orders].map(order => [order.id, order])).values()]
+        : pageResult.orders }));
+      setTeamError(null);
+    } catch (cause) { if (request === teamRequest.current) setTeamError(message(cause)); }
+  }, [api, staffApi]);
   useEffect(() => { if (authorized && page === 'team') void loadTeam(); }, [authorized, page, loadTeam]);
   useEffect(() => {
     if (!authorized || !api) return;
-    const unsubscribe = api.subscribe?.(() => { void load(true); });
-    const timer = setInterval(() => { void load(true); }, 15_000);
+    const refresh = () => {
+      void load(true);
+      if (page === 'team') void loadTeam();
+    };
+    const unsubscribe = api.subscribe?.(refresh);
+    const timer = setInterval(refresh, 15_000);
     return () => { unsubscribe?.(); clearInterval(timer); };
-  }, [authorized, load, api]);
+  }, [authorized, load, api, page, loadTeam]);
 
   async function perform(key: string, action: () => Promise<unknown>, reload = true) {
     setSaving(key); setActionError(null);
@@ -221,10 +252,15 @@ export function AdminOwnerExperience({ uid, onExit, adminApi, staffApi: provided
 
   return <SafeAreaView style={styles.safe}>
     <View style={styles.header}>
-      <View style={styles.brand}><View style={styles.brandIcon}><Ionicons name="restaurant" size={20} color="#FFF" /></View><View><Text style={styles.brandTitle}>DESI BITES</Text><Text style={styles.brandSub}>{bootstrap?.shop.data.name ?? 'Shop management'} · OWNER</Text></View></View>
+      <View style={styles.brand}><View style={styles.brandIcon}><Ionicons name="restaurant" size={20} color="#FFF" /></View><View style={styles.brandCopy}><Text style={styles.brandTitle}>DESI BITES</Text><Text numberOfLines={1} ellipsizeMode="tail" style={styles.brandSub}>{bootstrap?.shop.data.name ?? 'Shop management'} · OWNER</Text></View></View>
       <View style={styles.headerActions}><Text style={styles.secure}><Ionicons name="shield-checkmark" size={13} color="#477444" /> Server verified</Text><Pressable accessibilityRole="button" onPress={onExit} style={styles.exit}><Ionicons name="arrow-back" size={15} color={theme.primary} /><Text style={styles.exitText}>Customer app</Text></Pressable></View>
     </View>
-    <View style={styles.nav}>{tabs.map(tab => <Pressable key={tab.id} onPress={() => { setPage(tab.id); setDetail(null); setHistoryUid(null); if (tab.id === 'payments') void loadPayments(null); }} accessibilityRole="button" accessibilityState={{ selected: page === tab.id }} style={[styles.navItem, page === tab.id && styles.navSelected]}><Ionicons name={tab.icon} size={16} color={page === tab.id ? theme.primary : theme.muted} /><Text style={[styles.navText, page === tab.id && styles.navTextSelected]}>{tab.label}</Text></Pressable>)}<Pressable accessibilityRole="button" accessibilityLabel="Refresh Admin data" onPress={() => page === 'payments' ? void loadPayments(null) : void load(true)} style={styles.refresh}><Ionicons name="refresh" size={17} color={theme.primary} /></Pressable></View>
+    <View style={styles.nav}>
+      <ScrollView horizontal style={styles.navScroll} showsHorizontalScrollIndicator={false} contentContainerStyle={styles.navTabs}>
+        {tabs.map(tab => <Pressable key={tab.id} onPress={() => { setPage(tab.id); setDetail(null); setHistoryUid(null); if (tab.id === 'payments') void loadPayments(null); }} accessibilityRole="button" accessibilityState={{ selected: page === tab.id }} style={[styles.navItem, page === tab.id && styles.navSelected]}><Ionicons name={tab.icon} size={16} color={page === tab.id ? theme.primary : theme.muted} /><Text style={[styles.navText, page === tab.id && styles.navTextSelected]}>{tab.label}</Text></Pressable>)}
+      </ScrollView>
+      <Pressable accessibilityRole="button" accessibilityLabel="Refresh admin data" onPress={() => page === 'payments' ? void loadPayments(null) : void load(true)} style={styles.refresh}><Ionicons name="refresh" size={17} color={theme.primary} /></Pressable>
+    </View>
     {error ? <View style={styles.error}><Text style={styles.errorText}>{error}</Text><AdminButton label="Retry" onPress={() => void load(true)} compact /></View> : null}
     {actionError ? <Pressable onPress={() => setActionError(null)} style={styles.actionError}><Text style={styles.errorText}>{actionError}</Text><Text style={styles.dismiss}>Dismiss</Text></Pressable> : null}
     {busy && !bootstrap ? <View style={styles.center}><ActivityIndicator color={theme.primary} /><Text style={styles.muted}>Loading shop data…</Text></View> : !bootstrap ? <View style={styles.center}><Text style={styles.muted}>Shop data is unavailable.</Text><AdminButton label="Retry" onPress={() => void load(true)} /></View> : <ScrollView key={`${page}-${detail?.order.id ?? ''}-${historyUid ?? ''}`} style={styles.scroll} contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void load(true)} tintColor={theme.primary} />}>
@@ -236,7 +272,7 @@ export function AdminOwnerExperience({ uid, onExit, adminApi, staffApi: provided
           onCreate={item => void perform('menu-create', () => api!.menuCreate(item))}
           onPatch={(item, patch) => void perform(item.id, () => api!.menu(item, patch))} />
         : page === 'categories' ? <Categories items={filteredCategories} allCategories={bootstrap.categories} search={search} setSearch={setSearch} saving={saving} onCreate={category => void perform('category-create', () => api!.categoryCreate(category))} onPatch={(item, patch) => void perform(item.id, () => api!.category(item, patch))} />
-        : page === 'team' ? <>{teamError ? <View style={styles.error}><Text style={styles.errorText}>{teamError}</Text><AdminButton label="Retry" compact onPress={() => void loadTeam()} /></View> : null}<StaffManagementScreen api={staffApi} members={team} orders={orderPage.orders} onRefresh={() => { void loadTeam(); void load(true); }} /></>
+        : page === 'team' ? <>{teamError ? <View style={styles.error}><Text style={styles.errorText}>{teamError}</Text><AdminButton label="Retry" compact onPress={() => void loadTeam()} /></View> : null}<StaffManagementScreen api={staffApi} members={team} orders={readyDeliveries.orders} onRefresh={() => { void loadTeam(); void load(true); }} />{readyDeliveries.more ? <AdminButton label="More ready orders" onPress={() => { const last = readyDeliveries.orders.at(-1); if (last) void loadTeam(last.id); }} /> : null}</>
         : page === 'locations' ? <LiveLocationAdminScreen uid={uid} />
         : page === 'payments' ? <Payments rows={paymentRows} saving={saving} more={paymentMore} onMore={() => paymentCursor && void loadPayments(paymentCursor, true)} onReconcile={reconcileOwnerPayment} onRefund={refundOwnerPayment} refundAmounts={refundAmounts} setRefundAmounts={setRefundAmounts} />
         : <Settings bootstrap={bootstrap} saving={saving} onToggle={(key, value) => void perform('shop', async () => { const saved = await api!.shop(bootstrap.shop, { [key]: value }); setBootstrap(current => current ? { ...current, shop: saved } : current); })}
@@ -269,7 +305,8 @@ function OrderRow({ item, onPress, customerAction }: { item: AdminEntity<AdminOr
   const pill = order.status === 'placed' ? 'new' : order.status === 'food_ready' ? 'ready' : order.status === 'completed' ? 'completed'
     : order.status === 'rejected' || order.status === 'cancelled' ? 'cancelled'
       : order.status === 'packed' ? 'preparing' : order.status;
-  return <Pressable onPress={onPress} style={styles.orderRow} accessibilityRole="button"><View style={styles.orderMain}><Text style={styles.bold}>#{item.id}</Text><Text style={styles.muted}>{date(order.createdAt)} · {order.items.reduce((sum, line) => sum + line.quantity, 0)} items</Text><Text style={styles.body}>{order.fulfillment === 'delivery' ? `${order.addressSnapshot?.area}, ${order.addressSnapshot?.city}` : 'Pickup'} · Payment {order.payment.status}</Text></View><View style={styles.orderSide}><AdminStatusPill status={pill} label={labelStatus(order.status)} /><Text style={styles.bold}>{rupees(order.totalPaise)}</Text>{customerAction ? <Pressable onPress={event => { event.stopPropagation(); customerAction(); }}><Text style={styles.link}>Customer history</Text></Pressable> : null}</View></Pressable>;
+  const paymentLabel = order.payment.method === 'cash_on_delivery' ? order.payment.status === 'paid' ? 'COD · Cash collected' : 'COD · Cash due' : `Razorpay · ${order.payment.status}`;
+  return <Pressable onPress={onPress} style={styles.orderRow} accessibilityRole="button"><View style={styles.orderMain}><Text style={styles.bold}>#{item.id}</Text><Text style={styles.muted}>{date(order.createdAt)} · {order.items.reduce((sum, line) => sum + line.quantity, 0)} items</Text><Text style={styles.body}>{order.fulfillment === 'delivery' ? `${order.addressSnapshot?.area}, ${order.addressSnapshot?.city}` : 'Pickup'} · {paymentLabel}</Text></View><View style={styles.orderSide}><AdminStatusPill status={pill} label={labelStatus(order.status)} /><Text style={styles.bold}>{rupees(order.totalPaise)}</Text>{customerAction ? <Pressable onPress={event => { event.stopPropagation(); customerAction(); }}><Text style={styles.link}>Customer history</Text></Pressable> : null}</View></Pressable>;
 }
 
 function OrderDetails({ detail, saving, onBack, onChange, onPickupLifecycle, onCancelDelivery, onHistory, onMoreHistory }: { detail: AdminOrderDetails; saving: string | null; onBack: () => void; onChange: (status: ShopStatus) => void; onPickupLifecycle: (status: 'collected' | 'cancelled') => void; onCancelDelivery: () => void; onHistory: (uid: string) => void; onMoreHistory: () => void }) {
@@ -377,12 +414,12 @@ function message(error: unknown) { const code = (error as { code?: string })?.co
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: theme.background }, scroll: { flex: 1 }, content: { padding: 16, paddingBottom: 40, gap: 10 },
-  header: { minHeight: 66, paddingHorizontal: 15, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: theme.card, borderBottomWidth: 1, borderColor: theme.border },
-  brand: { flexDirection: 'row', alignItems: 'center', gap: 9 }, brandIcon: { width: 38, height: 38, borderRadius: 12, backgroundColor: theme.primary, alignItems: 'center', justifyContent: 'center' }, brandTitle: { color: theme.text, fontSize: 14, fontWeight: '900', letterSpacing: 1 }, brandSub: { color: theme.muted, fontSize: 9, marginTop: 3 },
-  headerActions: { alignItems: 'flex-end', gap: 5 }, secure: { color: '#477444', fontSize: 9, fontWeight: '700' }, exit: { flexDirection: 'row', alignItems: 'center', gap: 4 }, exitText: { color: theme.primary, fontSize: 10, fontWeight: '700' },
-  nav: { flexDirection: 'row', alignItems: 'center', gap: 4, padding: 7, backgroundColor: theme.card, borderBottomWidth: 1, borderColor: theme.border }, navItem: { flex: 1, minHeight: 42, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 5, borderRadius: 9 }, navSelected: { backgroundColor: '#F4E7D2' }, navText: { color: theme.muted, fontSize: 9, fontWeight: '600' }, navTextSelected: { color: theme.primary, fontWeight: '800' }, refresh: { width: 32, alignItems: 'center' },
-  title: { gap: 4, marginBottom: 3 }, eyebrow: { color: theme.primary, fontSize: 8, fontWeight: '900', letterSpacing: 1 }, titleText: { color: theme.text, fontSize: 22, fontWeight: '900' }, muted: { color: theme.muted, fontSize: 10 }, body: { color: theme.text, fontSize: 11 }, bold: { color: theme.text, fontSize: 12, fontWeight: '800' }, note: { color: theme.muted, fontSize: 9, marginTop: 5 }, link: { color: theme.primary, fontSize: 10, fontWeight: '800' },
-  metrics: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 }, section: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 }, sectionTitle: { color: theme.text, fontSize: 13, fontWeight: '800' }, orderRow: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 11, borderWidth: 1, borderColor: theme.border, borderRadius: 12, backgroundColor: theme.card }, orderMain: { flex: 1, gap: 4 }, orderSide: { alignItems: 'flex-end', gap: 6 },
-  filters: { gap: 6, paddingVertical: 2 }, filter: { paddingHorizontal: 10, paddingVertical: 7, borderRadius: 99, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.card }, filterActive: { backgroundColor: theme.primary, borderColor: theme.primary }, filterText: { color: theme.muted, fontSize: 9 }, filterTextActive: { color: '#FFF', fontWeight: '800' }, search: { minHeight: 38, paddingHorizontal: 10, borderWidth: 1, borderColor: theme.border, borderRadius: 9, color: theme.text, backgroundColor: theme.card, fontSize: 11 }, priceInput: { width: 85 }, description: { minHeight: 58, marginTop: 8, textAlignVertical: 'top' }, editRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 8 }, toggle: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 }, error: { padding: 10, backgroundColor: '#F5E1DD', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }, actionError: { padding: 9, backgroundColor: '#F5E1DD', flexDirection: 'row', justifyContent: 'space-between' }, errorText: { color: '#8B3D35', fontSize: 10, flex: 1 }, dismiss: { color: '#8B3D35', fontSize: 10, paddingLeft: 8 }, summaryRow: { flexDirection: 'row', justifyContent: 'space-between', padding: 12, backgroundColor: theme.card, borderRadius: 10 }, detailHead: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 10 }, line: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 7 }, historyRow: { padding: 10, borderLeftWidth: 2, borderColor: theme.primary, backgroundColor: theme.card, gap: 4 },
+  header: { minHeight: 66, paddingHorizontal: 15, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, backgroundColor: theme.card, borderBottomWidth: 1, borderColor: theme.border },
+  brand: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 9 }, brandCopy: { flex: 1, minWidth: 0 }, brandIcon: { width: 38, height: 38, borderRadius: 12, backgroundColor: theme.primary, alignItems: 'center', justifyContent: 'center' }, brandTitle: { color: theme.text, fontSize: 14, fontWeight: '900', letterSpacing: 1 }, brandSub: { color: theme.muted, fontSize: 10, marginTop: 3 },
+  headerActions: { flexShrink: 0, alignItems: 'flex-end', gap: 5 }, secure: { color: '#477444', fontSize: 10, fontWeight: '700' }, exit: { flexDirection: 'row', alignItems: 'center', gap: 4 }, exitText: { color: theme.primary, fontSize: 11, fontWeight: '700' },
+  nav: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 7, backgroundColor: theme.card, borderBottomWidth: 1, borderColor: theme.border }, navScroll: { flex: 1, minWidth: 0 }, navTabs: { alignItems: 'center', gap: 4, paddingVertical: 6, paddingRight: 6 }, navItem: { minWidth: 92, minHeight: 42, paddingHorizontal: 10, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6, borderRadius: 9 }, navSelected: { backgroundColor: '#F4E7D2' }, navText: { color: theme.muted, fontSize: 11, fontWeight: '600' }, navTextSelected: { color: theme.primary, fontWeight: '800' }, refresh: { width: 36, height: 42, alignItems: 'center', justifyContent: 'center', borderLeftWidth: 1, borderColor: theme.border },
+  title: { gap: 4, marginBottom: 3 }, eyebrow: { color: theme.primary, fontSize: 10, fontWeight: '900', letterSpacing: 1 }, titleText: { color: theme.text, fontSize: 22, fontWeight: '900', flexShrink: 1 }, muted: { color: theme.muted, fontSize: 12, lineHeight: 17, flexShrink: 1 }, body: { color: theme.text, fontSize: 12, lineHeight: 17, flexShrink: 1 }, bold: { color: theme.text, fontSize: 13, fontWeight: '800', flexShrink: 1 }, note: { color: theme.muted, fontSize: 11, lineHeight: 16, marginTop: 5, flexShrink: 1 }, link: { color: theme.primary, fontSize: 11, fontWeight: '800', flexShrink: 1 },
+  metrics: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 }, section: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 8 }, sectionTitle: { color: theme.text, fontSize: 14, fontWeight: '800', flexShrink: 1 }, orderRow: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 11, borderWidth: 1, borderColor: theme.border, borderRadius: 12, backgroundColor: theme.card }, orderMain: { flex: 1, minWidth: 0, gap: 4 }, orderSide: { maxWidth: '44%', minWidth: 0, alignItems: 'flex-end', gap: 6 },
+  filters: { gap: 6, paddingVertical: 2 }, filter: { paddingHorizontal: 10, paddingVertical: 7, borderRadius: 99, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.card }, filterActive: { backgroundColor: theme.primary, borderColor: theme.primary }, filterText: { color: theme.muted, fontSize: 10 }, filterTextActive: { color: '#FFF', fontWeight: '800' }, search: { minHeight: 42, paddingHorizontal: 10, borderWidth: 1, borderColor: theme.border, borderRadius: 9, color: theme.text, backgroundColor: theme.card, fontSize: 13 }, priceInput: { width: 85 }, description: { minHeight: 58, marginTop: 8, textAlignVertical: 'top' }, editRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 8 }, toggle: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 }, error: { padding: 10, backgroundColor: '#F5E1DD', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }, actionError: { padding: 9, backgroundColor: '#F5E1DD', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }, errorText: { color: '#8B3D35', fontSize: 10, flex: 1, minWidth: 0 }, dismiss: { color: '#8B3D35', fontSize: 10, paddingLeft: 8 }, summaryRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, padding: 12, backgroundColor: theme.card, borderRadius: 10 }, detailHead: { flexDirection: 'row', justifyContent: 'space-between', gap: 8, marginBottom: 10 }, line: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8, paddingVertical: 7 }, historyRow: { padding: 10, borderLeftWidth: 2, borderColor: theme.primary, backgroundColor: theme.card, gap: 4 },
 });

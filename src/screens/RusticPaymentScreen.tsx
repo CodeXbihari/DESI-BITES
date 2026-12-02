@@ -24,18 +24,17 @@ const methods = [
   { id: 'bank', title: 'Net Banking', subtitle: 'Pay from your bank account', icon: 'business-outline' },
 ] as const;
 
-type Method = (typeof methods)[number]['id'];
-
-export function RusticPaymentScreen({ amount, busy, error, onBack, onPay }: {
+export function RusticPaymentScreen({ amount, busy, recovering, error, onBack, onPay }: {
   amount: number;
   busy: boolean;
+  recovering?: boolean;
   error: string | null;
   onBack: () => void;
   onPay: () => void;
 }) {
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const [sheet, setSheet] = useState<Method | 'help' | null>(null);
+  const [helpOpen, setHelpOpen] = useState(false);
   const formattedAmount = amount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const heroHeight = Math.min(width, 520) * (540 / 941);
   return (
@@ -49,7 +48,7 @@ export function RusticPaymentScreen({ amount, busy, error, onBack, onPay }: {
               <Pressable accessibilityRole="button" accessibilityLabel="Back to checkout" disabled={busy} onPress={onBack} style={styles.headerAction}>
                 <Ionicons name="arrow-back" color={palette.cream} size={26} />
               </Pressable>
-              <Pressable accessibilityRole="button" onPress={() => setSheet('help')} style={styles.headerAction}>
+              <Pressable accessibilityRole="button" onPress={() => setHelpOpen(true)} style={styles.headerAction}>
                 <Text style={styles.help}>Help</Text>
                 <Ionicons name="help-circle-outline" color={palette.cream} size={22} />
               </Pressable>
@@ -61,7 +60,7 @@ export function RusticPaymentScreen({ amount, busy, error, onBack, onPay }: {
               <Text accessibilityRole="header" style={styles.title}>Make a Payment</Text>
               <Ionicons name="sparkles" color={palette.burnt} size={20} />
             </View>
-            <Text style={styles.subtitle}>Choose a payment method to complete your order</Text>
+            <Text style={styles.subtitle}>Choose your payment method in Razorpay</Text>
             <View style={styles.amountCard}>
               <View style={styles.amountInner}>
                 <View style={styles.amountCopy}>
@@ -72,15 +71,21 @@ export function RusticPaymentScreen({ amount, busy, error, onBack, onPay }: {
               </View>
             </View>
 
+            {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
+            <Pressable accessibilityRole="button" accessibilityState={{ disabled: busy, busy }}
+              disabled={busy} style={styles.primary} onPress={onPay}>
+              {busy ? <ActivityIndicator color={palette.cream} accessibilityLabel="Checking payment" />
+                : <Text style={styles.primaryText}>{recovering ? 'Check or retry payment' : 'Continue to Razorpay'}</Text>}
+            </Pressable>
+
             <View style={styles.sectionHeading}>
               <View style={styles.line} />
-              <Text accessibilityRole="header" style={styles.sectionTitle}>Select Payment Method</Text>
+              <Text accessibilityRole="header" style={styles.sectionTitle}>Payment methods</Text>
               <View style={styles.line} />
             </View>
 
             {methods.map(method => (
-              <Pressable key={method.id} accessibilityRole="button" onPress={() => setSheet(method.id)}
-                style={({ pressed }) => [styles.method, (pressed || sheet === method.id) && styles.selected]}>
+              <View key={method.id} style={styles.method}>
                 <View style={styles.methodIcon}>
                   <Ionicons name={method.icon} size={23} color={palette.maroon} />
                 </View>
@@ -88,39 +93,24 @@ export function RusticPaymentScreen({ amount, busy, error, onBack, onPay }: {
                   <Text style={styles.methodTitle}>{method.title}</Text>
                   <Text style={styles.methodSubtitle}>{method.subtitle}</Text>
                 </View>
-                <Ionicons name="chevron-forward" color={palette.brown} size={19} />
-              </Pressable>
+              </View>
             ))}
           </View>
         </View>
       </ScrollView>
 
-      <Modal visible={sheet !== null} transparent animationType="slide" onRequestClose={() => { if (!busy) setSheet(null); }}>
+      <Modal visible={helpOpen} transparent animationType="slide" onRequestClose={() => setHelpOpen(false)}>
         <View style={styles.overlay}>
           <SafeAreaView edges={['bottom']} style={styles.sheet} accessibilityViewIsModal>
             <View style={styles.sheetContent}>
               <View style={styles.sheetHeader}>
-                <Text accessibilityRole="header" style={styles.sectionTitle}>
-                  {sheet === 'help' ? 'Payment help' : methods.find(method => method.id === sheet)?.title}
-                </Text>
-                <Pressable accessibilityRole="button" accessibilityLabel="Close payment options" disabled={busy}
-                  onPress={() => setSheet(null)} style={styles.close}>
+                <Text accessibilityRole="header" style={styles.sectionTitle}>Payment help</Text>
+                <Pressable accessibilityRole="button" accessibilityLabel="Close payment help"
+                  onPress={() => setHelpOpen(false)} style={styles.close}>
                   <Ionicons name="close" color={palette.brown} size={23} />
                 </Pressable>
               </View>
-              {sheet === 'help' ? (
-                <Text style={styles.methodSubtitle}>If payment was interrupted, reopen the same quote to check payment before trying again.</Text>
-              ) : (
-                <>
-                  <Text style={styles.methodSubtitle}>Choose your payment option in Razorpay checkout.</Text>
-                  {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
-                  <Pressable accessibilityRole="button" accessibilityState={{ disabled: busy, busy }}
-                    disabled={busy} style={styles.primary} onPress={onPay}>
-                    {busy ? <ActivityIndicator color={palette.cream} accessibilityLabel="Checking payment" />
-                      : <Text style={styles.primaryText}>Continue to Razorpay</Text>}
-                  </Pressable>
-                </>
-              )}
+              <Text style={styles.methodSubtitle}>If payment was interrupted, reopen the same quote to check payment before trying again.</Text>
             </View>
           </SafeAreaView>
         </View>
@@ -153,7 +143,6 @@ const styles = StyleSheet.create({
   sectionTitle: { color: palette.brown, textAlign: 'center', fontSize: 17, fontWeight: '800' },
   line: { flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: palette.brown },
   method: { minHeight: 60, flexDirection: 'row', gap: 9, alignItems: 'center', borderWidth: 1, borderColor: palette.brown, borderRadius: 15, padding: 9, backgroundColor: '#FFF4E0' },
-  selected: { borderColor: palette.maroon, backgroundColor: palette.goldCream },
   methodIcon: { width: 37, height: 37, borderRadius: 10, backgroundColor: palette.goldCream, alignItems: 'center', justifyContent: 'center' },
   methodCopy: { flex: 1 },
   methodTitle: { color: palette.brown, fontWeight: '800', fontSize: 16 },

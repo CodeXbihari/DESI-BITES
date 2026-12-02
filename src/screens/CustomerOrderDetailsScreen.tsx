@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ScrollView, Text, TouchableOpacity, View, StyleSheet, Platform } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { homeTheme } from '../theme/homeTheme';
 import { useCustomerOrders } from '../context/CustomerOrdersContext';
 import { ForegroundLocationShare } from '../features/location/ForegroundLocationShare';
 import { LocationMap } from '../features/location/LocationMap';
@@ -19,7 +21,7 @@ export function CustomerOrderDetailsScreen({ orderId, confirmation = false, onBa
   }, [orderId, orders.enabled, orders.loadOrder]);
   const order = orders.detailId === orderId ? orders.detail : null;
   const trackingCustomerUid = order?.data.fulfillment === 'delivery'
-    && ['picked_up', 'out_for_delivery'].includes(order.data.delivery?.status ?? '')
+    && !['rejected', 'cancelled', 'completed'].includes(order.data.status)
     ? order.data.customerUid : undefined;
   useEffect(() => {
     setTracking(null);
@@ -59,9 +61,13 @@ export function CustomerOrderDetailsScreen({ orderId, confirmation = false, onBa
   const orderDidNotProceed = order?.data.status === 'rejected' || order?.data.status === 'cancelled';
   const statusLabel = (status: string) => status.replaceAll('_', ' ').replace(/^./, value => value.toUpperCase());
   const updatedSeconds = order?.data.updatedAt?.seconds;
-  return <ScrollView contentContainerStyle={styles.page}>
-    <TouchableOpacity accessibilityRole="button" onPress={onBack}><Text>Back</Text></TouchableOpacity>
-    <Text style={styles.title}>{confirmation ? 'Order placed' : 'Order details'}</Text>
+  return <ScrollView style={styles.screen} contentContainerStyle={styles.page}>
+    <View style={styles.header}>
+      <TouchableOpacity accessibilityRole="button" accessibilityLabel="Back to Orders" onPress={onBack} style={styles.back}>
+        <Ionicons name="arrow-back" color={homeTheme.primary} size={24} />
+      </TouchableOpacity>
+      <Text accessibilityRole="header" style={styles.title}>{confirmation ? 'Order placed' : 'Track your order'}</Text>
+    </View>
     <Text selectable>Order ID: {orderId}</Text>
     {!orders.enabled && <Text accessibilityRole="alert">{orders.error}</Text>}
     {orders.enabled && !order && (orders.detailId !== orderId || orders.detailLoading) && <Text>Loading order…</Text>}
@@ -78,8 +84,12 @@ export function CustomerOrderDetailsScreen({ orderId, confirmation = false, onBa
       {orderDidNotProceed ? <Text style={styles.stale}>This order did not proceed to completion. Contact the café if you need help.</Text> : null}
       <View style={styles.refreshRow}><Text style={styles.refreshHint}>{orders.detailLoading ? 'Checking for updates…' : updatedSeconds ? `Updated ${new Date(updatedSeconds * 1000).toLocaleTimeString()}` : 'Status is up to date'}</Text>
         <TouchableOpacity accessibilityRole="button" onPress={() => { void orders.loadOrder(orderId); }}><Text style={styles.refreshAction}>Refresh status</Text></TouchableOpacity></View>
-      <Text>Payment status: {statusLabel(order.data.payment.status)}</Text>
-      {order.data.payment.status === 'unpaid' && <Text>No payment has been collected.</Text>}
+      <Text>Payment method: {order.data.payment.method === 'cash_on_delivery' ? 'Cash on delivery' : 'Razorpay'}</Text>
+      <Text>Payment status: {order.data.payment.method === 'cash_on_delivery'
+        ? order.data.payment.status === 'paid' ? 'Cash collected' : 'Cash due at delivery'
+        : statusLabel(order.data.payment.status)}</Text>
+      {order.data.payment.status === 'unpaid' && order.data.payment.method !== 'cash_on_delivery' && <Text>No payment has been collected.</Text>}
+      {order.data.payment.cashCollectedAt && <Text>Cash collected: {new Date(order.data.payment.cashCollectedAt.seconds * 1000).toLocaleString()}</Text>}
       {order.data.delivery ? <View style={styles.deliveryCard}><Text style={styles.statusTitle}>Delivery status</Text><Text style={styles.statusValue}>{statusLabel(order.data.delivery.status)}</Text></View> : null}
       <Text>{order.data.fulfillment === 'pickup' ? 'Pickup' : 'Delivery'}</Text>
       {order.data.fulfillment === 'pickup' ? <Text>{order.data.pickupStatus === 'collected' ? 'Collected' : order.data.pickupStatus === 'cancelled' ? 'Pickup cancelled' : 'Awaiting collection'} · Expected: {order.data.estimatedPickupAt ? new Date(order.data.estimatedPickupAt.seconds * 1000).toLocaleString() : 'Not provided'}</Text> : null}
@@ -87,11 +97,11 @@ export function CustomerOrderDetailsScreen({ orderId, confirmation = false, onBa
       {order.data.items.map(item => <Text key={item.menuItemId}>{item.quantity} × {item.nameSnapshot} · ₹{(item.lineTotalPaise / 100).toFixed(2)}</Text>)}
       <Text style={styles.title}>Total: ₹{(order.data.totalPaise / 100).toFixed(2)}</Text>
     </View>}
-    {order?.data.fulfillment === 'delivery' && order.data.delivery && ['picked_up', 'out_for_delivery'].includes(order.data.delivery.status) ? <View style={styles.card}>
-      <Text style={styles.statusTitle}>Live delivery tracking</Text>
+    {trackingCustomerUid ? <View style={styles.card}>
+      <Text style={styles.statusTitle}>Delivery tracking</Text>
       <LocationMap markers={trackingMarkers} height={300} emptyMessage="Shop coordinates and partner GPS are not available yet." />
       {!tracking?.shopLocation ? <Text style={styles.muted}>The shop has not configured map coordinates.</Text> : null}
-      {tracking?.location ? <Text style={tracking.location.stale ? styles.stale : styles.muted}>{tracking.location.stale ? 'STALE PARTNER LOCATION' : 'Partner location'} · last update {new Date(tracking.location.updatedAt.seconds * 1000).toLocaleString()}</Text> : <Text style={styles.muted}>No current partner location is available. Updates appear only while the assigned partner shares during delivery.</Text>}
+      {tracking?.location ? <Text style={tracking.location.stale ? styles.stale : styles.muted}>{tracking.location.stale ? 'STALE PARTNER LOCATION' : 'Partner location'} · last update {new Date(tracking.location.updatedAt.seconds * 1000).toLocaleString()}</Text> : <Text style={styles.muted}>Partner GPS appears after the delivery agent accepts the assignment and starts the trip.</Text>}
       <Text style={styles.muted}>No route or ETA is available.</Text>
     </View> : null}
     {order?.data.fulfillment === 'pickup' && !['collected', 'cancelled'].includes(order.data.pickupStatus ?? 'awaiting_collection') ? <ForegroundLocationShare uid={order.data.customerUid} orderId={orderId} kind="pickup" estimatedPickupAt={order.data.estimatedPickupAt} /> : null}
@@ -100,8 +110,12 @@ export function CustomerOrderDetailsScreen({ orderId, confirmation = false, onBa
   </ScrollView>;
 }
 const styles = StyleSheet.create({
-  page: { padding: 24, gap: 18 }, title: { fontSize: 22, fontWeight: '700' },
-  card: { padding: 18, gap: 12, backgroundColor: '#FFF0D7', borderRadius: 12 },
+  screen: { flex: 1, backgroundColor: homeTheme.background },
+  page: { padding: 24, gap: 18 },
+  header: { flexDirection: 'row', gap: 12, alignItems: 'center' },
+  back: { padding: 8, minWidth: 44, minHeight: 44, justifyContent: 'center', alignItems: 'center' },
+  title: { fontSize: 22, fontWeight: '700', color: homeTheme.text },
+  card: { padding: 18, gap: 12, backgroundColor: homeTheme.card, borderRadius: 12, borderWidth: 1, borderColor: homeTheme.border },
   statusHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   statusTitle: { fontSize: 16, fontWeight: '700' }, statusValue: { fontWeight: '800', color: '#8B451E', textTransform: 'capitalize' },
   progressTrack: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 },

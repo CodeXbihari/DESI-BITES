@@ -12,7 +12,7 @@ test('subscribes authenticated shop events, ignores GPS spam for order history a
   };
   const client = {
     realtime: { setAuth: async (...args) => { assert.equal(args.length, 0); steps.push('auth'); } },
-    channel(name) { assert.equal(name, 'shop-orders-desi-bites-cafe'); return channel; },
+    channel(name) { assert.match(name, /^shop-orders-desi-bites-cafe-\d+$/); return channel; },
     async removeChannel(value) { assert.equal(value, channel); steps.push('remove'); },
   };
   const close = subscribeToShopOrders(client, 'desi-bites-cafe', () => refreshes++, assert.fail);
@@ -27,6 +27,7 @@ test('subscribes authenticated shop events, ignores GPS spam for order history a
   assert.equal(refreshes, 3);
   close();
   callback('SUBSCRIBED');
+  events.get('INSERT').next({ new: { kind: 'assignment' } });
   assert.equal(refreshes, 3);
   assert.deepEqual(steps, ['auth', 'subscribe', 'remove']);
 });

@@ -29,5 +29,8 @@ export async function loadCustomerBackend(uid: string): Promise<CustomerBackend>
     return [...globalThis.crypto.getRandomValues(new Uint8Array(16))].map(n => n.toString(16).padStart(2, '0')).join('');
   };
   return { repository, account: { repository, getUid }, orders: createCustomerOrderApi(uid, getUid, repository,
-    async (name, input) => (await httpsCallable(functions, name)(input)).data, newKey, shopId), shopId };
+    async (name, input) => {
+      if (name === 'confirmCustomerCodOrder') throw new Error('Cash on delivery is unavailable for the Firebase backend.');
+      return (await httpsCallable(functions, name)(input)).data;
+    }, newKey, shopId), shopId };
 }

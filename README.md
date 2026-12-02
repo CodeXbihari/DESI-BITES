@@ -121,3 +121,25 @@ above and the linked foundation document supersede its verification counts.
 - Expo Doctor passed 18/20 checks. Remaining failures: the inherited obsolete `splash` field/missing icon assets in `app.json`, and AsyncStorage 3.1.1 where Expo expects 2.2.0. `expo install --check` reports that same existing dependency mismatch. These have not been hidden or changed by the authentication implementation.
 - Native Firebase config files have not been supplied; native builds and SMS verification have not been tested. Browser reCAPTCHA/SMS, real valid/invalid OTP submissions, restart persistence, and logout still require interactive validation.
 - No deployment, Firebase Hosting changes, commits, or pushes were performed.
+## Connected Supabase preview
+
+Start the no-SMS local demo from the `.supabase-cutover` worktree with `npm run backend:preview`.
+Enter any valid Indian mobile number, choose **Send OTP**, then use `123123` on
+the verification screen. Mock identities do not access Supabase data. Once
+Firebase phone authentication is configured, use `npm run backend:firebase-preview`
+to test backend access with real Firebase accounts. For an Android development
+build that starts Metro with demo auth, run `npm run android:demo`. The root
+visual demo uses local order data. In the Firebase authenticated Supabase preview, a confirmed
+paid order appears under **Owner → Orders**. After marking a delivery order
+**Ready**, open **Staff** to assign it to an active driver. The driver sees the
+assignment in **My Orders**, and phone push uses the separate FCM dispatcher.
+See [MSG91 preview setup](docs/msg91-auth.md) for the sign-in configuration.
+
+In **Owner → Staff**, add an agent with their phone number, name and unique
+six-digit PIN. Share the PIN with the agent privately. The owner can remove the
+agent in the same screen, which disables membership and deletes the PIN login.
+Agents choose **Shop owner / staff → Delivery agent? Sign in with phone and PIN**
+on the login screen. PINs are salted PBKDF2 hashes, and five incorrect attempts
+lock that agent's PIN login for 15 minutes. This PIN login is available in the
+Supabase preview build and requires Firebase App Check plus the deployed
+`desii-firebase-auth` Edge Function.

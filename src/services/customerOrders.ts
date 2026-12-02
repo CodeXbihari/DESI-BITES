@@ -19,8 +19,10 @@ export interface CustomerOrderApi {
   uid: string;
   /** Production confirmation is gated on a real, configured payment provider. */
   paymentRequired: boolean;
+  cashOnDeliveryEnabled: boolean;
   quote(input: OrderSubmission): Promise<QuoteReview>;
   confirm(input: ConfirmationSubmission): Promise<Entity<Order>>;
+  confirmCashOnDelivery(input: ConfirmationSubmission): Promise<Entity<Order>>;
   get(orderId: string): Promise<Entity<Order>>;
   history(afterId?: string): Promise<Entity<Order>[]>;
   createPaymentOrder(quoteId: string): Promise<PaymentCheckout>;
@@ -66,13 +68,18 @@ function validatePaymentVerification(value: unknown): PaymentVerification {
 }
 export function createCustomerOrderApi(uid: string, getUid: () => string | null,
   repository: Pick<Repositories, 'kind' | 'orders'>,
-  call: (name: 'createCustomerQuote' | 'confirmCustomerOrder' | 'getCustomerOrder' | 'createCustomerPaymentOrder' | 'verifyCustomerPayment', data: unknown) => Promise<unknown>,
-  newKey: (quoteId: string) => string, shopId = 'demo-desi-bites'): CustomerOrderApi {
+  call: (name: 'createCustomerQuote' | 'confirmCustomerOrder' | 'confirmCustomerCodOrder' | 'getCustomerOrder' | 'createCustomerPaymentOrder' | 'verifyCustomerPayment', data: unknown) => Promise<unknown>,
+  newKey: (quoteId: string) => string, shopId = 'demo-desi-bites', cashOnDeliveryEnabled = false): CustomerOrderApi {
   const identity = () => { if (!['emulator', 'production'].includes(repository.kind) || getUid() !== uid) throw new Error('A matching authenticated Firebase session is required.'); };
   async function request(name: Parameters<typeof call>[0], data: unknown) { identity(); const result = await call(name, data); identity(); return result; }
-  return { uid, paymentRequired: repository.kind === 'production', newKey,
+  return { uid, paymentRequired: repository.kind === 'production', cashOnDeliveryEnabled: repository.kind === 'production' && cashOnDeliveryEnabled, newKey,
     async quote(input) { return validateQuoteReview(await request('createCustomerQuote', input), uid, input.shopId); },
     async confirm(input) { return validateCustomerOrder(await request('confirmCustomerOrder', input), uid); },
+    async confirmCashOnDelivery(input) {
+      identity();
+      if (repository.kind !== 'production') throw new Error('Cash on delivery is unavailable for this backend.');
+      return validateCustomerOrder(await request('confirmCustomerCodOrder', input), uid);
+    },
     async get(orderId) { return validateCustomerOrder(await request('getCustomerOrder', { orderId: id(orderId) }), uid); },
     async createPaymentOrder(quoteId) {
       identity(); if (repository.kind !== 'production') throw new Error('Online payments are only available through the production gateway.');

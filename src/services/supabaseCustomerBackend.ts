@@ -11,7 +11,8 @@ export async function createSupabaseCustomerBackend(
   const { client, accessToken } = createSupabaseSession(uid, currentUser);
   const getUid = () => currentUser()?.uid ?? null;
   const { repository, order, request } = createSupabaseRepositories(client, uid, getUid);
-  if (!await repository.shop.get(shopId)) throw new Error('The configured shop could not be loaded from Supabase.');
+  const shop = await repository.shop.get(shopId);
+  if (!shop) throw new Error('The configured shop could not be loaded from Supabase.');
   if (currentUser()?.phoneNumber) await request(client.rpc('desii_register_phone_account'));
 
   const orders = createCustomerOrderApi(uid, getUid, repository, async (name, input) => {
@@ -48,10 +49,31 @@ export async function createSupabaseCustomerBackend(
         throw error;
       }
     }
+    if (name === 'confirmCustomerCodOrder') {
+      try {
+        const response = await request(client.rpc('desii_confirm_cod_order', {
+          target_quote: id(data.quoteId), submission_key: id(data.submissionKey),
+        }));
+        return order(id(response));
+      } catch (error) {
+        const code = (error as { code?: string }).code;
+        if (code === '23514' || code === '42501' || code === '22023') {
+          throw Object.assign(error as Error, { code: code === '42501' ? 'functions/permission-denied' : 'functions/failed-precondition' });
+        }
+        throw error;
+      }
+    }
     if (name === 'getCustomerOrder') return order(id(data.orderId));
     const response = await client.functions.invoke('desii-razorpay', { body: { action: name, ...data } });
+    const errorContext = (response.error as { context?: unknown } | null)?.context;
+    if (errorContext instanceof Response) {
+      const failure = await errorContext.json().catch(() => null);
+      if (typeof failure?.message === 'string' && failure.message.length <= 200) {
+        throw new Error(failure.message);
+      }
+    }
     return unwrap(response);
-  }, quoteId => `supabase_order_${id(quoteId)}`, shopId);
+  }, quoteId => `supabase_order_${id(quoteId)}`, shopId, shop.data.cashOnDeliveryEnabled === true);
 
   return { repository, account: { repository, getUid }, orders, shopId,
     subscribeToOrders: onChange => subscribeToShopOrders(client, shopId, onChange, onChange) };

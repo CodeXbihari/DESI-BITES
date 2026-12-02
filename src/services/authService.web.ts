@@ -1,4 +1,4 @@
-import { onAuthStateChanged, RecaptchaVerifier, signInWithPhoneNumber, signInWithCustomToken, signOut } from 'firebase/auth';
+import { onAuthStateChanged, RecaptchaVerifier, signInWithPhoneNumber, signInWithCustomToken as signInWithFirebaseCustomToken, signOut } from 'firebase/auth';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { getWebAuth } from '../config/firebase.web';
 import type { AuthUser, OtpConfirmation } from './authTypes';
@@ -47,7 +47,7 @@ export async function requestPhoneOtp(phone: string): Promise<OtpConfirmation> {
 
 export async function requestCustomerOtp(phone: string, options: { allowSignup: boolean; displayName: string; audience?: 'customer' | 'staff' }): Promise<OtpConfirmation> {
   const auth = getWebAuth();
-  if (isSparkAuthPreviewEnabled()) return requestSparkOtp(phone, options, getWebAppCheckToken, token => signInWithCustomToken(auth, token));
+  if (isSparkAuthPreviewEnabled()) return requestSparkOtp(phone, options, getWebAppCheckToken, token => signInWithFirebaseCustomToken(auth, token));
   const functions = getFunctions(auth.app, 'us-central1');
   type SendRequest = { phoneNumber: string; allowSignup: boolean; displayName: string };
   const send = httpsCallable<SendRequest, { challengeId: string }>(functions, 'customerOtpSend');
@@ -60,13 +60,17 @@ export async function requestCustomerOtp(phone: string, options: { allowSignup: 
     confirm: async code => {
       const result = await verify({ challengeId: sent.challengeId, code });
       if (!result.data.customToken) throw new Error('The verification service did not issue a sign-in token.');
-      return signInWithCustomToken(auth, result.data.customToken);
+      return signInWithFirebaseCustomToken(auth, result.data.customToken);
     },
   };
 }
 
 export async function signOutUser(): Promise<void> {
   await signOut(getWebAuth());
+}
+
+export async function signInWithCustomToken(token: string) {
+  return signInWithFirebaseCustomToken(getWebAuth(), token);
 }
 
 export async function saveDisplayName(displayName: string): Promise<void> {

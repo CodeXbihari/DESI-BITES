@@ -127,7 +127,7 @@ export function ForegroundLocationShare({ uid, orderId, kind, enabled = true, es
       : `Your current location is shared with the customer who owns this delivery and the shop owner while this assigned delivery is active.${canShareDuringNavigation ? ' Sharing can continue while navigation is open.' : ''} Sharing starts only after pickup and ends when stopped, delivered, reassigned, revoked, or expired.`}</Text>
     <Text style={styles.body}>{LOCATION_MAP_PROVIDER_NOTICE}</Text>
     {estimatedPickupAt ? <Text style={styles.body}>Expected collection: {new Date(estimatedPickupAt.seconds * 1000).toLocaleString()}</Text> : null}
-    {message ? <Text accessibilityRole="status" style={styles.message}>{message}</Text> : null}
+    {message ? <Text accessibilityLiveRegion="polite" style={styles.message}>{message}</Text> : null}
     <View style={styles.actions}>
       {!running ? <Pressable accessibilityRole="button" disabled={!enabled || working} onPress={() => void begin()} style={styles.button}><Text style={styles.buttonText}>{working ? 'Requesting permission…' : shared ? 'Resume location sharing' : kind === 'pickup' ? 'I agree — share my location' : 'Share live location'}</Text></Pressable> : null}
       {shared || running ? <Pressable accessibilityRole="button" disabled={working} onPress={() => { setWorking(true); void stop().finally(() => setWorking(false)); }} style={styles.stop}><Text style={styles.stopText}>Stop sharing</Text></Pressable> : null}

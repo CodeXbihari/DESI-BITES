@@ -4,6 +4,9 @@
   "main": "index.js",
   "scripts": {
     "start": "expo start",
+    "backend:preview": "EXPO_PUBLIC_AUTH_MODE=mock EXPO_PUBLIC_DESII_BACKEND=supabase EXPO_PUBLIC_DESII_EDGE_AUTH_ENABLED=1 expo start",
+    "backend:firebase-preview": "EXPO_PUBLIC_AUTH_MODE=firebase EXPO_PUBLIC_DESII_BACKEND=supabase EXPO_PUBLIC_DESII_EDGE_AUTH_ENABLED=1 expo start",
+    "android:demo": "EXPO_PUBLIC_AUTH_MODE=mock EXPO_PUBLIC_DESII_BACKEND=supabase EXPO_PUBLIC_DESII_EDGE_AUTH_ENABLED=1 expo run:android",
     "android": "expo run:android",
     "ios": "expo run:ios",
     "web": "expo start --web",

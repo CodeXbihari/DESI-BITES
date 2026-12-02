@@ -82,8 +82,9 @@ function MainApp({ onLogout, onReplayOnboarding, onOpenSearch, onCheckout, onOpe
   const isHome = currentTab === 'home';
   const isProfile = currentTab === 'profile';
   const usesLoginPalette = isHome || isProfile;
-  const activeTabColor = usesLoginPalette ? homeTheme.primary : colors.primary;
-  const inactiveTabColor = usesLoginPalette ? homeTheme.muted : colors.textMuted;
+  const usesThemedTabBar = usesLoginPalette || currentTab === 'orders' || currentTab === 'reorder';
+  const activeTabColor = usesThemedTabBar ? homeTheme.primary : colors.primary;
+  const inactiveTabColor = usesThemedTabBar ? homeTheme.muted : colors.textMuted;
 
   // The tab bar already sits outside the screen container. Reserve only the
   // part of the cart's measured height and bottom offset that covers Home.
@@ -124,7 +125,7 @@ function MainApp({ onLogout, onReplayOnboarding, onOpenSearch, onCheckout, onOpe
 
       {/* Bottom Tab Bar */}
       <View
-        style={[styles.tabBar, usesLoginPalette && styles.homeTabBar, { height: 56 + insets.bottom, paddingBottom: insets.bottom }]}
+        style={[styles.tabBar, usesThemedTabBar && styles.homeTabBar, { height: 56 + insets.bottom, paddingBottom: insets.bottom }]}
         onLayout={({ nativeEvent: { layout } }) => setTabBarHeight(layout.height)}
       >
         <TouchableOpacity
@@ -140,9 +141,9 @@ function MainApp({ onLogout, onReplayOnboarding, onOpenSearch, onCheckout, onOpe
           <Text
             style={[
               styles.tabLabel,
-              usesLoginPalette && styles.homeTabLabel,
+              usesThemedTabBar && styles.homeTabLabel,
               currentTab === 'home' && styles.tabLabelActive,
-              currentTab === 'home' && usesLoginPalette && styles.homeTabLabelActive,
+              currentTab === 'home' && usesThemedTabBar && styles.homeTabLabelActive,
             ]}
           >
             Home
@@ -165,9 +166,9 @@ function MainApp({ onLogout, onReplayOnboarding, onOpenSearch, onCheckout, onOpe
           <Text
             style={[
               styles.tabLabel,
-              usesLoginPalette && styles.homeTabLabel,
+              usesThemedTabBar && styles.homeTabLabel,
               currentTab === 'orders' && styles.tabLabelActive,
-              currentTab === 'orders' && usesLoginPalette && styles.homeTabLabelActive,
+              currentTab === 'orders' && usesThemedTabBar && styles.homeTabLabelActive,
             ]}
           >
             Orders
@@ -183,9 +184,9 @@ function MainApp({ onLogout, onReplayOnboarding, onOpenSearch, onCheckout, onOpe
           <Text
             style={[
               styles.tabLabel,
-              usesLoginPalette && styles.homeTabLabel,
+              usesThemedTabBar && styles.homeTabLabel,
               currentTab === 'reorder' && styles.tabLabelActive,
-              currentTab === 'reorder' && usesLoginPalette && styles.homeTabLabelActive,
+              currentTab === 'reorder' && usesThemedTabBar && styles.homeTabLabelActive,
             ]}
           >
             Reorder
@@ -205,9 +206,9 @@ function MainApp({ onLogout, onReplayOnboarding, onOpenSearch, onCheckout, onOpe
           <Text
             style={[
               styles.tabLabel,
-              usesLoginPalette && styles.homeTabLabel,
+              usesThemedTabBar && styles.homeTabLabel,
               currentTab === 'profile' && styles.tabLabelActive,
-              currentTab === 'profile' && usesLoginPalette && styles.homeTabLabelActive,
+              currentTab === 'profile' && usesThemedTabBar && styles.homeTabLabelActive,
             ]}
           >
             Profile
@@ -347,7 +348,7 @@ function RootNavigator({ initialRoute, onOnboardingChange, onOpenAdmin }: { init
 }
 
 function AppContent() {
-  const { user, initializing, isMockAuth, logout } = useAuth();
+  const { user, initializing, isMockAuth, logout, adminPinLoginUid, clearAdminPinLogin } = useAuth();
   const staff = useStaff();
   const [isLoading, setIsLoading] = useState(true);
   const [hasCompletedOnboarding, setHasCompletedOnboarding] = useState(false);
@@ -370,6 +371,11 @@ function AppContent() {
   }, [customerNotificationOrderId, user?.uid, staff.account?.uid, adminUid, navigationReady]);
 
   useEffect(() => { setAdminUid(null); }, [user?.uid]);
+  useEffect(() => {
+    if (!adminPinLoginUid || user?.uid !== adminPinLoginUid || isMockAuth) return;
+    setAdminUid(adminPinLoginUid);
+    clearAdminPinLogin();
+  }, [adminPinLoginUid, user?.uid, isMockAuth, clearAdminPinLogin]);
   useEffect(() => {
     if (ownerNotificationOrderId && user && !isMockAuth) setAdminUid(user.uid);
   }, [ownerNotificationOrderId, user?.uid, isMockAuth]);
@@ -397,16 +403,18 @@ function AppContent() {
     return <SafeAreaProvider><DeliveryDashboardScreen highlightOrderId={staffNotificationOrderId} onLogout={() => { void logout().catch(error => Alert.alert('Sign out failed', authErrorMessage(error))); }} /></SafeAreaProvider>;
   }
 
+  if (adminUid && user?.uid === adminUid) {
+    return <SafeAreaProvider><AdminOwnerExperience key={adminUid} uid={adminUid} notificationOrderId={ownerNotificationOrderId}
+      onNotificationOpened={() => setOwnerNotificationOrderId(null)}
+      onExit={() => { setOwnerNotificationOrderId(null); setAdminUid(null); }} /></SafeAreaProvider>;
+  }
+
   return (
     <SafeAreaProvider>
       <CustomerExperienceProviders>
-        {adminUid && user?.uid === adminUid
-          ? <AdminOwnerExperience uid={adminUid} notificationOrderId={ownerNotificationOrderId}
-              onNotificationOpened={() => setOwnerNotificationOrderId(null)}
-              onExit={() => { setOwnerNotificationOrderId(null); setAdminUid(null); }} />
-          : <NavigationContainer ref={rootNavigationRef} onReady={() => setNavigationReady(true)}>
-              <RootNavigator initialRoute={hasCompletedOnboarding ? 'Login' : 'Onboarding'} onOnboardingChange={setHasCompletedOnboarding} onOpenAdmin={() => { if (user && !isMockAuth) setAdminUid(user.uid); }} />
-            </NavigationContainer>}
+        <NavigationContainer ref={rootNavigationRef} onReady={() => setNavigationReady(true)}>
+          <RootNavigator initialRoute={hasCompletedOnboarding ? 'Login' : 'Onboarding'} onOnboardingChange={setHasCompletedOnboarding} onOpenAdmin={() => { if (user && !isMockAuth) setAdminUid(user.uid); }} />
+        </NavigationContainer>
       </CustomerExperienceProviders>
     </SafeAreaProvider>
   );

@@ -6,6 +6,7 @@ export type Fulfillment = 'pickup' | 'delivery';
 export type OrderStatus = 'placed' | 'accepted' | 'rejected' | 'preparing' | 'packed' | 'food_ready' | 'completed' | 'cancelled';
 export type DeliveryStatus = 'assigned' | 'accepted' | 'picked_up' | 'out_for_delivery' | 'delivered' | 'cancelled';
 export type PickupStatus = 'awaiting_collection' | 'collected' | 'cancelled';
+export type PaymentMethod = 'razorpay' | 'cash_on_delivery';
 export interface GeoLocation { latitude: number; longitude: number }
 
 export interface Shop extends AuditFields {
@@ -15,6 +16,7 @@ export interface Shop extends AuditFields {
   timezone: 'Asia/Kolkata';
   acceptsOrders: boolean;
   deliveryEnabled: boolean;
+  cashOnDeliveryEnabled?: boolean;
   deliveryRadiusMeters?: number;
   shopLocation?: GeoLocation | null;
   fulfillmentOptions: Fulfillment[];
@@ -83,7 +85,11 @@ interface OrderBase extends AuditFields {
   totalPaise: number;
   status: OrderStatus;
   statusVersion: number;
-  payment: { status: 'unpaid' | 'pending' | 'paid' | 'failed' | 'refunded' };
+  payment: {
+    status: 'unpaid' | 'pending' | 'paid' | 'failed' | 'refunded';
+    method?: PaymentMethod;
+    cashCollectedAt?: Instant;
+  };
   delivery?: DeliveryAssignment | null;
   estimatedPickupAt?: Instant;
   pickupStatus?: PickupStatus;

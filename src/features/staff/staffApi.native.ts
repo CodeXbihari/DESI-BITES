@@ -21,15 +21,23 @@ export function createStaffApi(uid: string) {
       return user ? { uid: user.uid, getIdToken: () => user.getIdToken() } : null;
     });
   };
+  const pinManage = async (operation: 'upsert' | 'remove', phoneNumber: string, pin?: string, displayName?: string) => {
+    const user = auth.currentUser;
+    if (!supabase || !user || user.uid !== uid) throw new Error('Delivery PIN management requires an active Supabase owner session.');
+    const { manageDeliveryPin } = await import('../../services/staffPinAuth');
+    return manageDeliveryPin({ operation, shopId, phoneNumber, ...(pin ? { pin } : {}), ...(displayName ? { displayName } : {}) }, await user.getIdToken());
+  };
   return {
     subscribe: supabase?.subscribe,
     access: () => call<StaffAccess>({ op: 'access' }),
     orders: () => call<{ orders: StaffOrder[] }>({ op: 'orders' }),
-    status: (orderId: string, expectedVersion: number, status: string) => call<{ order: StaffOrder; alreadyApplied: boolean }>({ op: 'status', orderId, expectedVersion, status }),
+    status: (orderId: string, expectedVersion: number, status: string, cashReceived = false) => call<{ order: StaffOrder; alreadyApplied: boolean }>({ op: 'status', orderId, expectedVersion, status, ...(cashReceived ? { cashReceived } : {}) }),
     team: () => call<{ members: StaffMember[] }>({ op: 'team' }),
     upsert: (staffUid: string, displayName: string, active: boolean) => call<StaffMember>({ op: 'upsertStaff', staffUid, displayName, active }),
     setActive: (staffUid: string, active: boolean) => call<StaffMember>({ op: 'staffActive', staffUid, active }),
     remove: (staffUid: string) => call<{ uid: string; removed: true }>({ op: 'removeStaff', staffUid }),
+    upsertByPhone: (phoneNumber: string, pin: string, displayName: string) => pinManage('upsert', phoneNumber, pin, displayName),
+    removeByPhone: (phoneNumber: string) => pinManage('remove', phoneNumber),
     assign: (orderId: string, staffUid: string) => call<StaffOrder>({ op: 'assign', orderId, staffUid }),
   };
 }

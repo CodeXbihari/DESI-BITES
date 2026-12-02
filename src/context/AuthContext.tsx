@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 import { normalizeIndianPhone, RESEND_COOLDOWN_MS, validateOtp, authErrorMessage } from '../services/authValidation';
 import { isMockAuthEnabled } from '../services/authMode';
@@ -26,10 +26,14 @@ interface AuthContextValue {
   initializing: boolean;
   setupError: string | null;
   profileError: string | null;
+  adminPinLoginUid: string | null;
   busy: boolean;
   phoneNumber: string | null;
   resendAt: number;
   sendOtp: (phone: string, displayName?: string, allowSignup?: boolean, audience?: 'customer' | 'staff') => Promise<void>;
+  loginDeliveryWithPin: (phone: string, pin: string) => Promise<void>;
+  loginOwnerWithPin: (phone: string, pin: string) => Promise<void>;
+  clearAdminPinLogin: () => void;
   resendOtp: () => Promise<void>;
   verifyOtp: (code: string) => Promise<void>;
   logout: () => Promise<void>;
@@ -41,6 +45,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [initializing, setInitializing] = useState(true);
   const [setupError, setSetupError] = useState<string | null>(null);
   const [profileError, setProfileError] = useState<string | null>(null);
+  const [adminPinLoginUid, setAdminPinLoginUid] = useState<string | null>(null);
   const pendingName = useRef('');
   const otpAudience = useRef<'customer' | 'staff'>('customer');
   const saveNameAfterFirebaseOtp = useRef(false);
@@ -78,6 +83,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (!active) return;
         authenticatedUid.current = nextUser?.uid ?? null;
         setUser(nextUser);
+        setAdminPinLoginUid(current => current && current !== nextUser?.uid ? null : current);
         setProfileError(null);
         if (nextUser && pendingName.current && saveNameAfterFirebaseOtp.current) {
           const name = pendingName.current;
@@ -150,6 +156,35 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
   }
 
+  async function loginDeliveryWithPin(value: string, pin: string) {
+    const phone = normalizeIndianPhone(value);
+    if (!/^\d{6}$/.test(pin)) throw new Error('Enter the six-digit delivery PIN.');
+    await exclusive(async () => {
+      if (isMockAuthMode || isCustomerEmulatorMode || !isSparkAuthPreviewEnabled()) {
+        throw new Error('Delivery PIN sign-in is available in the Supabase app build only.');
+      }
+      const service = await import('../services/staffPinAuth');
+      await service.signInDeliveryWithPin(phone, pin);
+    });
+  }
+
+  async function loginOwnerWithPin(value: string, pin: string) {
+    const phone = normalizeIndianPhone(value);
+    if (!/^\d{6}$/.test(pin)) throw new Error('Enter the six-digit admin PIN.');
+    await exclusive(async () => {
+      if (isMockAuthMode || isCustomerEmulatorMode || !isSparkAuthPreviewEnabled()) {
+        throw new Error('Admin PIN sign-in is available in the Supabase app build only.');
+      }
+      const service = await import('../services/staffPinAuth');
+      const credential = await service.signInOwnerWithPin(phone, pin);
+      setAdminPinLoginUid(credential.user.uid);
+    });
+  }
+
+  const clearAdminPinLogin = useCallback(() => {
+    setAdminPinLoginUid(null);
+  }, []);
+
   async function resendOtp() {
     if (!phoneNumber) throw new Error('Please return to the login screen and request a new code.');
     await exclusive(async () => {
@@ -189,20 +224,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         authenticatedUid.current = null;
         setUser(null);
       } else {
-        if (user && Platform.OS === 'android') {
-          const tracking = await import('../features/location/deliveryLocationService');
-          await tracking.stopDeliveryLocationService(user.uid).catch(() => {});
-        }
-        if (!isCustomerEmulatorMode) {
-          const notifications = Platform.OS === 'web'
-            ? await import('../services/notifications.web')
-            : await import('../services/notifications.native');
-          await notifications.removeNotificationDevice();
+        try {
+          if (user && Platform.OS === 'android') {
+            const tracking = await import('../features/location/deliveryLocationService');
+            await tracking.stopDeliveryLocationService(user.uid).catch(() => {});
+          }
+          if (!isCustomerEmulatorMode) {
+            const notifications = Platform.OS === 'web'
+              ? await import('../services/notifications.web')
+              : await import('../services/notifications.native');
+            await notifications.removeNotificationDevice();
+          }
+        } catch {
+          // Device cleanup can fail while offline. Always clear the Firebase session.
         }
         const service = await import('../services/authService');
         await service.signOutUser();
       }
       confirmation.current = null;
+      setAdminPinLoginUid(null);
       pendingName.current = '';
       saveNameAfterFirebaseOtp.current = false;
       otpAudience.current = 'customer';
@@ -213,7 +253,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
   }
 
-  return <AuthContext.Provider value={{ user, isMockAuth: isMockAuthMode, initializing, setupError, profileError, busy, phoneNumber, resendAt, sendOtp, resendOtp, verifyOtp, logout }}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ user, isMockAuth: isMockAuthMode, initializing, setupError, profileError, adminPinLoginUid, busy, phoneNumber, resendAt, sendOtp, loginDeliveryWithPin, loginOwnerWithPin, clearAdminPinLogin, resendOtp, verifyOtp, logout }}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {

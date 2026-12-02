@@ -73,8 +73,11 @@ test('pending confirmation survives controller disposal/reload and keeps its sub
 test('a Razorpay handoff persists the same quote and submission key before confirmation', async () => {
   const f = fixture({ paymentRequired: true });
   await f.session.start();
-  await f.session.quote(draft());
+  const quote = await f.session.quote(draft());
   const attempt = f.session.getSnapshot().attempt;
+  assert.equal(quote, attempt.quote);
+  assert.equal(quote.totalPaise, 26000);
+  assert.equal(f.pending, null);
   await assert.rejects(f.session.preparePayment('another-quote'), /Checkout changed/);
   assert.equal(f.pending, null);
   await f.session.preparePayment(attempt.quote.quoteId);
@@ -104,7 +107,8 @@ test('account switch during confirmation cannot publish success or clear another
 });
 test('changing checkout during a quote request discards its late result', async () => {
   const f = fixture(); await f.session.start(); const gate = f.delayQuote();
-  const work = f.session.quote(draft()); await tick(); f.session.updateDraft({ ...draft(), key: 'changed' }); gate.resolve(); await work;
+  const work = f.session.quote(draft()); await tick(); f.session.updateDraft({ ...draft(), key: 'changed' }); gate.resolve();
+  assert.equal(await work, undefined);
   assert.equal(f.session.getSnapshot().attempt, null); assert.equal(f.session.getSnapshot().phase, 'idle');
 });
 test('changed reviewed checkout and definitive server rejection require a new quote', async () => {

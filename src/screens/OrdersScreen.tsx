@@ -3,32 +3,59 @@ import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-nati
 import { Ionicons } from '@expo/vector-icons';
 import { useCustomerOrders } from '../context/CustomerOrdersContext';
 import { colors } from '../theme/colors';
+import { homeTheme } from '../theme/homeTheme';
+
+const closedStatuses = new Set(['completed', 'rejected', 'cancelled']);
+const displayStatus = (status: string) => status.replaceAll('_', ' ').replace(/^./, letter => letter.toUpperCase());
 
 export const OrdersScreen: React.FC<{ onOpenOrder?: (id: string) => void; onBack?: () => void }> = ({ onOpenOrder, onBack }) => {
   const orders = useCustomerOrders();
+  const activeOrder = orders.orders.find(order => !closedStatuses.has(order.data.status));
   return <View style={styles.container}>
     <View style={styles.header}>
       {onBack && <TouchableOpacity accessibilityRole="button" onPress={onBack}><Text>Back</Text></TouchableOpacity>}
       <Text style={styles.title}>Your Orders</Text>
-      <Text style={styles.subtitle}>Stored orders · payment remains unpaid</Text>
+      <Text style={styles.subtitle}>View order status and receipt history</Text>
     </View>
-    <ScrollView style={styles.content}>
+    <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
       {orders.loading && <Text>Loading orders…</Text>}
       {!!orders.error && <View><Text accessibilityRole="alert">{orders.error}</Text>
         {orders.enabled && <TouchableOpacity accessibilityRole="button" onPress={() => { void orders.history(); }}><Text>Retry orders</Text></TouchableOpacity>}</View>}
       {!orders.loading && !orders.error && !orders.orders.length && <View style={styles.emptyState}>
-        <Text style={styles.emptyTitle}>No orders yet</Text><Text>Your confirmed orders will appear here.</Text>
+        <Ionicons name="receipt-outline" size={56} color={homeTheme.muted} />
+        <Text style={styles.emptyTitle}>No orders yet</Text>
+        <Text style={styles.emptySub}>Your orders and receipts will appear here.</Text>
       </View>}
+      {activeOrder && onOpenOrder && <View style={styles.activeOrderCard}>
+        <View style={styles.activeHeader}>
+          <View style={styles.pulsingBadge}><View style={styles.dot} /><Text style={styles.activeBadgeText}>ACTIVE ORDER</Text></View>
+        </View>
+        <Text style={styles.activeOrderId}>{activeOrder.id}</Text>
+        <Text style={styles.activeSummary}>{displayStatus(activeOrder.data.status)} · ₹{(activeOrder.data.totalPaise / 100).toFixed(2)}</Text>
+        <TouchableOpacity accessibilityRole="button" onPress={() => onOpenOrder(activeOrder.id)} style={styles.trackBtn}>
+          <Text style={styles.trackBtnText}>Track order</Text><Ionicons name="arrow-forward" size={16} color="#FFFFFF" />
+        </TouchableOpacity>
+      </View>}
+      {orders.orders.length > 0 && <Text style={styles.sectionTitle}>Order history</Text>}
       {orders.orders.map(order => <View key={order.id} style={styles.orderCard}>
-        <Text style={styles.orderId}>{order.id}</Text>
-        <Text>{new Date(order.data.createdAt.seconds * 1000).toLocaleString()}</Text>
-        <Text>Status: {order.data.status === 'placed' ? 'Placed' : order.data.status.replace('_', ' ')}</Text>
-        {order.data.delivery ? <Text>Delivery: {order.data.delivery.status.replaceAll('_', ' ')}</Text> : null}
-        <Text>{order.data.fulfillment === 'pickup' ? 'Pickup' : 'Delivery'}</Text>
-        {order.data.items.map(item => <Text key={item.menuItemId}>{item.quantity} × {item.nameSnapshot}</Text>)}
-        <Text>Total: ₹{(order.data.totalPaise / 100).toFixed(2)} · Payment: {order.data.payment.status.replace(/^./, letter => letter.toUpperCase())}</Text>
-        <Text>No payment has been collected.</Text>
-        <TouchableOpacity accessibilityRole="button" onPress={() => onOpenOrder?.(order.id)}><Text>View order details</Text></TouchableOpacity>
+        <View style={styles.orderCardTop}>
+          <View style={{ flex: 1 }}><Text style={styles.orderId}>{order.id}</Text>
+            <Text style={styles.orderDate}>{new Date(order.data.createdAt.seconds * 1000).toLocaleString()}</Text></View>
+          <View style={styles.statusPill}><Text style={styles.statusText}>{displayStatus(order.data.status)}</Text></View>
+        </View>
+        <View style={styles.itemsSummary}>
+          <Text style={styles.itemLine}>{displayStatus(order.data.fulfillment)}{order.data.delivery ? ` · ${displayStatus(order.data.delivery.status)}` : ''}</Text>
+          {order.data.items.map(item => <Text style={styles.itemLine} key={item.menuItemId}>{item.quantity} × {item.nameSnapshot}</Text>)}
+        </View>
+        <View style={styles.orderFooter}>
+          <View><Text style={styles.totalLabel}>Total <Text style={styles.totalPrice}>₹{(order.data.totalPaise / 100).toFixed(2)}</Text></Text>
+            <Text style={styles.orderDate}>Payment: {order.data.payment.method === 'cash_on_delivery'
+              ? order.data.payment.status === 'paid' ? 'Cash collected' : 'Cash due at delivery'
+              : displayStatus(order.data.payment.status)}</Text></View>
+          {onOpenOrder && <TouchableOpacity accessibilityRole="button" style={styles.reorderBtn} onPress={() => onOpenOrder(order.id)}>
+            <Text style={styles.reorderText}>View order details</Text>
+          </TouchableOpacity>}
+        </View>
       </View>)}
       {orders.enabled && <TouchableOpacity accessibilityRole="button" disabled={orders.loading} onPress={() => { void orders.history(); }}><Text>Refresh orders</Text></TouchableOpacity>}
       {orders.more && <TouchableOpacity accessibilityRole="button" disabled={orders.loading} onPress={() => { void orders.history(true); }}><Text>Load more orders</Text></TouchableOpacity>}
@@ -39,15 +66,15 @@ export const OrdersScreen: React.FC<{ onOpenOrder?: (id: string) => void; onBack
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.background,
+    backgroundColor: homeTheme.background,
   },
   header: {
     paddingHorizontal: 16,
     paddingTop: 16,
     paddingBottom: 12,
-    backgroundColor: colors.card,
+    backgroundColor: homeTheme.header,
     borderBottomWidth: 1,
-    borderBottomColor: colors.borderLight,
+    borderBottomColor: homeTheme.border,
   },
   title: {
     fontSize: 20,
@@ -64,7 +91,7 @@ const styles = StyleSheet.create({
     paddingBottom: 110,
   },
   activeOrderCard: {
-    backgroundColor: '#0F172A',
+    backgroundColor: homeTheme.primaryDark,
     borderRadius: 16,
     padding: 16,
     marginBottom: 20,
@@ -100,11 +127,6 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '800',
   },
-  activeEta: {
-    color: '#22C55E',
-    fontSize: 12,
-    fontWeight: '700',
-  },
   activeOrderId: {
     color: '#FFFFFF',
     fontSize: 16,
@@ -112,13 +134,13 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   activeSummary: {
-    color: '#94A3B8',
+    color: homeTheme.header,
     fontSize: 12,
     marginTop: 2,
     marginBottom: 14,
   },
   trackBtn: {
-    backgroundColor: colors.primary,
+    backgroundColor: homeTheme.primary,
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',

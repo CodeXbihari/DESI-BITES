@@ -149,6 +149,21 @@ test('checkout requests a trusted quote and displays its snapshots and totals fo
   assert.match(html, /Server dish/); assert.match(html, /Final trusted total: ₹300.00/); assert.match(html, /Payment will remain Unpaid/);
   const button = buttons.find(b => b.accessibilityLabel === 'Confirm unpaid order'); assert.ok(button); assert.equal(button.disabled, false); button.onPress(); assert.equal(confirmed, 1);
 });
+test('online pickup exposes one payment action and first requests a server quote', () => {
+  let submitted;
+  const values = { cart: [fixture], fulfillment: 'pickup' };
+  const connected = { paymentRequired: true, quote: async draft => { submitted = draft; } };
+  const html = render(values, {}, connected);
+  assert.doesNotMatch(html, /Review checkout|Confirm unpaid order|Continue to Razorpay/);
+  const action = buttons.find(button => button.accessibilityLabel === 'Proceed to payment');
+  assert.ok(action);
+  assert.equal(action.disabled, false);
+  action.onPress();
+  assert.deepEqual(submitted.input.items, [{ menuItemId: 'fixture', quantity: 2 }]);
+
+  render(values, {}, { ...connected, phase: 'quoting' });
+  assert.equal(buttons.find(button => button.accessibilityLabel === 'Proceed to payment')?.disabled, true);
+});
 test('uncertain checkout offers same-submission retry and blocks requesting another quote', () => {
   const html = render({ cart: [fixture], fulfillment: 'pickup' }, {}, { phase: 'uncertain', checkoutError: 'Retry same submission.' });
   assert.match(reviewButton(html), /aria-disabled="true"/); assert.match(html, /Retry same submission/);
@@ -173,6 +188,18 @@ test('customer order details show delivery assignment progress from the server o
   orders = { enabled: true, detailId: order.id, detail: order, detailLoading: false, detailError: null, loadOrder() {} };
   const html = renderToStaticMarkup(React.createElement(CustomerOrderDetailsScreen, { orderId: order.id, onBack() {}, onHistory() {} }));
   assert.match(html, /Food ready/); assert.match(html, /Delivery status/); assert.match(html, /Out for delivery/);
+});
+test('paid delivery order confirmation shows tracking before the agent has picked up the order', () => {
+  buttons = [];
+  orders = { enabled: true, detailId: 'new-delivery', detail: { id: 'new-delivery', data: {
+    createdAt: { seconds: 1000 }, updatedAt: { seconds: 1000 }, status: 'placed', statusVersion: 1,
+    customerUid: 'customer-a', payment: { status: 'paid' }, fulfillment: 'delivery', totalPaise: 20000, items: [],
+  } }, detailLoading: false, detailError: null, loadOrder() {} };
+  const html = renderToStaticMarkup(React.createElement(CustomerOrderDetailsScreen, {
+    orderId: 'new-delivery', confirmation: true, onBack() {}, onHistory() {},
+  }));
+  assert.match(html, /Delivery tracking/);
+  assert.match(html, /Partner GPS appears after the delivery agent accepts the assignment and starts the trip/);
 });
 test('history distinguishes loading, error, empty and pagination states', () => {
   for (const [state, expected] of [[{ loading: true }, /Loading orders/], [{ error: 'History unavailable' }, /History unavailable/], [{}, /No orders yet/], [{ more: true }, /Load more orders/]]) {
@@ -204,5 +231,6 @@ test('rustic payment presentation uses the quoted amount and contains no simulat
   assert.match(html, /Make a Payment/);
   assert.match(html, /₹225.50/);
   assert.match(html, /Net Banking/);
+  assert.match(html, /Continue to Razorpay/);
   assert.doesNotMatch(html, /Simulate|Demo payment/);
 });

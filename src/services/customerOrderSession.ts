@@ -1,8 +1,8 @@
-import type { Entity, Order } from '../backend/types';
+import type { Entity, Order, PaymentMethod } from '../backend/types';
 import { validateQuoteReview, type CustomerOrderApi, type OrderSubmission, type QuoteReview } from './customerOrders.ts';
 
 export interface CartSubmission { uid: string; version: number; instance: string }
-export interface CheckoutDraft { input: OrderSubmission; key: string; cart: CartSubmission }
+export interface CheckoutDraft { input: OrderSubmission; key: string; cart: CartSubmission; paymentMethod?: PaymentMethod }
 interface Attempt { quote: QuoteReview; draft: CheckoutDraft; submissionKey: string }
 export interface OrderSessionState {
   restoring: boolean;
@@ -38,6 +38,7 @@ export function createCustomerOrderSession(uid: string, getUid: () => string | n
       if (saved) {
         const value = JSON.parse(saved) as Attempt;
         if (value.draft.cart.uid !== uid || !/^[A-Za-z0-9_-]{32,128}$/.test(value.submissionKey)) throw new Error('Invalid saved attempt');
+        if (value.draft.paymentMethod !== undefined && !['razorpay', 'cash_on_delivery'].includes(value.draft.paymentMethod)) throw new Error('Invalid saved payment method');
         validateQuoteReview(value.quote, uid, value.draft.input.shopId);
         publish({ attempt: value, phase: 'uncertain', checkoutError: 'A previous submission needs checking. Retry it with the same key before placing another order.' });
       }
@@ -51,16 +52,17 @@ export function createCustomerOrderSession(uid: string, getUid: () => string | n
     }
   }
   async function quote(draft: CheckoutDraft) {
-    if (!current() || state.restoring || ['confirming', 'uncertain', 'quoting'].includes(state.phase)) return;
+    if (!current() || state.restoring || ['confirming', 'uncertain', 'quoting'].includes(state.phase)) return undefined;
     const ticket = ++quoteVersion; draftKey = draft.key;
     publish({ phase: 'quoting', checkoutError: null, attempt: null, success: null });
     try {
       const result = await api.quote(draft.input);
-      if (!current() || ticket !== quoteVersion) return;
-      if (draftKey !== draft.key) { publish({ phase: 'idle', checkoutError: 'Checkout changed. Request a new quote.' }); return; }
+      if (!current() || ticket !== quoteVersion) return undefined;
+      if (draftKey !== draft.key) { publish({ phase: 'idle', checkoutError: 'Checkout changed. Request a new quote.' }); return undefined; }
       const { deliveryDestination: _destination, ...recoverableInput } = draft.input;
       const savedDraft: CheckoutDraft = JSON.parse(JSON.stringify({ ...draft, input: recoverableInput }));
       publish({ phase: 'review', attempt: { quote: result, draft: savedDraft, submissionKey: api.newKey(result.quoteId) } });
+      return result;
     } catch (error) {
       if (ticket !== quoteVersion) return;
       const failure = error as Error & { code?: string };
@@ -71,6 +73,7 @@ export function createCustomerOrderSession(uid: string, getUid: () => string | n
   async function preparePayment(quoteId: string) {
     const { attempt, phase } = state;
     if (!current() || !api.paymentRequired || !attempt || attempt.quote.quoteId !== quoteId
+      || attempt.draft.paymentMethod === 'cash_on_delivery'
       || !['review', 'uncertain'].includes(phase) || (phase === 'review' && draftKey !== attempt.draft.key)) {
       throw new Error('Checkout changed. Review the quote before paying.');
     }
@@ -84,15 +87,22 @@ export function createCustomerOrderSession(uid: string, getUid: () => string | n
     }
     if (!current()) throw new Error('Your sign-in changed. Sign in again to continue.');
   }
-  async function confirm() {
+  async function confirm(paymentMethod?: 'cash_on_delivery') {
     const attempt = state.attempt;
     if (!current() || confirming || !attempt || !['review', 'uncertain'].includes(state.phase)) return;
+    if ((attempt.draft.paymentMethod === 'cash_on_delivery') !== (paymentMethod === 'cash_on_delivery')) {
+      publish({ checkoutError: 'Payment choice changed. Request a new trusted quote before confirming.' });
+      return;
+    }
     if (state.phase === 'review' && draftKey !== attempt.draft.key) { publish({ phase: 'idle', attempt: null, checkoutError: 'Checkout changed. Review a new quote.' }); return; }
     confirming = true; publish({ phase: 'confirming', checkoutError: null });
     try {
       // Save before sending. A reload/network timeout cannot replace this key.
       await storage.set(JSON.stringify(attempt)); if (!current()) return;
-      const order = await api.confirm({ quoteId: attempt.quote.quoteId, submissionKey: attempt.submissionKey });
+      const submission = { quoteId: attempt.quote.quoteId, submissionKey: attempt.submissionKey };
+      const order = paymentMethod === 'cash_on_delivery'
+        ? await api.confirmCashOnDelivery(submission)
+        : await api.confirm(submission);
       if (!current()) return;
       historyVersion++;
       confirmed(order, attempt.draft.cart);

@@ -3,8 +3,8 @@ import type { CartSubmission } from './customerOrderSession';
 export function canClearSubmittedCart(current: CartSubmission, submitted: CartSubmission): boolean {
   return current.uid === submitted.uid && current.version === submitted.version && current.instance === submitted.instance;
 }
-export function checkoutDraftKey(cart: CartItem[], version: number, fulfillment: string, address: unknown, coupon: string | null): string {
-  return JSON.stringify({ items: cart.map(item => [item.product.id, item.quantity]), version, fulfillment, address, coupon });
+export function checkoutDraftKey(cart: CartItem[], version: number, fulfillment: string, address: unknown, coupon: string | null, paymentMethod?: string): string {
+  return JSON.stringify({ items: cart.map(item => [item.product.id, item.quantity]), version, fulfillment, address, coupon, ...(paymentMethod ? { paymentMethod } : {}) });
 }
 export function mergeReorderItems(cart: CartItem[], additions: { product: CartProduct; quantity: number }[]): CartItem[] {
   let next = [...cart];

@@ -44,10 +44,13 @@ const orderProjection = '*,order_items(*),delivery_assignments(*)';
 function toOrder(row: Row) {
   const assignment = Array.isArray(row.delivery_assignments) ? row.delivery_assignments[0] : row.delivery_assignments;
   if (!Array.isArray(row.order_items)) throw new Error('Order items are missing.');
+  if (!['razorpay', 'cash_on_delivery'].includes(row.payment_method as string)) throw new Error('Order payment method is missing or invalid.');
   const lines = row.order_items.map(record).sort((a,b) => Number(a.position) - Number(b.position));
   return entity<Order>(row.id, {
     shopId: row.shop_id, customerUid: row.customer_uid, fulfillment: row.fulfillment, status: row.status,
-    currency: 'INR', statusVersion: row.status_version, payment: { status: row.payment_status },
+    currency: 'INR', statusVersion: row.status_version, payment: { status: row.payment_status,
+      method: row.payment_method,
+      ...(row.cash_collected_at ? { cashCollectedAt: postgresInstant(row.cash_collected_at) } : {}) },
     subtotalPaise: row.subtotal_paise, discountPaise: row.discount_paise, deliveryFeePaise: row.delivery_fee_paise,
     totalPaise: row.total_paise, addressSnapshot: row.address_snapshot,
     ...(row.estimated_pickup_at ? { estimatedPickupAt: postgresInstant(row.estimated_pickup_at) } : {}),
@@ -96,6 +99,7 @@ export function createSupabaseRepositories(client: SupabaseClient, uid: string, 
       const row = await request<Row>(client.from('shops').select('*').eq('id', id(shopId)).maybeSingle());
       return row && entity<Shop>(row.id, { name: row.name, currency: row.currency, timezone: row.timezone,
         acceptsOrders: row.accepts_orders, deliveryEnabled: row.delivery_enabled, menuVersion: row.menu_version,
+        ...(typeof row.cash_on_delivery_enabled === 'boolean' ? { cashOnDeliveryEnabled: row.cash_on_delivery_enabled } : {}),
         ...(row.delivery_radius_meters != null ? { deliveryRadiusMeters: row.delivery_radius_meters } : {}),
         fulfillmentOptions: row.fulfillment_options, shopLocation: row.latitude === null ? null
           : { latitude: row.latitude, longitude: row.longitude }, ...audit(row) }, validateShop);

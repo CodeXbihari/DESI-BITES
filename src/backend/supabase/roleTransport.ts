@@ -13,7 +13,9 @@ export function createSupabaseRoleTransport(uid: string, getUser: () => SessionU
   const { repository, order, listOrders, request, ownerCategories, catalogEntry } = createSupabaseRepositories(client, uid, currentUid);
   async function requireRole(role: 'owner' | 'delivery') {
     const member = await repository.membership.get(shopId);
-    if (!member?.data.active || member.data.role !== role) throw new Error('Active shop membership is required.');
+    if (!member?.data.active || member.data.role !== role) {
+      throw Object.assign(new Error('Active shop membership is required.'), { code: 'functions/permission-denied' });
+    }
     return member.data;
   }
   async function shop() {
@@ -151,7 +153,14 @@ export function createSupabaseRoleTransport(uid: string, getUser: () => SessionU
       }
       case 'status': {
         const orderId = id(input.orderId);
-        await scopedOrder(orderId);
+        const current = await scopedOrder(orderId);
+        if (input.status === 'delivered' && current.data.payment.method === 'cash_on_delivery') {
+          if (input.cashReceived !== true) throw Object.assign(new Error('Confirm cash collection before completing this COD delivery.'), { code: 'functions/failed-precondition' });
+          const changed = await request(client.rpc('desii_deliver_cod_order', { target_order: orderId,
+            expected_version: version(input.expectedVersion), cash_received: true }));
+          const [result, destinations] = await Promise.all([scopedOrder(orderId), deliveryDestinations()]);
+          return { order: { ...result, destination: destinations.get(orderId) }, alreadyApplied: changed === false };
+        }
         const changed = await request(client.rpc('desii_advance_delivery', { target_order: orderId,
           expected_version: version(input.expectedVersion), next_status: input.status }));
         const [result, destinations] = await Promise.all([scopedOrder(orderId), deliveryDestinations()]);

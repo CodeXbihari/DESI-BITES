@@ -5,6 +5,8 @@ import { isSparkAuthPreviewEnabled } from '../../config/supabasePreview.ts';
 
 export { isSupabasePreviewEnabled } from '../../config/supabasePreview.ts';
 
+let orderSubscriptionId = 0;
+
 export function createSupabaseSession(uid: string, currentUser: () => FirebaseTokenUser | null) {
   const endpoint = process.env.EXPO_PUBLIC_SUPABASE_URL;
   const key = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -29,9 +31,9 @@ export function subscribeToShopOrders(
   const filter = `shop_id=eq.${id(shopId)}`;
   let closed = false;
   const onChange = (event: { new: Record<string, unknown> }) => {
-    if (mode === 'tracking' || event.new.kind !== 'location') refresh();
+    if (!closed && (mode === 'tracking' || event.new.kind !== 'location')) refresh();
   };
-  const channel = client.channel(`shop-${mode}-${shopId}`)
+  const channel = client.channel(`shop-${mode}-${shopId}-${++orderSubscriptionId}`)
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'order_change_events', filter }, onChange)
     .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'order_change_events', filter }, onChange);
   void client.realtime.setAuth().then(() => {

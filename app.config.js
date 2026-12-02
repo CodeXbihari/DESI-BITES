@@ -43,6 +43,12 @@ module.exports = ({ config }) => {
     if (nativeFirebase.project_info?.project_id !== 'desi-bytes-dbc89') throw new Error('google-services.json must belong to the configured Desi Bytes production project.');
     if (!process.env.EXPO_PUBLIC_GOOGLE_MAPS_ANDROID_API_KEY) throw new Error('Production Android builds require a restricted Google Maps Android key.');
   }
+  if ((production || webProduction) && (process.env.EXPO_PUBLIC_AUTH_MODE === 'mock' || process.env.EXPO_PUBLIC_ADMIN_PREVIEW === '1')) {
+    throw new Error('Production builds cannot include mock authentication or the Admin preview.');
+  }
+  if (production || webProduction) {
+    throw new Error('Production release is blocked until the Supabase migration acceptance checks pass.');
+  }
   return {
     ...config,
     ios: {
@@ -85,7 +91,7 @@ module.exports = ({ config }) => {
       './plugins/withStage1Android.cjs',
       ['expo-location', {
         locationWhenInUsePermission: 'Share your location with the shop or delivery customer only during an active order.',
-        isAndroidBackgroundLocationEnabled: false,
+        isAndroidBackgroundLocationEnabled: process.env.EXPO_PUBLIC_DESII_BACKGROUND_TRACKING_ENABLED === '1',
         isAndroidForegroundServiceEnabled: process.env.EXPO_PUBLIC_DESII_BACKGROUND_TRACKING_ENABLED === '1',
         isIosBackgroundLocationEnabled: false,
       }],

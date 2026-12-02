@@ -8,6 +8,9 @@ const sql = databaseUrl ? postgres(databaseUrl, { max: 2, prepare: false }) : nu
 const copy: Record<string, string> = {
   paid_order_placed: 'Your payment is confirmed and your order has been placed.',
   new_paid_order: 'A new paid order is ready for your kitchen.',
+  cod_order_placed: 'Your cash on delivery order has been placed. Pay the delivery partner when it arrives.',
+  new_cod_order: 'A new cash on delivery order is ready for your kitchen.',
+  cash_collected: 'Cash payment has been recorded for your order.',
   order_accepted: 'Your order has been accepted.',
   order_rejected: 'The shop could not accept your order.',
   order_preparing: 'The kitchen has started preparing your order.',

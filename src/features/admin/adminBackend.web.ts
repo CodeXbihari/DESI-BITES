@@ -5,7 +5,7 @@ import { getCustomerEmulator } from '../../config/customerEmulator.web.ts';
 import { customerEmulatorEnabled } from '../../config/customerEmulator.ts';
 import { getWebAuth, getWebFunctions } from '../../config/firebase.web.ts';
 import { requireProductionShopId, DEMO_SHOP_ID } from '../../config/shopIds.ts';
-import type { DeliveryAssignment, DeliveryZone } from '../../backend/types.ts';
+import type { DeliveryAssignment, DeliveryZone, PaymentMethod } from '../../backend/types.ts';
 
 export const DEMO_ADMIN_SHOP_ID = DEMO_SHOP_ID;
 export type ShopStatus = 'placed' | 'accepted' | 'rejected' | 'preparing' | 'packed' | 'food_ready' | 'completed' | 'cancelled';
@@ -14,7 +14,7 @@ export interface AdminEntity<T> { id: string; data: T }
 export interface AdminOrder {
   shopId: string; customerUid: string; items: Array<{ menuItemId: string; nameSnapshot: string; imageAssetKey: string; unitPricePaise: number; quantity: number; lineTotalPaise: number }>;
   currency: 'INR'; subtotalPaise: number; discountPaise: number; deliveryFeePaise: number; totalPaise: number;
-  status: ShopStatus; statusVersion: number; payment: { status: 'unpaid' | 'pending' | 'paid' | 'failed' | 'refunded' }; fulfillment: 'pickup' | 'delivery'; delivery?: DeliveryAssignment | null;
+  status: ShopStatus; statusVersion: number; payment: { status: 'unpaid' | 'pending' | 'paid' | 'failed' | 'refunded'; method?: PaymentMethod; cashCollectedAt?: { seconds: number; nanoseconds: number } }; fulfillment: 'pickup' | 'delivery'; delivery?: DeliveryAssignment | null;
   estimatedPickupAt?: { seconds: number; nanoseconds: number }; pickupStatus?: 'awaiting_collection' | 'collected' | 'cancelled';
   addressSnapshot: null | { label: string; addressLine: string; area: string; city: string; pincode: string; deliveryInstructions: string };
   createdAt: { seconds: number; nanoseconds: number }; updatedAt: { seconds: number; nanoseconds: number };

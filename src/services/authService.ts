@@ -49,6 +49,11 @@ export async function signOutUser(): Promise<void> {
   await sdk.signOut(auth);
 }
 
+export async function signInWithCustomToken(token: string) {
+  const { sdk, auth } = nativeAuth();
+  return sdk.signInWithCustomToken(auth, token);
+}
+
 export async function saveDisplayName(displayName: string): Promise<void> {
   const { sdk, auth } = nativeAuth();
   if (!auth.currentUser) throw new Error('Sign in before updating your name.');

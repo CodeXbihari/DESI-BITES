@@ -47,6 +47,7 @@ export async function loadCustomerBackend(uid: string): Promise<CustomerBackend>
     account: { repository, getUid },
     orders: createCustomerOrderApi(uid, getUid, repository,
       (name, data) => {
+        if (name === 'confirmCustomerCodOrder') throw new Error('Cash on delivery is unavailable for the Firebase backend.');
         if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('Invalid customer request.');
         return invokeNativeCallable(name, data as Record<string, unknown>, () => {
         const user = auth.currentUser;

@@ -49,9 +49,10 @@ const auditKeys = ['createdAt', 'updatedAt'];
 function audit(d: Record<string, unknown>): void { instant(d.createdAt); instant(d.updatedAt); }
 export function validateShop(value: unknown): void {
   const raw = record(value);
-  const d = exact(raw, ['name', ...(Object.hasOwn(raw, 'contactEmail') ? ['contactEmail'] : []), 'currency', 'timezone', 'acceptsOrders', 'deliveryEnabled', 'fulfillmentOptions', 'menuVersion', ...(Object.hasOwn(raw, 'shopLocation') ? ['shopLocation'] : []), ...(Object.hasOwn(raw, 'deliveryZones') ? ['deliveryZones'] : []), ...(Object.hasOwn(raw, 'deliveryRadiusMeters') ? ['deliveryRadiusMeters'] : []), ...auditKeys]);
+  const d = exact(raw, ['name', ...(Object.hasOwn(raw, 'contactEmail') ? ['contactEmail'] : []), 'currency', 'timezone', 'acceptsOrders', 'deliveryEnabled', ...(Object.hasOwn(raw, 'cashOnDeliveryEnabled') ? ['cashOnDeliveryEnabled'] : []), 'fulfillmentOptions', 'menuVersion', ...(Object.hasOwn(raw, 'shopLocation') ? ['shopLocation'] : []), ...(Object.hasOwn(raw, 'deliveryZones') ? ['deliveryZones'] : []), ...(Object.hasOwn(raw, 'deliveryRadiusMeters') ? ['deliveryRadiusMeters'] : []), ...auditKeys]);
   text(d.name, 1, 200); if (d.contactEmail !== undefined) text(d.contactEmail, 1, 254); audit(d); integer(d.menuVersion, 1);
   if (d.currency !== 'INR' || d.timezone !== 'Asia/Kolkata' || typeof d.acceptsOrders !== 'boolean' || typeof d.deliveryEnabled !== 'boolean'
+    || d.cashOnDeliveryEnabled !== undefined && typeof d.cashOnDeliveryEnabled !== 'boolean'
     || !Array.isArray(d.fulfillmentOptions) || !d.fulfillmentOptions.length
     || new Set(d.fulfillmentOptions).size !== d.fulfillmentOptions.length
     || d.fulfillmentOptions.some(x => x !== 'pickup' && x !== 'delivery')) throw new Error('Invalid shop document.');
@@ -123,8 +124,19 @@ export function validateOrder(value: unknown): void {
   const allowed = [...baseKeys, ...optional.filter(key => Object.hasOwn(raw, key))];
   const d = exact(raw, allowed);
   id(d.shopId); id(d.customerUid); validateOrderStatus(d.status);
-  const payment = exact(d.payment, ['status']);
+  const rawPayment = record(d.payment);
+  const payment = exact(d.payment, ['status', ...(Object.hasOwn(rawPayment, 'method') ? ['method'] : []),
+    ...(Object.hasOwn(rawPayment, 'cashCollectedAt') ? ['cashCollectedAt'] : [])]);
   if (!['unpaid', 'pending', 'paid', 'failed', 'refunded'].includes(payment.status as string)) throw new Error('Invalid payment state.');
+  if (payment.method !== undefined && !['razorpay', 'cash_on_delivery'].includes(payment.method as string)) throw new Error('Invalid payment method.');
+  if (payment.cashCollectedAt !== undefined) instant(payment.cashCollectedAt);
+  if (payment.method !== 'cash_on_delivery' && payment.cashCollectedAt !== undefined) throw new Error('Cash collection timestamp requires a COD order.');
+  if (payment.method === 'cash_on_delivery'
+    && (d.fulfillment !== 'delivery'
+      || !(['unpaid', 'paid'].includes(payment.status as string))
+      || (payment.status === 'paid') !== (payment.cashCollectedAt !== undefined))) {
+    throw new Error('Invalid cash on delivery payment state.');
+  }
   if (d.currency !== 'INR') throw new Error('Unsupported currency.');
   for (const k of ['subtotalPaise', 'discountPaise', 'deliveryFeePaise', 'totalPaise']) integer(d[k]);
   integer(d.statusVersion, 1); instant(d.createdAt); instant(d.updatedAt);

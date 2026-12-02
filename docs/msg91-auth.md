@@ -16,9 +16,16 @@ existing phone numbers retain their Firebase UID. Staff must have an existing
 active shop membership. Firebase phone SMS requires billing, so the staff
 preview uses MSG91 with the same Firebase identities and shop roles.
 
-Add `MSG91_AUTH_KEY` and `MSG91_OTP_TEMPLATE_ID` to
+For an MSG91 OTP Widget, add `MSG91_WIDGET_ID` and `MSG91_AUTH_KEY` to
 [Supabase Edge Function Secrets](https://supabase.com/dashboard/project/cxqulxxpaorglpwowaoq/functions/secrets).
-Use the existing approved MSG91 template with the OTP placeholder. Add the
+Optionally store the widget's tokenAuth as `MSG91_WIDGET_TOKEN_AUTH`. The function
+uses the account Authkey to verify the access token with MSG91 and confirm the
+phone number before signing into Firebase. Configure the widget for six-digit
+SMS codes and the Widget API's manual OTP flow. See the [MSG91 Widget API](https://docs.msg91.com/otp-widget).
+
+For the template-based SendOTP API, set `MSG91_AUTH_KEY` and
+`MSG91_OTP_TEMPLATE_ID` with the approved OTP template and leave the widget
+settings unset. Add the
 exact preview browser origin as `DESII_AUTH_WEB_ORIGIN` for web requests.
 The same dashboard stores `FIREBASE_AUTH_SERVICE_ACCOUNT_JSON` and
 `DESII_OTP_DIGEST_KEY`. Keep Auth administration credentials separate from FCM.

@@ -3,6 +3,7 @@ import { cert, initializeApp } from 'npm:firebase-admin@14.5.1/app';
 import { getAppCheck } from 'npm:firebase-admin@14.5.1/app-check';
 import { getAuth, type UserRecord } from 'npm:firebase-admin@14.5.1/auth';
 import { createHmac, randomUUID } from 'node:crypto';
+import { msg91Widget } from './msg91-widget.ts';
 
 const projectId = 'desi-bytes-dbc89';
 const databaseUrl = Deno.env.get('SUPABASE_DB_URL');
@@ -109,8 +110,8 @@ async function reserve(phase: Phase, phoneDigest: string, body: Record<string, u
         on conflict(phone_digest) do update set challenge_id=excluded.challenge_id,audience=excluded.audience,
           allow_signup=excluded.allow_signup,expires_at=excluded.expires_at,pending=false,verify_attempts=0,resend_attempts=0,
           send_window=excluded.send_window,send_attempts=excluded.send_attempts,next_send_at=excluded.next_send_at,
-          lease=excluded.lease,lease_until=excluded.lease_until`;
-      return { challengeId, lease, audience: String(body.audience), allowSignup: body.allowSignup === true };
+          lease=excluded.lease,lease_until=excluded.lease_until,widget_request_id=null`;
+      return { challengeId, lease, audience: String(body.audience), allowSignup: body.allowSignup === true, widgetRequestId: undefined };
     }
     if (!prior || prior.challenge_id !== body.challengeId || !prior.pending || prior.expired) throw expired();
     if (phase === 'verify') {
@@ -126,18 +127,43 @@ async function reserve(phase: Phase, phoneDigest: string, body: Record<string, u
         next_send_at=now()+interval '30 seconds',lease=${lease},lease_until=now()+interval '30 seconds'
         where phone_digest=${phoneDigest}`;
     }
-    return { challengeId: prior.challenge_id as string, lease, audience: prior.audience as string, allowSignup: prior.allow_signup === true };
+    return { challengeId: prior.challenge_id as string, lease, audience: prior.audience as string,
+      allowSignup: prior.allow_signup === true, widgetRequestId: (prior.widget_request_id as string | null) ?? undefined };
   });
 }
 
-async function complete(phase: Phase, phoneDigest: string, lease: string, result: string) {
+async function complete(phase: Phase, phoneDigest: string, lease: string, result: string, requestId?: string) {
   const rows = await sql!`update desii_private.auth_otp_challenges
-    set lease_until=now(), pending=case
+    set lease_until=now(), widget_request_id=case
+      when ${result}='expired' or (${phase}='verify' and ${result}='success') then null
+      else coalesce(${requestId ?? null},widget_request_id) end, pending=case
       when ${phase}='send' then ${result}='success'
-      when ${phase}='verify' and ${result} in ('success','expired') then false else pending end
+      when ${result}='expired' or (${phase}='verify' and ${result}='success') then false else pending end
     where phone_digest=${phoneDigest} and lease=${lease} and lease_until>now() and expires_at>now()
     returning challenge_id`;
   return rows.length === 1;
+}
+
+function encodeBase64Url(bytes: Uint8Array) {
+  return btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
+}
+
+function decodeBase64Url(value: string) {
+  const padded = value.replaceAll('-', '+').replaceAll('_', '/') + '='.repeat((4 - value.length % 4) % 4);
+  return Uint8Array.from(atob(padded), character => character.charCodeAt(0));
+}
+
+async function hashPin(pin: string, salt = crypto.getRandomValues(new Uint8Array(16))) {
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(pin), 'PBKDF2', false, ['deriveBits']);
+  const hash = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: 210_000 }, key, 256);
+  return { salt: encodeBase64Url(salt), hash: encodeBase64Url(new Uint8Array(hash)) };
+}
+
+function matchesHash(left: Uint8Array, right: Uint8Array) {
+  if (left.length !== right.length) return false;
+  let difference = 0;
+  for (let index = 0; index < left.length; index++) difference |= left[index] ^ right[index];
+  return difference === 0;
 }
 
 function getCode(error: unknown) { return (error as { code?: string })?.code; }
@@ -191,6 +217,122 @@ Deno.serve(async request => {
     let body;
     try { body = JSON.parse(raw); } catch { throw invalid(); }
     if (!body || typeof body !== 'object' || Array.isArray(body)) throw invalid();
+    if (body.action === 'adminPinLogin') {
+      if (body.shopId !== 'desi-bites-cafe' || typeof body.phoneNumber !== 'string'
+        || !/^\+91[6-9][0-9]{9}$/.test(body.phoneNumber)
+        || typeof body.pin !== 'string' || !/^\d{6}$/.test(body.pin)) throw invalid('Enter the admin phone number and six-digit PIN.');
+      const expectedPhone = Deno.env.get('DESII_ADMIN_PIN_PHONE');
+      const pinSalt = Deno.env.get('DESII_ADMIN_PIN_SALT');
+      const pinHash = Deno.env.get('DESII_ADMIN_PIN_HASH');
+      if (!expectedPhone || !pinSalt || !pinHash || expectedPhone !== body.phoneNumber) throw new Failure(401, 'Phone number or PIN is incorrect.');
+      const [lockout] = await sql`select locked_until>now() as locked from desii_private.admin_pin_login_attempts where phone_number=${body.phoneNumber}`;
+      if (lockout?.locked) throw limited();
+      const digest = await hashPin(body.pin, decodeBase64Url(pinSalt));
+      if (!matchesHash(decodeBase64Url(digest.hash), decodeBase64Url(pinHash))) {
+        const [attempt] = await sql`insert into desii_private.admin_pin_login_attempts(phone_number,failed_attempts,window_started)
+          values(${body.phoneNumber},1,now()) on conflict(phone_number) do update set
+          failed_attempts=case when admin_pin_login_attempts.window_started<=now()-interval '15 minutes' then 1 else admin_pin_login_attempts.failed_attempts+1 end,
+          window_started=case when admin_pin_login_attempts.window_started<=now()-interval '15 minutes' then now() else admin_pin_login_attempts.window_started end,
+          locked_until=case when (case when admin_pin_login_attempts.window_started<=now()-interval '15 minutes' then 1 else admin_pin_login_attempts.failed_attempts+1 end)>=5 then now()+interval '15 minutes' else admin_pin_login_attempts.locked_until end
+          where admin_pin_login_attempts.locked_until is null or admin_pin_login_attempts.locked_until<=now() returning failed_attempts`;
+        if (!attempt) throw limited();
+        throw new Failure(401, 'Phone number or PIN is incorrect.');
+      }
+      const auth = getAuth(app);
+      const owner = await auth.getUserByPhoneNumber(body.phoneNumber);
+      if (owner.disabled) throw new Failure(403, 'This owner account is disabled.');
+      const [membership] = await sql`select 1 from public.shop_members where shop_id='desi-bites-cafe'
+        and uid=${owner.uid} and active and role='owner'`;
+      if (!membership) throw new Failure(403, 'This account has no active owner access.');
+      await sql`delete from desii_private.admin_pin_login_attempts where phone_number=${body.phoneNumber}`;
+      await sql.begin(tx => ensureRole(tx, owner.uid));
+      return json({ customToken: await auth.createCustomToken(owner.uid) });
+    }
+    if (body.action === 'staffPinManage' || body.action === 'staffPinLogin') {
+      if (typeof body.phoneNumber !== 'string' || !/^\+91[6-9][0-9]{9}$/.test(body.phoneNumber)) throw invalid('Enter a valid Indian mobile number.');
+      const phone = body.phoneNumber;
+      const shopId = body.shopId;
+      if (shopId !== 'desi-bites-cafe') throw invalid();
+      if (body.action === 'staffPinManage') {
+        const token = request.headers.get('authorization')?.match(/^Bearer ([A-Za-z0-9_.-]+)$/i)?.[1];
+        if (!token || token.length > 8192) throw new Failure(401, 'Sign in as the shop owner first.');
+        let identity;
+        try { identity = await getAuth(app).verifyIdToken(token, true); }
+        catch { throw new Failure(401, 'Sign in again to verify your account.'); }
+        const [owner] = await sql`select 1 from public.shop_members where shop_id=${shopId} and uid=${identity.uid} and role='owner' and active`;
+        if (!owner) throw new Failure(403, 'Active shop owner access required.');
+        const operation = body.operation;
+        if (operation === 'remove') {
+          const [existing] = await sql`select uid from desii_private.delivery_pin_credentials where shop_id=${shopId} and phone_number=${phone}`;
+          if (!existing) throw new Failure(404, 'Delivery agent was not found.');
+          await sql.begin(async tx => {
+            await tx`delete from desii_private.delivery_pin_credentials where shop_id=${shopId} and uid=${existing.uid}`;
+            await tx`update public.shop_members set active=false,removed_at=now() where shop_id=${shopId} and uid=${existing.uid} and role='delivery'`;
+            await tx`update desii_private.location_shares set active=false,latitude=null,longitude=null,accuracy_m=null,expires_at=now(),updated_at=now() where shop_id=${shopId} and owner_uid=${existing.uid} and kind='delivery' and active`;
+          });
+          return json({ removed: true });
+        }
+        if (operation !== 'upsert' || typeof body.pin !== 'string' || !/^\d{6}$/.test(body.pin)
+          || typeof body.displayName !== 'string' || body.displayName.trim().length < 2 || body.displayName.trim().length > 80) throw invalid('Enter the agent name and a six-digit PIN.');
+        const fingerprintKey = Deno.env.get('DESII_OTP_DIGEST_KEY');
+        if (!fingerprintKey || fingerprintKey.length < 32) throw unavailable();
+        let account: UserRecord;
+        try { account = await getAuth(app).getUserByPhoneNumber(phone); }
+        catch (error) {
+          if (getCode(error) !== 'auth/user-not-found') throw error;
+          account = await getAuth(app).createUser({ phoneNumber: phone, displayName: body.displayName.trim() });
+        }
+        if (account.disabled || account.uid === identity.uid) throw new Failure(409, 'This phone number cannot be used for delivery access.');
+        const [conflictingRole] = await sql`select role from public.shop_members where shop_id=${shopId} and uid=${account.uid} and role<>'delivery'`;
+        if (conflictingRole) throw new Failure(409, 'This account already has a different role for the shop.');
+        const salt = crypto.getRandomValues(new Uint8Array(16));
+        const encoded = await hashPin(body.pin, salt);
+        const pinFingerprint = createHmac('sha256', fingerprintKey).update(`delivery-pin:${body.pin}`).digest('hex');
+        const [pinOwner] = await sql`select uid from desii_private.delivery_pin_credentials where shop_id=${shopId} and pin_fingerprint=${pinFingerprint} and uid<>${account.uid}`;
+        if (pinOwner) throw new Failure(409, 'Choose a PIN that is unique to this delivery agent.');
+        await sql.begin(async tx => {
+          await tx`insert into public.accounts(uid) values(${account.uid}) on conflict(uid) do nothing`;
+          await tx`insert into desii_private.firebase_phone_accounts(uid,phone_number,observed_at) values(${account.uid},${phone},now()) on conflict(uid) do update set phone_number=excluded.phone_number,observed_at=excluded.observed_at`;
+          await tx`insert into public.shop_members(shop_id,uid,role,active,granted_by,granted_at,removed_at)
+            values(${shopId},${account.uid},'delivery',true,${identity.uid},now(),null)
+            on conflict(shop_id,uid) do update set active=true,granted_by=excluded.granted_by,granted_at=excluded.granted_at,removed_at=null
+            where shop_members.role='delivery'`;
+          await tx`insert into desii_private.staff_contacts(shop_id,uid,display_name,phone_number)
+            values(${shopId},${account.uid},${body.displayName.trim()},${phone})
+            on conflict(shop_id,uid) do update set display_name=excluded.display_name,phone_number=excluded.phone_number`;
+          await tx`insert into desii_private.delivery_pin_credentials(shop_id,uid,phone_number,pin_salt,pin_hash,pin_fingerprint)
+            values(${shopId},${account.uid},${phone},${encoded.salt},${encoded.hash},${pinFingerprint})
+            on conflict(shop_id,uid) do update set phone_number=excluded.phone_number,pin_salt=excluded.pin_salt,pin_hash=excluded.pin_hash,
+              pin_fingerprint=excluded.pin_fingerprint,failed_attempts=0,locked_until=null,updated_at=now()`;
+        });
+        await sql.begin(tx => ensureRole(tx, account.uid));
+        return json({ uid: account.uid, displayName: body.displayName.trim(), phoneNumber: phone, active: true });
+      }
+      if (typeof body.pin !== 'string' || !/^\d{6}$/.test(body.pin)) throw invalid('Enter the six-digit delivery PIN.');
+      const credential = await sql.begin(async tx => {
+        const [row] = await tx`select c.uid,c.pin_salt,c.pin_hash,c.failed_attempts,c.window_started,c.locked_until,
+            m.active,m.role,m.removed_at
+          from desii_private.delivery_pin_credentials c join public.shop_members m on m.shop_id=c.shop_id and m.uid=c.uid
+          where c.shop_id=${shopId} and c.phone_number=${phone} for update of c`;
+        if (!row || row.role !== 'delivery' || !row.active || row.removed_at || (row.locked_until && row.locked_until > new Date())) return null;
+        const supplied = await hashPin(body.pin, decodeBase64Url(row.pin_salt));
+        if (!matchesHash(decodeBase64Url(supplied.hash), decodeBase64Url(row.pin_hash))) {
+          await tx`update desii_private.delivery_pin_credentials set
+            failed_attempts=case when window_started<=now()-interval '15 minutes' then 1 else failed_attempts+1 end,
+            window_started=case when window_started<=now()-interval '15 minutes' then now() else window_started end,
+            locked_until=case when (case when window_started<=now()-interval '15 minutes' then 1 else failed_attempts+1 end)>=5 then now()+interval '15 minutes' else locked_until end
+            where shop_id=${shopId} and uid=${row.uid}`;
+          return null;
+        }
+        await tx`update desii_private.delivery_pin_credentials set failed_attempts=0,locked_until=null,window_started=now() where shop_id=${shopId} and uid=${row.uid}`;
+        return row;
+      });
+      if (!credential) throw new Failure(401, 'Phone number or PIN is incorrect, or this account is inactive.');
+      const agent = await getAuth(app).getUser(credential.uid);
+      if (agent.disabled || agent.phoneNumber !== phone) throw new Failure(403, 'This delivery account is unavailable. Contact the shop owner.');
+      await sql.begin(tx => ensureRole(tx, agent.uid));
+      return json({ customToken: await getAuth(app).createCustomToken(agent.uid) });
+    }
     if (body.action === 'provision') {
       const token = request.headers.get('authorization')?.match(/^Bearer ([A-Za-z0-9_.-]+)$/i)?.[1];
       if (!token || token.length > 8192) throw new Failure(401, 'Sign in first.');
@@ -211,14 +353,30 @@ Deno.serve(async request => {
     if (phase === 'verify' && (typeof body.code !== 'string' || !/^[0-9]{6}$/.test(body.code)
       || (body.displayName !== undefined && (typeof body.displayName !== 'string' || body.displayName.trim().length > 80)))) throw invalid('Enter the complete six-digit code.');
     const authKey = Deno.env.get('MSG91_AUTH_KEY'), template = Deno.env.get('MSG91_OTP_TEMPLATE_ID');
+    const widgetId = Deno.env.get('MSG91_WIDGET_ID')?.trim();
+    const tokenAuth = Deno.env.get('MSG91_WIDGET_TOKEN_AUTH')?.trim();
     const digestKey = Deno.env.get('DESII_OTP_DIGEST_KEY');
-    if (!authKey || !template || !digestKey || digestKey.length < 32) throw unavailable();
+    if (!authKey || (!widgetId && (!template || tokenAuth)) || !digestKey || digestKey.length < 32) throw unavailable();
     const phoneDigest = createHmac('sha256', digestKey).update(body.phoneNumber).digest('hex');
     const reservation = await reserve(phase, phoneDigest, body);
-    let result;
-    try { result = await msg91(phase, body.phoneNumber, authKey, template, body.code); }
-    catch (error) { await complete(phase, phoneDigest, reservation.lease, 'unavailable'); throw error; }
-    if (!await complete(phase, phoneDigest, reservation.lease, result)) throw expired();
+    let result: string;
+    let requestId: string | undefined;
+    try {
+      if (phase !== 'send' && Boolean(widgetId) !== Boolean(reservation.widgetRequestId)) {
+        result = 'expired';
+      } else if (widgetId) {
+        const widget = await msg91Widget({ widgetId, authKey, tokenAuth }, phase, body.phoneNumber,
+          reservation.widgetRequestId, body.code);
+        result = widget.status;
+        requestId = widget.requestId;
+      } else {
+        result = await msg91(phase, body.phoneNumber, authKey, template!, body.code);
+      }
+    } catch {
+      await complete(phase, phoneDigest, reservation.lease, 'unavailable');
+      throw providerFailure();
+    }
+    if (!await complete(phase, phoneDigest, reservation.lease, result, requestId)) throw expired();
     if (result === 'expired') throw expired();
     if (result !== 'success') throw invalid('That code is incorrect. Please try again.');
     if (phase === 'send') return json({ challengeId: reservation.challengeId, expiresInSeconds: 300, resendAfterSeconds: 30 });

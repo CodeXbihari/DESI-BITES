@@ -36,6 +36,10 @@ do $$
 begin
   if exists(select 1 from desii_private.notification_outbox where order_id='qa-unpaid') then
     raise exception 'Unpaid order caused owner notification'; end if;
+  if not exists(select 1 from desii_private.notification_outbox
+      where order_id='qa-paid' and recipient_uid='qa-owner'
+        and payload->>'audience'='owner' and payload->>'eventType'='new_paid_order') then
+    raise exception 'Paid order did not queue a new-order alert for the opted-in owner'; end if;
   if not exists(select 1 from desii_private.claim_notification_delivery() where order_id='qa-paid'
       and payload->>'audience'='owner' and payload->>'platform'='web') then
     raise exception 'Owner Web Push job missing'; end if;
