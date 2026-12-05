@@ -15,7 +15,7 @@ The latest recorded `npm audit` evidence is **0 critical, 0 high, 16 moderate**.
 
 ## Hosted staging and production comparison
 
-Latest metadata snapshot: staging project `wfjsjsmbesykvvbcsqft`; production `cxqulxxpaorglpwowaoq`.
+Latest metadata snapshot: staging project `wfjsjsmbesykvvbcsqft`; production `cxqulxxpaorglpwowaoq`. Aggregate evidence is in `docs/day3-continuation-database-comparison.json`; it supersedes the earlier 21-migration snapshot in `docs/day3-hosted-comparison.json`.
 
 | Measure | Staging | Production |
 |---|---:|---:|
@@ -28,7 +28,7 @@ Latest metadata snapshot: staging project `wfjsjsmbesykvvbcsqft`; production `cx
 | Menu rows / orders | 8 / 0 | 122 / 2 |
 | Edge Functions | SMS v5, widget-auth v9 | Firebase-auth v8, Razorpay v7, notification-dispatch v7 |
 
-All production migration versions were present in staging; staging has three additional versions. Platform versions and hosted function hashes do not identify their source Git commits. Historical deployed frontend and Function revisions therefore remain unknown. Staging still has no Razorpay or notification-dispatch Function. No production data was read into or copied to staging.
+All 19 production migration versions were present in staging. Staging has three additional versions: `20261204000100`, `20261205000300`, and `20261205000400`. The earlier aggregate file predates the latest staging version. Platform versions and hosted function hashes do not identify their source Git commits. Historical deployed frontend and Function revisions therefore remain unknown. Staging still has no Razorpay or notification-dispatch Function. No production data was read into or copied to staging.
 
 The idempotent seed at `supabase/seeds/day3-synthetic.sql` contains two synthetic staging shops, one category and four menu rows per shop (one unavailable per shop), explicit prices/availability and required relationships. It uses conflict-safe inserts/updates and does not fabricate Auth users, roles, payment or order rows. The staging counts are 8 menu rows, 6 published-and-available rows, and zero orders. Reapplying it was previously observed without duplicate rows; local regression checks now assert the conflict/idempotency and staging scope. The seed is not run against production.
 

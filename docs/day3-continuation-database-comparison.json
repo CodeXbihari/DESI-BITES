@@ -1,0 +1,48 @@
+{
+  "observedOn": "2026-12-05",
+  "source": "Read-only Supabase metadata and aggregate checks; no customer or payment rows exported",
+  "productionMutated": false,
+  "staging": {
+    "projectRef": "wfjsjsmbesykvvbcsqft",
+    "tables": { "public": 14, "private": 27, "total": 41, "publicRlsEnabled": 14, "publicPolicies": 14 },
+    "constraints": { "check": 149, "foreignKey": 76, "primaryKey": 151, "unique": 77, "total": 453 },
+    "indexes": 78,
+    "triggers": 10,
+    "databaseFunctions": 45,
+    "recordedMigrations": 22,
+    "productionMigrationsShared": 19,
+    "stagingOnlyMigrations": ["20261204000100", "20261205000300", "20261205000400"],
+    "catalog": { "shops": 2, "menuItems": 8, "publishedAndAvailableItems": 6, "orders": 0 },
+    "shopFlags": [
+      {
+        "id": "qa3-restaurant",
+        "acceptsOrders": true,
+        "deliveryEnabled": true,
+        "latitude": 12.916906491090993,
+        "longitude": 77.51384859428826,
+        "deliveryRadiusMeters": 3000,
+        "deliveryMinimumPaise": 20000,
+        "deliveryFeePaise": 0
+      },
+      { "id": "desi-bites-staging", "acceptsOrders": false, "deliveryEnabled": false }
+    ],
+    "edgeFunctions": ["desii-send-sms v5", "desii-widget-auth v9"],
+    "razorpayFunctionPresent": false,
+    "notificationDispatcherPresent": false
+  },
+  "production": {
+    "projectRef": "cxqulxxpaorglpwowaoq",
+    "tables": { "public": 14, "private": 24, "total": 38, "publicRlsEnabled": 14, "publicPolicies": 14 },
+    "constraints": { "check": 146, "foreignKey": 73, "primaryKey": 149, "unique": 76, "total": 444 },
+    "indexes": 73,
+    "triggers": 10,
+    "databaseFunctions": 43,
+    "recordedMigrations": 19,
+    "catalog": { "shops": 1, "menuItems": 122, "orders": 2 },
+    "edgeFunctions": ["desii-firebase-auth v8", "desii-razorpay v7", "desii-notification-dispatch v7"],
+    "deployedFrontendGitRevision": "unknown",
+    "deployedFunctionGitRevisions": "unknown"
+  },
+  "dataCopiedFromProduction": false,
+  "codMigrationTouched": false
+}

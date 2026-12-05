@@ -82,4 +82,6 @@ Firebase Functions deployed inventory could not be refreshed: local CLI requires
 
 Latest aggregate evidence is in DAY_3_CONTINUATION_REPORT.md. Staging has 41 application tables, 22 recorded migrations, 8 menu rows and 0 orders; production has 38, 19, 122 and 2. Each has 14/14 public tables with RLS enabled and 14 public policies. Constraints/indexes/triggers/functions were compared. Staging has three additional migration entries. Razorpay and notification-dispatch Functions remain absent from staging.
 
+The current three staging-only versions are 20261204000100, 20261205000300, and 20261205000400. The older docs/day3-hosted-comparison.json snapshot predates the last entry; use docs/day3-continuation-database-comparison.json for the latest aggregate. No migration batch was applied during this continuation.
+
 Only synthetic staging qa3-restaurant was enabled for controlled quote testing, with the user-provided coordinates, 3 km radius, ₹200 minimum and free delivery. The separate staging shop remains disabled; production was not changed. Six hosted quote checks passed without creating orders or payments. Historical deployed frontend and Function Git revisions remain unknown. No production promotion is eligible.
