@@ -1,5 +1,23 @@
 # Feature checklist
 
+## Official Day 2 closure — current status
+
+**CLOSED with CONDITIONAL PASS. Production remains NO-GO.** Checkpoints: 91debf8 and 54d8784. Earlier lists below are historical; this section supersedes intermediate failures/statuses without removing their evidence.
+
+- [x] App/backend tests: 276 passed, 0 failed, 3 documented opt-in remote skips.
+- [x] Functions tests: 116 passed, 0 failed.
+- [x] ESLint, App/Functions TypeScript and web export passed.
+- [x] Explicit staging startup and Expo dotenv override fixed.
+- [x] Existing Android emulator staging client entry screen verified.
+- [ ] Day 3: advisory reachability/compatible security fixes; prior workspace preservation and reproducible baseline; deployed revision identification and promotion workflow.
+- [ ] Day 3: synthetic staging restaurant/menu, schema/migration/identity/RLS checks, delivery-agent SQL phone dependency repair and backend role isolation. Full criteria: 7_DAY_ROADMAP.md D3-01–08.
+- [ ] Day 4: protected customer/owner/delivery workflows using valid existing controlled sessions; record blockers if unavailable.
+- [ ] Day 5: Razorpay sandbox and real notification integration acceptance.
+- [ ] Day 6: MSG91 Email OTP implementation and session/identity regression; no auth implementation during this closure.
+- [ ] Day 7: complete integrated acceptance, physical device/signed artifact, integrity/backup/rollback and production approval.
+
+All unresolved P0/P1/P2 issues remain tracked in BUG_TRACKER.md. Synthetic staging data must not contain production customers/orders/payments. Keep RLS enabled, preserve legacy ownership, avoid force dependency updates, and require approval before production deployment. Completed Day 2 checks are not rerun merely to close documentation.
+
 Status means evidence available on Day 1, December 5, 2026. “Source present” does not mean hosted or device operation passed. Working is used only for a check actually executed.
 
 | Feature | Priority | Status | Verification needed / issue |
@@ -42,7 +60,7 @@ Historical Firebase components remain in legacy Functions/emulator sources and S
 - [x] Focused account/cart/checkout/history and baseline local database suite: 69 passing.
 - [x] App/functions typechecks and web export pass after changes.
 - [ ] Hosted history UI/RLS acceptance using real authenticated sessions.
-- [ ] Full regression suite green: seven failures remain, recorded in PROJECT_PROGRESS.md.
+- [x] Full regression suite green at official closure; the earlier seven-failure state is superseded by 276 passed / 0 failed / 3 skipped.
 - [ ] Android stage1 build/install after corrected command.
 - [ ] Login/SMTP/identity and email staff grants: deliberately not modified today.
 - [ ] Payment/notifications/navigation complete live acceptance.
@@ -65,3 +83,13 @@ These checks do not mark the overall essential application complete. All statuse
 Overall status: CONDITIONAL PASS locally, production NO-GO. See RELEASE_TRACKER.md for exact gate evidence.
 
 Final dependency gate: a fresh npm audit reported 41 affected package entries (14 moderate, 26 high, 1 critical), superseding the earlier install summary. Critical entry: websocket-driver; high entries span Expo/React Native/build tooling, Firebase tooling and ESLint dependencies. These are advisory package counts, not demonstrated exploit counts. Exploitability and shipped-vs-development reachability require review. No npm audit fix/force applied; automatic suggestions included incompatible Expo downgrades. B20 (P0 release risk) remains OPEN and belongs to Day 3 triage. See docs/day2-dependency-audit.json.
+
+## Day 3 verified delta
+
+- Targeted dependency patches reduced audit to 0 critical / 1 high / 17 moderate. B20 remains OPEN for tar archive-extraction/build risk; no forced major upgrades.
+- B18 catalog portion verified in staging: 8 synthetic menu items, 2 shops, 5 app accounts, 0 orders. No Auth users, verified contacts, passwords or tokens created. Payment/notification functions remain absent from staging (Day 5).
+- B04 SQL portion applied/tested in staging as 20261205000300_verified_staff_contact. Trusted mapping + confirmed non-banned email may replace the legacy phone-record prerequisite for staff grant. Owner checks and legacy phone compatibility retained. Identity-helper/login implementation unchanged; genuine email-only session acceptance remains OPEN for Day 6.
+- Hosted role/claims isolation and anonymous REST denial passed; genuine JWT API sessions and full protected workflow acceptance remain OPEN. RLS stayed enabled; no production writes.
+- Local app/backend 285 pass, 0 fail, 3 unchanged remote skips; Functions 116 pass, 0 fail. Lint/typechecks/export passed; nine new cases added.
+- B19 future provenance tooling implemented and dirty artifact stamping rejected; unknown historical deployed Git SHAs and full reproducible baseline remain OPEN. Earlier workspace changes preserved.
+- Verdict: Day 3 CONDITIONAL PASS; production NO-GO. No production promotion or traffic change approved/performed. See the detailed Day 3 reports; unresolved gates are not complete.

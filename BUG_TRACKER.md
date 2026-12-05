@@ -1,5 +1,28 @@
 # Bug tracker
 
+## Authoritative status at official Day 2 closure
+
+**Day 2 CLOSED: CONDITIONAL PASS. Production: NO-GO.** Verified checkpoints: 91debf8 and 54d8784. Earlier tables retain the original findings; the status and schedule below supersede intermediate progress notes. No unresolved issue is closed by this documentation update.
+
+| Issues | Carry-forward status | Scheduled work |
+|---|---|---|
+| B01 | Local staging/Metro repair verified; protected acceptance remains separate | Day 4 dependent workflows |
+| B07 | Local failure set closed: app/backend 276 pass, 0 fail, 3 remote skips; Functions 116 pass, 0 fail | Regression only when later changes warrant it |
+| B10 | Lint complete; compatible toolchain/fresh build acceptance still open | Day 3 baseline; Day 7 release build |
+| B16/B17 | Variant/task and local history fixes verified; fresh APK/hosted history acceptance still open | Day 4 history; Day 7 artifact |
+| B20 | OPEN: 1 critical and 26 high advisory entries; reachability/fixes not verified | Day 3 D3-01; moderate entries retained |
+| B19 | OPEN: earlier workspace/source revision/provenance gaps | Day 3 D3-02–04 |
+| B18 | OPEN: staging menu empty; payment/dispatcher absent | Day 3 synthetic seed; Day 5 integrations |
+| B02/B11/B15 | OPEN: schema/identity/role/ownership, integrity and rollback evidence incomplete | Day 3 inspection/isolation; Day 6 auth-dependent acceptance; Day 7 integrity/rollback |
+| B04 | OPEN: delivery SQL requires Firebase phone data | Day 3 D3-07 repair; preserve login and user ownership |
+| B03 | OPEN: email delivery/provider/session verification | Day 6 MSG91 Email OTP |
+| B05/B08 | OPEN: payments and notifications lack hosted acceptance | Day 5 |
+| B06/B09 | OPEN: release signing/device/navigation acceptance | Day 4 workflow checks; Day 7 final build/device verification |
+| B12/B13/B14 | OPEN P2 improvements; not launch evidence | Day 4 only where they affect essential workflows; remaining improvements tracked beyond MVP |
+| COD | Intentionally excluded, not inspected/applied | Separate authorization required; no automatic pending-migration execution |
+
+No production customer data may be copied into staging, no forced dependency upgrades, no login/MSG91 implementation before Day 6, and no production deployment without approval. Full Day 3 acceptance checklist is in 7_DAY_ROADMAP.md.
+
 Audit date: 2026-12-05 (Asia/Kolkata). Issues remain OPEN unless a scoped verification state is specified below. Confirmed source defects are distinguished from unverified integrations. No issue is closed by passing a compile check alone.
 
 P0 blocks launch; P1 is essential functionality; P2 is an important improvement; P3 is future enhancement. Effort is engineering time, excluding external waiting. IDs are shared across the other documents.
@@ -53,3 +76,13 @@ Authentication/MSG91 code, identity map, hosted authorization and COD were not c
 - B02/B03/B04/B05/B06/B08/B09/B11 remain OPEN as applicable. Login/MSG91 deferred to Day 6; no RLS/auth bypass permitted.
 
 Final dependency gate: a fresh npm audit reported 41 affected package entries (14 moderate, 26 high, 1 critical), superseding the earlier install summary. Critical entry: websocket-driver; high entries span Expo/React Native/build tooling, Firebase tooling and ESLint dependencies. These are advisory package counts, not demonstrated exploit counts. Exploitability and shipped-vs-development reachability require review. No npm audit fix/force applied; automatic suggestions included incompatible Expo downgrades. B20 (P0 release risk) remains OPEN and belongs to Day 3 triage. See docs/day2-dependency-audit.json.
+
+## Day 3 verified delta
+
+- Targeted dependency patches reduced audit to 0 critical / 1 high / 17 moderate. B20 remains OPEN for tar archive-extraction/build risk; no forced major upgrades.
+- B18 catalog portion verified in staging: 8 synthetic menu items, 2 shops, 5 app accounts, 0 orders. No Auth users, verified contacts, passwords or tokens created. Payment/notification functions remain absent from staging (Day 5).
+- B04 SQL portion applied/tested in staging as 20261205000300_verified_staff_contact. Trusted mapping + confirmed non-banned email may replace the legacy phone-record prerequisite for staff grant. Owner checks and legacy phone compatibility retained. Identity-helper/login implementation unchanged; genuine email-only session acceptance remains OPEN for Day 6.
+- Hosted role/claims isolation and anonymous REST denial passed; genuine JWT API sessions and full protected workflow acceptance remain OPEN. RLS stayed enabled; no production writes.
+- Local app/backend 285 pass, 0 fail, 3 unchanged remote skips; Functions 116 pass, 0 fail. Lint/typechecks/export passed; nine new cases added.
+- B19 future provenance tooling implemented and dirty artifact stamping rejected; unknown historical deployed Git SHAs and full reproducible baseline remain OPEN. Earlier workspace changes preserved.
+- Verdict: Day 3 CONDITIONAL PASS; production NO-GO. No production promotion or traffic change approved/performed. See the detailed Day 3 reports; unresolved gates are not complete.

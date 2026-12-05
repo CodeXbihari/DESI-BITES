@@ -45,3 +45,11 @@ Eligible for review/cherry-pick: local test resolver/fixtures, lint setup, envir
 ## Rollback procedure
 
 No database rollback is needed for Day 2: it did not alter hosted data/schema. For a future frontend promotion, redeploy the retained previous artifact and restore its environment selection; preserve user records. Roll back functions only to retained prior compatible versions/source manifests. Do not run git reset on the user's workspace. Database rollback requires the separately reviewed reverse migration or protected backup/restore plan; never import staging records into production. A recoverable production release is blocked until the current frontend revision/artifact is identified.
+
+## Day 3 comparison and mutations
+
+Read-only detailed metadata is in docs/day3-hosted-comparison.json. Staging was explicitly mutated only by the verified-contact staff operation and synthetic seed. Migration 20261205000300_verified_staff_contact was recorded in staging; no production migration executed. Staging now contains 8 synthetic menu items, 2 shops, 5 app accounts and 0 orders. Production remains 122 menu items, 1 shop, 4 app accounts and 2 orders. RLS remains enabled on 40 staging and 38 production app tables; both targets have zero storage buckets. Existing helper functions still differ; no login migration occurred.
+
+Frontend deployment Git SHAs remain UNKNOWN. Local main/repair/feature refs and lack of release tags do not prove a deployed revision; Edge Function version metadata is not a Git SHA. Future clean-tree artifact manifests can be created with scripts/release-manifest.mjs; no past provenance is invented. Missing hosting/EAS deployment IDs and an unreviewed full source baseline block promotion. Staging business functions for Razorpay/notification remain absent and are scheduled for Day 5.
+
+Candidate changes for later promotion review: targeted dependency patches, synthetic seed tooling (never production fixture data), verified-contact staff SQL only after full authenticated staging acceptance, release provenance tooling and workflow docs. No candidate is currently approved for production. Remaining tar high risk and identity/API/device acceptance gates stay open.

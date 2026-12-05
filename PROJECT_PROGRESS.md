@@ -1,5 +1,27 @@
 # Project progress
 
+## Official Day 2 closure — CONDITIONAL PASS
+
+Closed on December 5, 2026 (Asia/Kolkata), at the user's direction. This closes the Day 2 phase; it does not certify production readiness. **Production status: NO-GO.**
+
+| Verified result | Final evidence |
+|---|---|
+| App/backend tests | 276 passed, 0 failed, 3 skipped |
+| Functions tests | 116 passed, 0 failed |
+| ESLint | Passed |
+| App and Functions TypeScript checks | Passed |
+| Web export | Passed |
+| Staging startup / Expo dotenv selection | Fixed and verified within the documented runtime scope |
+| Android emulator | Entry screen verified on existing staging development client |
+| Implementation checkpoint | 91debf8 |
+| Dependency-risk checkpoint | 54d8784 |
+
+The three skipped tests are opt-in production import-snapshot checks; they are not successful hosted workflow tests. Historical test fixtures retain the removed Firebase contracts and do not establish current hosted authentication success. No completed Day 2 work needs repeating unless later changes introduce regressions.
+
+All unresolved issues carry forward. Hosted protected flows, payment and notification acceptance, physical-device acceptance, fresh release build/signing, identity ownership, dependency risks, deployment provenance, backup/restore and promotion readiness remain incomplete. Emulator entry-screen verification does not close these gates. Authentication/MSG91 implementation remains on Day 6; COD remains excluded. Production customer data must never be copied to staging. No force dependency updates, authentication/RLS bypass or production deployment without approval.
+
+This closure is authoritative for current Day 2 status; intermediate counts and earlier plans below remain historical evidence.
+
 Day 1: 2026-12-05 (Asia/Kolkata). Branch inspected: repair/supabase-verification-dec15. Repository already had extensive modified and untracked work; no clean release baseline is claimed.
 
 ## Verified today
@@ -76,3 +98,31 @@ Decision: CONDITIONAL PASS for local Day 2 engineering, incomplete hosted/physic
 Final build evidence: web export passed to /tmp/desii-day2-close-web. Offline Gradle :app:tasks succeeded using Android Studio JDK 25 and confirmed assembleStage1/installStage1. This does not certify a fresh APK build or release signing.
 
 Final dependency gate: a fresh npm audit reported 41 affected package entries (14 moderate, 26 high, 1 critical), superseding the earlier install summary. Critical entry: websocket-driver; high entries span Expo/React Native/build tooling, Firebase tooling and ESLint dependencies. These are advisory package counts, not demonstrated exploit counts. Exploitability and shipped-vs-development reachability require review. No npm audit fix/force applied; automatic suggestions included incompatible Expo downgrades. B20 (P0 release risk) remains OPEN and belongs to Day 3 triage. See docs/day2-dependency-audit.json.
+
+## Carry-forward schedule approved at Day 2 closure
+
+Day 3: security advisory reachability and compatible fixes; preserve/review prior workspace; deployed revision provenance; promotion workflow; synthetic staging catalog; schema/migration/identity/RLS verification; delivery-agent SQL phone dependency; backend API/role isolation checks. See the executable checklist in 7_DAY_ROADMAP.md. No implementation is performed by this documentation closure.
+
+Day 4: protected customer/owner/delivery workflows. Day 5: Razorpay sandbox and notifications. Day 6: MSG91 Email OTP. Day 7: final release verification. Existing authorized sessions may support earlier protected checks; if unavailable, record the blockage and rerun dependent acceptance after Day 6 without bypassing security or marking it complete.
+
+## Day 3 implementation — December 5, 2026
+
+Verdict: CONDITIONAL PASS for implemented local/staging changes; production NO-GO. No login/MSG91/provider/session issuance or production mutation occurred. Earlier user work remains preserved, not wholesale committed.
+
+Completed: targeted patches cross-spawn 7.1.1, websocket-driver 0.8.3, ws 7.5.14 and tar 7.5.24; audit reduced from 26 high/1 critical to 1 high/0 critical (17 moderate remain). Six lockfile entries changed: the four targeted package families plus websocket-extensions and the nested ws patch. Full per-entry analysis is in DEPENDENCY_SECURITY_REPORT.md.
+
+Applied only to wfjsjsmbesykvvbcsqft: 20261205000300_verified_staff_contact adds a private email contact column and verified mapped-email alternative for owner staff grants, retaining legacy phone compatibility and owner authorization. Recorded the version in the staging ledger. Existing identity/session helper remains unchanged; email-only login remains Day 6. Local tests cover verified/unverified target, customer/agent denial and cross-shop owner denial. Hosted email-only session/grant acceptance remains open.
+
+Synthetic seed executed repeatedly without duplicates: staging now has 2 shops, 8 menu items, 5 application accounts and 0 orders. Added 4 fixture app identities/profiles, 2 memberships and 2 addresses. Existing staging shop/order flags unchanged; no production customer data, Auth users, passwords, verified contacts or sessions copied/fabricated. Fixture accounts are NOT sign-in accounts. Menu records were checked against frontend mapping validators, including valid local asset keys. Enabling controlled test orders and linking verified test sessions remain pending.
+
+Hosted PostgreSQL role/claims tests passed own-address access, cross-customer denial, authorized owner team, cross-shop denial, blocked staff write and self-role assignment. Test fixture writes rolled back; existing confirmed identity used internally without outputting its contact/UID. Anonymous REST private-address query returned 401. These are database-role tests, NOT genuine JWT API-session tests. Full customer/owner/agent API/assigned-order/storage acceptance remains incomplete. Both projects have zero storage buckets.
+
+Read-only metadata comparison covers table/RLS counts, columns, constraints, indexes, function signatures/hashes, triggers, policies, storage, migration versions and Edge Function versions. Production counts stayed 122 menu items, 4 app accounts, 2 orders, 1 shop. Staging/production payment and dispatcher deployments remain different. Deployed frontend/function Git SHAs still cannot be established from platform versions/local refs; release-manifest tooling now records future clean-tree artifact provenance and refuses dirty stamping. No hosting URL/deployment artifact was supplied. Existing source has no verified CI/CD release linkage.
+
+Final verification: app/backend 288 tests, 285 pass, 0 fail, 3 unchanged opt-in production snapshot skips; Functions 116/116 pass. Nine added test cases explain the increase from Day 2's 392 combined passes to 401. ESLint, App/Functions TypeScript and web export passed. Staging configuration check passed. New production-target seed guard and dirty-release-artifact refusal tests pass. Export: /tmp/desii-day3-web. Source snapshot remains dirty; these results do not certify a clean checkout or native rebuild.
+
+Incomplete: tar high risk, moderate triage, reproducible full baseline, past deployed revision mapping, genuine role sessions/complete hosted workflows, fresh APK/physical device, Day 5 payment/notification deployment and receipt tests, Day 6 email OTP. See RLS_VERIFICATION_REPORT.md, DEPLOYMENT_WORKFLOW.md, ENVIRONMENT_CONFIGURATION.md and ROLLBACK_GUIDE.md. COD remains untouched/unapplied.
+
+Day 4: use existing authorized controlled sessions if available to verify menu/cart/address/order/history/kitchen/assignment/tracking and deny cross-account access. If none, retain the hosted blocker until Day 6. Do not fabricate verified users or disable RLS. Enable synthetic test-shop ordering only as an explicit staging-only business setting after reviewing the selected target. Day 5 payment/notification and Day 6 login schedules persist.
+
+Additional compatibility evidence: scripts/verify-websocket-compatibility.mjs passed a loopback ws ↔ faye/websocket-driver echo using the patched websocket-extensions dependency. No provider/user connection was made.

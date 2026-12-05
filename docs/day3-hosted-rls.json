@@ -1,0 +1,24 @@
+{
+  "project": "wfjsjsmbesykvvbcsqft",
+  "databaseRoleTest": {
+    "status": "passed",
+    "rows": [
+      {
+        "verification": {
+          "crossCustomerDenied": true,
+          "crossShopDenied": true,
+          "ownAddress": true,
+          "ownerTeamAllowed": true,
+          "realJwtSessionTested": false,
+          "selfRoleDenied": true,
+          "staffWriteDenied": true
+        }
+      }
+    ]
+  },
+  "jwtSessionTested": false,
+  "anonymousApi": {
+    "httpStatus": 401,
+    "privateDataDenied": true
+  }
+}
