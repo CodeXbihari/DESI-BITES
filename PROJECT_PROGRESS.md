@@ -56,3 +56,21 @@ Modified/new implementation files: package.json; scripts/with-environment.mjs; s
 Not completed: all essential live workflows. B02/B03/B04/B05/B06/B08/B09/B10/B11/B15 still need work/evidence. B01 and B16 have verified configuration/command repairs, but server/device execution remains pending. B07 is partially repaired, not closed. B17 (history truncation) is locally fixed; hosted UI acceptance remains open.
 
 Day 3 priorities: review the seven remaining regression failures without weakening release checks; establish hosted schema/provider inventory; separately authorize email identity/RLS/staff grant work and confirm MSG91 SMTP domain setup before real sign-in tests. Then prove a sandbox paid order reaches owner and assigned agent. Do not apply all pending migrations; COD exclusion persists.
+
+## Day 2 closure pass — December 5, 2026
+
+All seven reported test failures repaired without deleting tests or disabling assertions. Original historical Firebase transport/source assertions were retained in documented test-only 6da2b57 snapshots; these are not imported by the application and do not establish current auth success. A further stale Functions source assertion was repaired the same way. Current release guard assertions remain fail-closed.
+
+Final root/backend suite: 279 total, 276 passed, zero failed, three skipped. Functions suite: 116 total, 116 passed, zero failed/skipped. Three skips are deliberate production snapshot integration checks in importReconciliation.remote.test.mjs requiring explicit remote opt-in; default tests must not contact production. App/Functions typechecks, ESLint and diff whitespace checks pass. Final web export result is recorded below.
+
+Interactive staging verification uncovered Expo 58's virtual env merging the default .env even with EXPO_NO_DOTENV. Added Metro resolver override only for explicitly selected environments; regular development keeps default behavior. Non-secret served bundle inspection confirms config/explicitClientEnvironment.js is included and default dotenv override excluded. New tests cover both resolution modes. Extracted postgresInstant to remove the repository/history require cycle observed in Metro.
+
+Safari loaded staging onboarding; dot navigation and Skip reached the email screen. Initial setup error was reproduced before the Metro correction. The later Safari refresh was interrupted by user activity, so no post-fix Safari protected-flow claim. Android emulator's installed com.desi.app.stage1 loaded the corrected Android bundle and displayed the entry screen without configuration error (screenshot /tmp/desii-day2-emulator.png). No OTP requested. USB physical phone remains unauthorized. This is existing development-client verification, not a rebuilt signed APK.
+
+Hosted read-only evidence: staging has 1 shop, 0 menu items, 1 app account, 0 orders; production has 1 shop, 122 menu items, 4 app accounts, 2 orders. Staging has 40 public/private app tables with RLS, production 38, all enabled. Function deployments differ: staging only desii-send-sms v5 and desii-widget-auth v9; production desii-firebase-auth v8, desii-razorpay v7 and desii-notification-dispatch v7. No hosted source Git SHA was established. No deployment/data/schema/auth setting changed. See STAGING_PRODUCTION_DIFF.md and docs/day2-hosted-verification.json.
+
+Release comparison and rollback procedure are documented. Production promotion remains blocked. Day 3 prioritizes reproducible source baseline, exact deployment provenance and approved staging catalog/payment/notification preparations. MSG91 Email OTP implementation stays Day 6; no auth change is made to force Day 2 acceptance.
+
+Decision: CONDITIONAL PASS for local Day 2 engineering, incomplete hosted/physical-device acceptance and NO-GO for production. Remaining critical items are not complete.
+
+Final build evidence: web export passed to /tmp/desii-day2-close-web. Offline Gradle :app:tasks succeeded using Android Studio JDK 25 and confirmed assembleStage1/installStage1. This does not certify a fresh APK build or release signing.

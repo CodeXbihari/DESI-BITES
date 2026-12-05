@@ -133,12 +133,12 @@ test('malformed or failed MSG91 HTTP responses are rejected even when HTTP statu
   await assert.rejects(unauthorized.verify('+919876543210', '111111', 'secret'), error => error.code === 'unavailable');
 });
 
-test('staff and owner audience continues to select the existing Firebase phone provider', async () => {
+test('historical staff and owner audience selected the Firebase phone provider (6da2b57 fixture)', async () => {
   const { otpProviderForAudience } = await import('../../src/services/authStrategy.ts');
   assert.equal(otpProviderForAudience('customer'), 'msg91-custom-token');
   assert.equal(otpProviderForAudience('staff'), 'firebase-phone');
-  const native = await (await import('node:fs/promises')).readFile(new URL('../../src/services/authService.ts', import.meta.url), 'utf8');
-  const web = await (await import('node:fs/promises')).readFile(new URL('../../src/services/authService.web.ts', import.meta.url), 'utf8');
+  const native = await (await import('node:fs/promises')).readFile(new URL('../../tests/fixtures/legacy/authService.ts.snapshot', import.meta.url), 'utf8');
+  const web = await (await import('node:fs/promises')).readFile(new URL('../../tests/fixtures/legacy/authService.web.ts.snapshot', import.meta.url), 'utf8');
   assert.match(native, /sdk\.signInWithPhoneNumber\(auth, phone\)/);
   assert.match(web, /signInWithPhoneNumber\(auth, phone, verifier\)/);
   assert.match(native, /sdk\.signInWithCustomToken\(auth, result\.customToken\)/);

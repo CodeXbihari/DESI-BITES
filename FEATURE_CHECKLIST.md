@@ -48,3 +48,18 @@ Historical Firebase components remain in legacy Functions/emulator sources and S
 - [ ] Payment/notifications/navigation complete live acceptance.
 
 These checks do not mark the overall essential application complete. All statuses in the Day 1 table remain valid except the scoped repairs recorded above.
+
+## Day 2 closure delta (supersedes earlier test counts)
+
+- [x] Root/backend tests: 276 passed, zero failed, 3 opt-in remote skips explained in RELEASE_TRACKER.md.
+- [x] Functions tests: 116 passed, zero failed/skipped.
+- [x] ESLint configured and run successfully; App/Functions TypeScript pass.
+- [x] Interactive staging onboarding/Skip rendered in Safari; Metro dotenv override defect reproduced and fixed.
+- [x] Corrected staging bundle on existing Android emulator client reaches entry screen without setup error.
+- [x] Explicit read-only staging/production table/RLS/count/migration/function metadata compared.
+- [ ] Post-fix protected Safari workflow, physical phone authorization and fresh signed Android build.
+- [ ] Staging catalog (currently empty), Razorpay and notification dispatcher (currently absent), actual hosted transactional acceptance.
+- [ ] Production deployment provenance/rollback artifact and reproducible reviewed source baseline.
+- [ ] MSG91 Email OTP implementation: Day 6, untouched in Day 2.
+
+Overall status: CONDITIONAL PASS locally, production NO-GO. See RELEASE_TRACKER.md for exact gate evidence.

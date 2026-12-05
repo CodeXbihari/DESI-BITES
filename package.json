@@ -17,7 +17,9 @@
     "test:emulator:stage5": "node scripts/run_stage5_emulators.mjs",
     "validate:firebase": "node scripts/validate_firebase_artifacts.mjs",
     "start:staging": "node --experimental-strip-types scripts/with-environment.mjs staging",
-    "check:staging": "node --experimental-strip-types scripts/with-environment.mjs staging --check"
+    "check:staging": "node --experimental-strip-types scripts/with-environment.mjs staging --check",
+    "lint": "eslint src App.tsx scripts app.config.js metro.config.js config/explicitClientEnvironment.js index.js",
+    "test:all": "node --import ./scripts/test-typescript-register.mjs --experimental-strip-types --test tests/*.test.mjs tests/backend/*.test.mjs"
   },
   "dependencies": {
     "@expo/metro-runtime": "~58.0.17",
@@ -57,6 +59,8 @@
     "@electric-sql/pglite": "^0.3.16",
     "@firebase/rules-unit-testing": "6.0.0",
     "@types/react": "~19.3.0",
+    "@typescript-eslint/parser": "^8.74.0",
+    "eslint": "^10.16.0",
     "firebase-tools": "15.36.0",
     "typescript": "~6.0.3"
   },

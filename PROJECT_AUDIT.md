@@ -355,3 +355,7 @@ The following files were read for inventory/static review. This is not a per-fil
 - `supabase/operations/install-notification-dispatch-only.sql`
 - `supabase/operations/notification-readiness.sql`
 - `supabase/operations/production_supabase_email_auth_identity.sql`
+
+## Day 2 closure addendum
+
+Day 1 findings above are historical. Fresh read-only hosted inventory establishes 40 staging application tables and 38 production application tables, all RLS-enabled; staging menu count 0, production 122. Staging payment/dispatcher functions are absent. Root/backend baseline is now green (276 pass, 0 fail, 3 explicit remote skips); Functions 116/116 pass, lint and both typechecks pass. New Metro fix prevents default dotenv values overriding explicit staging and removes a runtime configuration error. Emulator entry-screen smoke passed on existing development client; physical phone unauthorized. Deployed Git SHAs remain unknown. See STAGING_PRODUCTION_DIFF.md, RELEASE_TRACKER.md and docs/day2-hosted-verification.json. No auth/MSG91 changes today; implementation is on Day 6. Production release remains blocked.

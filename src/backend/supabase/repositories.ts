@@ -12,13 +12,8 @@ export function unwrap<T>(result: Result<T>): T | null {
   return result.data;
 }
 
-export function postgresInstant(value: unknown): Instant {
-  if (typeof value !== 'string') throw new Error('Invalid PostgreSQL timestamp.');
-  const milliseconds = Date.parse(value);
-  if (!Number.isFinite(milliseconds) || milliseconds < 0) throw new Error('Invalid PostgreSQL timestamp.');
-  const fraction = value.match(/\.(\d+)/)?.[1] ?? '';
-  return { seconds: Math.floor(milliseconds / 1000), nanoseconds: Number(fraction.padEnd(9, '0').slice(0, 9)) };
-}
+export { postgresInstant } from './postgresInstant.ts';
+import { postgresInstant } from './postgresInstant.ts';
 
 function audit(row: Row) {
   return { createdAt: postgresInstant(row.created_at), updatedAt: postgresInstant(row.updated_at) };

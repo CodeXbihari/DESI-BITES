@@ -11,9 +11,10 @@ const keys = ['DESII_BUILD_TARGET', 'EXPO_PUBLIC_DESII_SHOP_ID', 'EXPO_PUBLIC_FI
   'EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN', 'EXPO_PUBLIC_FIREBASE_APP_ID', 'EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID',
   'EXPO_PUBLIC_FIREBASE_APPCHECK_SITE_KEY', 'EXPO_PUBLIC_FIREBASE_VAPID_KEY', 'EXPO_PUBLIC_FIREBASE_PROJECT_ID',
   'EXPO_PUBLIC_GOOGLE_MAPS_WEB_API_KEY', 'EXPO_PUBLIC_GOOGLE_MAPS_ANDROID_API_KEY', 'GOOGLE_SERVICES_JSON', 'GOOGLE_SERVICE_INFO_PLIST', 'EAS_BUILD_PLATFORM',
-  'EXPO_PUBLIC_AUTH_MODE', 'EXPO_PUBLIC_ADMIN_PREVIEW', 'EXPO_PUBLIC_DESII_BACKGROUND_TRACKING_ENABLED'];
+  'EXPO_PUBLIC_DESII_ENVIRONMENT', 'EXPO_PUBLIC_DESII_BACKEND', 'EXPO_PUBLIC_SUPABASE_URL', 'EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY', 'EXPO_PUBLIC_SUPABASE_AUTH_SCHEMA_READY', 'EXPO_PUBLIC_AUTH_MODE', 'EXPO_PUBLIC_ADMIN_PREVIEW', 'EXPO_PUBLIC_DESII_BACKGROUND_TRACKING_ENABLED'];
 
 async function withEnv(values, run) {
+  values = { EXPO_PUBLIC_DESII_ENVIRONMENT: 'production', EXPO_PUBLIC_AUTH_MODE: 'supabase', EXPO_PUBLIC_DESII_BACKEND: 'supabase', EXPO_PUBLIC_SUPABASE_URL: 'https://cxqulxxpaorglpwowaoq.supabase.co', EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_synthetic', ...values };
   const previous = Object.fromEntries(keys.map(key => [key, process.env[key]]));
   try {
     for (const key of keys) delete process.env[key];
@@ -40,7 +41,7 @@ test('production builds fail closed without owner shop identity and mandatory we
     delete process.env.EXPO_PUBLIC_GOOGLE_MAPS_WEB_API_KEY;
     assert.throws(() => configure({ config: {} }), /EXPO_PUBLIC_GOOGLE_MAPS_WEB_API_KEY/);
     process.env.EXPO_PUBLIC_GOOGLE_MAPS_WEB_API_KEY = 'test-maps-key';
-    assert.throws(() => configure({ config: {} }), /migration acceptance checks pass/);
+    assert.throws(() => configure({ config: {} }), /identity migration and RLS acceptance checks pass/);
   });
 });
 
@@ -54,7 +55,7 @@ test('production Android build requires matching registered Firebase file and re
       await writeFile(filename, JSON.stringify({ project_info: { project_id: 'desi-bytes-dbc89' } }));
       assert.throws(() => configure({ config: {} }), /restricted Google Maps Android key/);
       process.env.EXPO_PUBLIC_GOOGLE_MAPS_ANDROID_API_KEY = 'test-restricted-maps-key';
-      assert.throws(() => configure({ config: {} }), /migration acceptance checks pass/);
+      assert.throws(() => configure({ config: {} }), /identity migration and RLS acceptance checks pass/);
     });
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
@@ -73,7 +74,7 @@ test('production iOS requires its registered Firebase app independently of Andro
       await writeFile(filename, plist.build(values));
       assert.throws(() => configure({ config }), /must match the production Firebase project and iOS bundle identifier/);
       await writeFile(filename, plist.build({ ...values, BUNDLE_ID: config.ios.bundleIdentifier }));
-      assert.throws(() => configure({ config }), /migration acceptance checks pass/);
+      assert.throws(() => configure({ config }), /identity migration and RLS acceptance checks pass/);
     });
   } finally { await rm(dir, { recursive: true, force: true }); }
 });

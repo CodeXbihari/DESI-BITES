@@ -1,0 +1,47 @@
+# Staging / production comparison
+
+Observed December 5, 2026 through read-only Supabase CLI queries. Evidence: docs/day2-hosted-verification.json. No hosted writes, migration deployment, data copy or production promotion occurred.
+
+| Area | Staging wfjsjsmbesykvvbcsqft | Production cxqulxxpaorglpwowaoq |
+|---|---|---|
+| Project status | ACTIVE_HEALTHY | ACTIVE_HEALTHY |
+| Public tables / RLS | 14 / 14 enabled | 14 / 14 enabled |
+| Private app tables / RLS | 26 / 26 enabled | 24 / 24 enabled |
+| Shops | 1 | 1 |
+| Menu items | 0 | 122 |
+| Accounts (application accounts, not Auth users) | 1 | 4 |
+| Orders | 0 | 2 |
+| Recorded included migrations | 20; through 20261204000100 | 19; through 20261202000400 |
+| desii_provision_identity RPC | Present | Absent |
+| Identity helper hash | dba5588dd81b640ea4ccfe07b5be2d5c | 16c224f093075b2a6ea1405f8091a702 |
+| Edge functions | desii-send-sms v5; desii-widget-auth v9 | desii-firebase-auth v8; desii-razorpay v7; desii-notification-dispatch v7 |
+| Frontend deployed commit | Unknown: no verified hosting URL/artifact revision | Unknown: no verified hosting URL/artifact revision |
+| Edge Function source Git commit | Unknown; platform version numbers are not Git SHAs | Unknown; platform version numbers are not Git SHAs |
+
+All 19 included production migration versions appear in staging. Staging additionally records the earlier phone-identity migration 20261204000100. COD was filtered out of this comparison and its file/state was not inspected. Separate email-identity SQL exists locally; no claim that it is deployed. Neither project has the prepared email identity version in the queried migration ledger. Ledger absence alone cannot rule out manually applied SQL; function hash/RPC results above are the observed facts.
+
+## Day 2 location and promotion eligibility
+
+The history paging, staging launcher, Metro override, lint/test fixes and export credential guard were edited and tested locally. No deploy command was executed in Day 2; there is no evidence of these new revisions in a hosted frontend. History queries are frontend repository code and require no new SQL migration. Do not infer that production already has these changes from deployed function version numbers.
+
+Eligible for review/cherry-pick: local test resolver/fixtures, lint setup, environment override, timestamp-cycle fix, history paging and production-export safety guard. None is authorized for immediate production deployment because the complete source baseline is not committed, deployed revisions cannot be mapped to Git SHAs, and real paid order/device/role acceptance is incomplete. Auth/identity changes are explicitly excluded from promotion.
+
+## Staging blockers verified now
+
+- No menu items; a public catalog is needed for order testing. Do not copy production customer/payment data. Approve an intentional staging-only catalog seed/provisioning plan.
+- Razorpay and notification dispatcher are absent from staging function inventory. Their source/secrets and Cron need an approved staging deployment/configuration task.
+- No authorized active email sessions were provided; auth modifications and OTP delivery are deferred to Day 6. Existing phone-based identity baseline does not establish email RLS acceptance.
+- Cron query was unavailable (no schedule success is claimed). Physical phone is unauthorized; emulator runtime reaches entry screen but protected flows remain unverified.
+
+## Deployment procedure — after acceptance and explicit approval
+
+1. Preserve the current workspace. Assemble a reviewed source baseline in a separate checkout; do not release directly from this dirty workspace. Record its Git SHA, lockfile and artifact hashes.
+2. Inventory the hosting platform and current frontend artifact/commit, download or retain its rollback artifact. Record hosted function versions above, export schema and take a protected production database backup before any future database work.
+3. Confirm exact environment/project and release signing. Run npm ci, npm run lint, npm run typecheck, npm --prefix functions run typecheck, npm run test:all and npm --prefix functions test. Tests must not require live credentials by default.
+4. Apply only individually approved staging operations; never supabase db push with all pending migrations. Do not apply COD. Configure only staging provider secrets through secure server settings. Verify staging catalog, roles, payment/notification and device workflows with real evidence.
+5. Build the immutable approved artifact, record backend/schema compatibility and deployment manifest with project ref + Git SHA. Request production approval for that exact manifest before changing traffic, hosted functions or production settings.
+6. Deploy only approved components and run read-only health probes plus approved smoke tests. Keep live payments disabled without separate approval.
+
+## Rollback procedure
+
+No database rollback is needed for Day 2: it did not alter hosted data/schema. For a future frontend promotion, redeploy the retained previous artifact and restore its environment selection; preserve user records. Roll back functions only to retained prior compatible versions/source manifests. Do not run git reset on the user's workspace. Database rollback requires the separately reviewed reverse migration or protected backup/restore plan; never import staging records into production. A recoverable production release is blocked until the current frontend revision/artifact is identified.

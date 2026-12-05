@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Entity, OrderStatusHistory } from '../types';
 import { id, integer, validateHistory } from '../validation.ts';
-import { postgresInstant } from './repositories.ts';
+import { postgresInstant } from './postgresInstant.ts';
 
 /** Version cursor keeps history stable while new status events arrive. RLS
  * still decides which order the current session may read. */

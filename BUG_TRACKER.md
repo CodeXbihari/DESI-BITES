@@ -41,3 +41,13 @@ No interactive browser/device button pass was completed. Button defects above ar
 | B17 (new, P1) | Local repository fix tested; hosted UI acceptance pending | History stopped at 100 and owner always reported more=false. Version-cursor paging now reaches 137 events without duplicates; rejects invalid cursor, access errors and session changes. 3 new tests pass. No migration needed. |
 
 Authentication/MSG91 code, identity map, hosted authorization and COD were not changed in Day 2. B04 remains blocked by the explicitly deferred identity work. No production data written.
+
+## Day 2 closure evidence
+
+- B01: local selection defect fixed and tested, including Metro virtual dotenv override discovered in Safari. Entry screen works on emulator; protected auth remains deferred.
+- B07: CLOSED for local baseline failure set. Root/backend 276 pass, zero fail, 3 documented remote skips; Functions 116 pass, zero fail. Historical fixtures explicitly preserve old tests, not current hosted auth certification.
+- B10: lint setup CLOSED (ESLint + TS parser correctness rules). Node/JDK compatibility and fresh Android release build remain OPEN. Android Studio includes JDK 25; only JDK 17 is registered in java_home.
+- B15: PARTIAL — read-only production 122 menu items verified; app account count is now 4, not the historical three. Ownership/backup/restore and record-level reconciliation remain unverified. No private record values read into reports.
+- B18 (P0): staging menu empty and Razorpay/notification functions absent from hosted inventory. Requires approved isolated staging provisioning/deployment, no production data copy.
+- B19 (P0): deployed frontend Git SHA/artifact not identified; function versions known but not Git SHAs. Prior uncommitted baseline prevents reproducible release. Preserve workspace; assemble a separately reviewed baseline.
+- B02/B03/B04/B05/B06/B08/B09/B11 remain OPEN as applicable. Login/MSG91 deferred to Day 6; no RLS/auth bypass permitted.

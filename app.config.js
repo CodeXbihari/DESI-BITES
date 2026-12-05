@@ -2,6 +2,16 @@ const fs = require('fs');
 const plist = require('@expo/plist').default;
 
 module.exports = ({ config }) => {
+  if (process.env.NODE_ENV === 'production') {
+    // Demo credentials must never enter a Metro production environment.
+    delete process.env.EXPO_PUBLIC_ADMIN_DEMO_PHONE;
+    delete process.env.EXPO_PUBLIC_ADMIN_DEMO_OTP;
+    if (process.env.EXPO_PUBLIC_AUTH_MODE === 'mock'
+      || process.env.EXPO_PUBLIC_ADMIN_PREVIEW === '1'
+      || process.env.EXPO_PUBLIC_ADMIN_DEMO_ENABLED === '1') {
+      throw new Error('Production export cannot use local state instead of a verified production backend.');
+    }
+  }
   const target = process.env.DESII_BUILD_TARGET;
   if (target && !['stage1', 'production', 'web-production'].includes(target)) throw new Error('Unknown DESII_BUILD_TARGET.');
   const stage1 = target === 'stage1';
