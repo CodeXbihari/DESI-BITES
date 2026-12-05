@@ -10,3 +10,7 @@ Evidence date: December 5, 2026, Asia/Kolkata. Scope: staging only.
 - Help tap probe did not show an observed destination; do not count navigation as passed. Phone screenshot has the create-account area below the fold; full scrolling, keyboard and overflow acceptance remain untested.
 - No OTP sent, login modified or genuine session fabricated. Customer menu/profile, owner dashboard, agent assignment, navigation/GPS/background, Realtime, payments and notifications remain blocked or untested. No device-level backend success is inferred from an entry screen.
 - Shared audited dependencies and existing Gradle caches were used; this is not an independently reproduced clean dependency installation. No production release build/signing acceptance.
+
+## Temporary demo authentication follow-up
+
+A demo-enabled stage1 APK was built and installed. On the prior installed build, emulator Customer 1 signed in through the provider and reached the protected profile (`qa3-customer-a`) and customer home. The home showed delivery unavailable, matching the staging feature flag. No populated dish card, checkout, owner screen, or delivery screen was visually accepted. The physical phone remains behind AVG's suspicious-app warning; no settings were changed or warning bypassed. The final metadata-corrected APK installed on the emulator; the first foreground capture showed the app loading, so the final APK's protected screen remains unverified pending a fresh launch/Metro load. See STAGING_DEMO_REPORT.md for precise scope.

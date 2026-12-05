@@ -2,6 +2,12 @@ const fs = require('fs');
 const plist = require('@expo/plist').default;
 
 module.exports = ({ config }) => {
+  if (process.env.EXPO_PUBLIC_STAGING_DEMO_AUTH === '1' &&
+    (process.env.EXPO_PUBLIC_DESII_ENVIRONMENT !== 'staging' ||
+      process.env.EXPO_PUBLIC_SUPABASE_URL !== 'https://wfjsjsmbesykvvbcsqft.supabase.co' ||
+      process.env.DESII_BUILD_TARGET !== 'stage1')) {
+    throw new Error('Demo authentication requires the isolated staging application.');
+  }
   if (process.env.NODE_ENV === 'production') {
     // Demo credentials must never enter a Metro production environment.
     delete process.env.EXPO_PUBLIC_ADMIN_DEMO_PHONE;
@@ -17,9 +23,6 @@ module.exports = ({ config }) => {
   const stage1 = target === 'stage1';
   const production = target === 'production';
   const webProduction = target === 'web-production';
-  if ((production || webProduction) && process.env.EXPO_PUBLIC_DESII_BACKEND === 'supabase') {
-    throw new Error('Supabase backend is available for local preview only until the migration is verified.');
-  }
   const iosProduction = production && process.env.EAS_BUILD_PLATFORM === 'ios';
   if (stage1 && (process.env.EXPO_PUBLIC_AUTH_MODE === 'mock' || process.env.EXPO_PUBLIC_ADMIN_PREVIEW === '1')) {
     throw new Error('Stage 1 cannot use mock authentication or the admin preview.');
@@ -33,7 +36,7 @@ module.exports = ({ config }) => {
     if (!process.env.EXPO_PUBLIC_DESII_SHOP_ID || process.env.EXPO_PUBLIC_DESII_SHOP_ID === 'demo-desi-bites') throw new Error('Production builds require the owner-provisioned EXPO_PUBLIC_DESII_SHOP_ID.');
   }
   if (webProduction) {
-    const requiredWebConfig = ['EXPO_PUBLIC_FIREBASE_API_KEY', 'EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN', 'EXPO_PUBLIC_FIREBASE_APP_ID', 'EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID', 'EXPO_PUBLIC_FIREBASE_APPCHECK_SITE_KEY', 'EXPO_PUBLIC_FIREBASE_VAPID_KEY', 'EXPO_PUBLIC_GOOGLE_MAPS_WEB_API_KEY'];
+    const requiredWebConfig = ['EXPO_PUBLIC_FIREBASE_API_KEY', 'EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN', 'EXPO_PUBLIC_FIREBASE_APP_ID', 'EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID', 'EXPO_PUBLIC_FIREBASE_VAPID_KEY', 'EXPO_PUBLIC_GOOGLE_MAPS_WEB_API_KEY'];
     const missing = requiredWebConfig.filter(name => !process.env[name]);
     if (missing.length) throw new Error(`Production builds require configured public web values: ${missing.join(', ')}.`);
     if (process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID !== 'desi-bytes-dbc89') throw new Error('Production web builds require EXPO_PUBLIC_FIREBASE_PROJECT_ID=desi-bytes-dbc89.');
@@ -57,7 +60,20 @@ module.exports = ({ config }) => {
     throw new Error('Production builds cannot include mock authentication or the Admin preview.');
   }
   if (production || webProduction) {
-    throw new Error('Production release is blocked until the Supabase migration acceptance checks pass.');
+    const requiredSupabase = ['EXPO_PUBLIC_DESII_ENVIRONMENT', 'EXPO_PUBLIC_AUTH_MODE', 'EXPO_PUBLIC_DESII_BACKEND',
+      'EXPO_PUBLIC_SUPABASE_URL', 'EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY'];
+    const missing = requiredSupabase.filter(name => !process.env[name]);
+    if (missing.length) throw new Error(`Production builds require configured Supabase values: ${missing.join(', ')}.`);
+    if (process.env.EXPO_PUBLIC_DESII_ENVIRONMENT !== 'production'
+      || process.env.EXPO_PUBLIC_AUTH_MODE !== 'supabase'
+      || process.env.EXPO_PUBLIC_DESII_BACKEND !== 'supabase'
+      || process.env.EXPO_PUBLIC_SUPABASE_URL !== 'https://cxqulxxpaorglpwowaoq.supabase.co'
+      || !process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY.startsWith('sb_publishable_')) {
+      throw new Error('Production builds require the production Supabase URL, publishable key, and Supabase Auth mode.');
+    }
+    if (process.env.EXPO_PUBLIC_SUPABASE_AUTH_SCHEMA_READY !== '1') {
+      throw new Error('Production build is blocked until the Supabase email identity migration and RLS acceptance checks pass.');
+    }
   }
   return {
     ...config,
@@ -73,6 +89,7 @@ module.exports = ({ config }) => {
     },
     android: {
       ...config.android,
+      ...(stage1 ? { package: 'com.desi.app.stage1' } : {}),
       ...(hasAndroid ? { permissions: [...new Set([...(config.android?.permissions || []), 'POST_NOTIFICATIONS'])] } : {}),
       ...(hasAndroid ? { googleServicesFile: androidConfig } : {}),
       ...(androidApiKey ? { config: { ...config.android?.config, googleMaps: { ...config.android?.config?.googleMaps, apiKey: androidApiKey } } } : {}),
@@ -82,8 +99,6 @@ module.exports = ({ config }) => {
       ...(config.plugins || []),
       ...((hasAndroid || hasIos) ? [
         '@react-native-firebase/app',
-        '@react-native-firebase/auth',
-        '@react-native-firebase/app-check',
         '@react-native-firebase/messaging',
       ] : []),
       ['expo-build-properties', {

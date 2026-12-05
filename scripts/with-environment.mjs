@@ -25,6 +25,13 @@ if (selected.EXPO_PUBLIC_AUTH_MODE !== 'supabase' || selected.EXPO_PUBLIC_DESII_
   throw new Error('The isolated environment requires the Supabase backend and real authentication.');
 }
 if (!selected.EXPO_PUBLIC_DESII_SHOP_ID || selected.EXPO_PUBLIC_DESII_SHOP_ID === 'demo-desi-bites') throw new Error('Select the provisioned shop for this environment.');
+const demoIndex = args.indexOf('--demo-auth');
+if (demoIndex >= 0) {
+  if (environment !== 'staging') throw new Error('Demo authentication cannot run against production or development.');
+  selected.EXPO_PUBLIC_STAGING_DEMO_AUTH = '1';
+  selected.EXPO_PUBLIC_DESII_SHOP_ID = 'qa3-restaurant';
+  args.splice(demoIndex, 1);
+}
 if (args.length === 1 && args[0] === '--check') {
   console.log(JSON.stringify({ environment, endpoint: target.endpoint, configurationValid: true,
     authenticationVerified: false, productionReleaseApproved: false }));
@@ -34,7 +41,7 @@ if (args.length === 1 && args[0] === '--check') {
     /^(PATH|HOME|USER|SHELL|TMPDIR|JAVA_HOME|ANDROID_HOME|ANDROID_SDK_ROOT|LANG|LC_.*|TERM)$/.test(name)));
   const result = spawnSync(process.execPath, [fileURLToPath(new URL('node_modules/expo/bin/cli', root)),
     ...(args[0] === '--android-build' ? ['run:android', '--variant', 'stage1', ...args.slice(1)] : ['start', '--clear', ...args])], { cwd: root, stdio: 'inherit', env: {
-      ...inherited, ...selected, ...(args[0] === '--android-build' ? { DESII_BUILD_TARGET: 'stage1' } : {}), EXPO_NO_DOTENV: '1', NODE_ENV: 'development',
+      ...inherited, ...selected, ...((args[0] === '--android-build' || demoIndex >= 0) ? { DESII_BUILD_TARGET: 'stage1' } : {}), EXPO_NO_DOTENV: '1', NODE_ENV: 'development',
     } });
   process.exitCode = result.status ?? 1;
 }

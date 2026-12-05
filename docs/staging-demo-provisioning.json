@@ -1,0 +1,46 @@
+{
+  "project": "wfjsjsmbesykvvbcsqft",
+  "provider": "Supabase Auth email/password",
+  "accountIds": [
+    {
+      "id": "customer1",
+      "uid": "qa3-customer-a",
+      "role": "customer",
+      "shop": null
+    },
+    {
+      "id": "customer2",
+      "uid": "qa3-customer-b",
+      "role": "customer",
+      "shop": null
+    },
+    {
+      "id": "owner1",
+      "uid": "qa3-owner",
+      "role": "owner",
+      "shop": "qa3-restaurant"
+    },
+    {
+      "id": "owner2",
+      "uid": "qa3-owner-b",
+      "role": "owner",
+      "shop": "desi-bites-staging"
+    },
+    {
+      "id": "agent1",
+      "uid": "qa3-agent",
+      "role": "delivery",
+      "shop": "qa3-restaurant"
+    },
+    {
+      "id": "agent2",
+      "uid": "qa3-agent-b",
+      "role": "delivery",
+      "shop": "desi-bites-staging"
+    }
+  ],
+  "expiresInDays": 7,
+  "productionChanged": false,
+  "credentialsLocation": ".env.staging.demo-accounts.json",
+  "emailDeliveryTested": false
+}

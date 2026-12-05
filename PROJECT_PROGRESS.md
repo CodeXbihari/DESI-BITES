@@ -139,3 +139,7 @@ Audit: 0 critical, 0 high, 16 moderate entries, down from 0/1/17 at f7a44fa and 
 Fresh staging development APK built and installed on emulator and authorized USB phone; entry screens rendered. This is not release signing or protected workflow acceptance. Source snapshot a476f5246b642fdcf74263aef783761d94fd7ba8 captures existing earlier auth/native work unchanged and is staging-only, not production eligible. Main user work remains preserved and uncommitted separately.
 
 Genuine JWT role checks remain blocked: user confirms no existing staging sessions. SQL role/claims tests and anonymous REST 401 checks passed but do not substitute for real authenticated customer/owner/agent API tests. Authentication stays on Day 6; payments/notifications on Day 5. See DAY_3_FINAL_REPORT.md, DEVICE_TEST_REPORT.md and PRODUCTION_DEPLOYMENT_REPORT.md.
+
+## Temporary staging demo auth follow-up
+
+Six Supabase email/password staging accounts now issue genuine provider sessions and map to synthetic app UIDs; 49 hosted API/RLS checks passed. Automated suite now totals 291 root plus 116 Functions passed (407 total), zero failures, three existing skips. Demo and non-demo web exports pass, and a non-demo bundle scan found no demo banner, email or password form. Production rejected a staging token with HTTP 401. One emulator customer reached profile and customer home. Physical protected screens and final rebuilt APK protected startup remain unaccepted. See STAGING_DEMO_REPORT.md. Production remains NO-GO; MSG91 remains Day 6.

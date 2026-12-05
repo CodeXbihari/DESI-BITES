@@ -1,0 +1,208 @@
+{
+  "project": "wfjsjsmbesykvvbcsqft",
+  "providerIssuedSessions": true,
+  "checks": [
+    {
+      "name": "customer1: provider user and identity mapping",
+      "status": "passed"
+    },
+    {
+      "name": "customer1: own profile and identity ownership",
+      "status": "passed"
+    },
+    {
+      "name": "customer1: role escalation and private map denied",
+      "status": "passed"
+    },
+    {
+      "name": "customer1: menu and scoped order read",
+      "status": "passed"
+    },
+    {
+      "name": "customer1: profile/address CRUD and cross-account denial",
+      "status": "passed"
+    },
+    {
+      "name": "customer1: session refresh",
+      "status": "passed"
+    },
+    {
+      "name": "customer2: provider user and identity mapping",
+      "status": "passed"
+    },
+    {
+      "name": "customer2: own profile and identity ownership",
+      "status": "passed"
+    },
+    {
+      "name": "customer2: role escalation and private map denied",
+      "status": "passed"
+    },
+    {
+      "name": "customer2: menu and scoped order read",
+      "status": "passed"
+    },
+    {
+      "name": "customer2: profile/address CRUD and cross-account denial",
+      "status": "passed"
+    },
+    {
+      "name": "customer2: session refresh",
+      "status": "passed"
+    },
+    {
+      "name": "owner1: provider user and identity mapping",
+      "status": "passed"
+    },
+    {
+      "name": "owner1: own profile and identity ownership",
+      "status": "passed"
+    },
+    {
+      "name": "owner1: role escalation and private map denied",
+      "status": "passed"
+    },
+    {
+      "name": "owner1: menu and scoped order read",
+      "status": "passed"
+    },
+    {
+      "name": "owner1: own management and cross-shop denial",
+      "status": "passed"
+    },
+    {
+      "name": "owner1: trusted delivery contact without Firebase phone record",
+      "status": "passed"
+    },
+    {
+      "name": "owner1: session refresh",
+      "status": "passed"
+    },
+    {
+      "name": "owner2: provider user and identity mapping",
+      "status": "passed"
+    },
+    {
+      "name": "owner2: own profile and identity ownership",
+      "status": "passed"
+    },
+    {
+      "name": "owner2: role escalation and private map denied",
+      "status": "passed"
+    },
+    {
+      "name": "owner2: menu and scoped order read",
+      "status": "passed"
+    },
+    {
+      "name": "owner2: own management and cross-shop denial",
+      "status": "passed"
+    },
+    {
+      "name": "owner2: trusted delivery contact without Firebase phone record",
+      "status": "passed"
+    },
+    {
+      "name": "owner2: session refresh",
+      "status": "passed"
+    },
+    {
+      "name": "agent1: provider user and identity mapping",
+      "status": "passed"
+    },
+    {
+      "name": "agent1: own profile and identity ownership",
+      "status": "passed"
+    },
+    {
+      "name": "agent1: role escalation and private map denied",
+      "status": "passed"
+    },
+    {
+      "name": "agent1: menu and scoped order read",
+      "status": "passed"
+    },
+    {
+      "name": "agent1: delivery membership and destinations",
+      "status": "passed"
+    },
+    {
+      "name": "agent1: session refresh",
+      "status": "passed"
+    },
+    {
+      "name": "agent2: provider user and identity mapping",
+      "status": "passed"
+    },
+    {
+      "name": "agent2: own profile and identity ownership",
+      "status": "passed"
+    },
+    {
+      "name": "agent2: role escalation and private map denied",
+      "status": "passed"
+    },
+    {
+      "name": "agent2: menu and scoped order read",
+      "status": "passed"
+    },
+    {
+      "name": "agent2: delivery membership and destinations",
+      "status": "passed"
+    },
+    {
+      "name": "agent2: session refresh",
+      "status": "passed"
+    },
+    {
+      "name": "Expired demo allowlist blocks real authenticated identity then restores",
+      "status": "passed"
+    },
+    {
+      "name": "Invalid password rejected",
+      "status": "passed"
+    },
+    {
+      "name": "Anonymous identity provisioning denied",
+      "status": "passed"
+    },
+    {
+      "name": "Invalid bearer rejected",
+      "status": "passed"
+    },
+    {
+      "name": "Production REST rejects genuine staging JWT",
+      "status": "passed"
+    },
+    {
+      "name": "customer1: logout clears local session and invalidates refresh",
+      "status": "passed"
+    },
+    {
+      "name": "customer2: logout clears local session and invalidates refresh",
+      "status": "passed"
+    },
+    {
+      "name": "owner1: logout clears local session and invalidates refresh",
+      "status": "passed"
+    },
+    {
+      "name": "owner2: logout clears local session and invalidates refresh",
+      "status": "passed"
+    },
+    {
+      "name": "agent1: logout clears local session and invalidates refresh",
+      "status": "passed"
+    },
+    {
+      "name": "agent2: logout clears local session and invalidates refresh",
+      "status": "passed"
+    }
+  ],
+  "tokenExpiryElapsedTested": false,
+  "ordersCreated": 0,
+  "productionMutated": false,
+  "productionStagingTokenHttpStatus": 401,
+  "passed": 49,
+  "failed": 0
+}

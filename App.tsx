@@ -34,7 +34,7 @@ import { HomeScreen } from './src/screens/HomeScreen';
 import { OrdersScreen } from './src/screens/OrdersScreen';
 import { ProfileScreen } from './src/screens/ProfileScreen';
 import { OnboardingScreen } from './src/screens/OnboardingScreen';
-import { LoginScreen } from './src/screens/LoginScreen';
+import { LoginScreen } from './src/staging/demoLoginEntry';
 import { OtpScreen } from './src/screens/OtpScreen';
 import { SearchResultsScreen } from './src/screens/SearchResultsScreen';
 import { ReorderScreen } from './src/screens/ReorderScreen';
@@ -49,7 +49,7 @@ const ONBOARDING_STORAGE_KEY = '@desi_onboarding_completed';
 export type RootStackParamList = {
   Onboarding: undefined;
   Login: undefined;
-  Otp: { phoneNumber?: string };
+  Otp: { identifier?: string };
   Main: undefined;
   SearchResults: { query?: string; collection?: 'popular' | 'recommended'; category?: SearchMenuItem['category'] } | undefined;
   Checkout: undefined;
@@ -273,8 +273,8 @@ function RootNavigator({ initialRoute, onOnboardingChange, onOpenAdmin }: { init
       <Stack.Screen name="Login">
         {({ navigation }: NativeStackScreenProps<RootStackParamList, 'Login'>) => (
           <LoginScreen
-            onNavigateToOtp={(phoneNumber) => {
-              navigation.navigate('Otp', { phoneNumber });
+            onNavigateToOtp={(identifier) => {
+              navigation.navigate('Otp', { identifier });
             }}
             onBackToOnboarding={() => {
               navigation.navigate('Onboarding');
@@ -286,7 +286,7 @@ function RootNavigator({ initialRoute, onOnboardingChange, onOpenAdmin }: { init
       <Stack.Screen name="Otp">
         {({ navigation, route }: NativeStackScreenProps<RootStackParamList, 'Otp'>) => (
           <OtpScreen
-            phoneNumber={route.params?.phoneNumber}
+            identifier={route.params?.identifier}
             onBack={() => {
               navigation.goBack();
             }}
@@ -348,7 +348,7 @@ function RootNavigator({ initialRoute, onOnboardingChange, onOpenAdmin }: { init
 }
 
 function AppContent() {
-  const { user, initializing, isMockAuth, logout, adminPinLoginUid, clearAdminPinLogin } = useAuth();
+  const { user, initializing, isMockAuth, logout } = useAuth();
   const staff = useStaff();
   const [isLoading, setIsLoading] = useState(true);
   const [hasCompletedOnboarding, setHasCompletedOnboarding] = useState(false);
@@ -371,11 +371,6 @@ function AppContent() {
   }, [customerNotificationOrderId, user?.uid, staff.account?.uid, adminUid, navigationReady]);
 
   useEffect(() => { setAdminUid(null); }, [user?.uid]);
-  useEffect(() => {
-    if (!adminPinLoginUid || user?.uid !== adminPinLoginUid || isMockAuth) return;
-    setAdminUid(adminPinLoginUid);
-    clearAdminPinLogin();
-  }, [adminPinLoginUid, user?.uid, isMockAuth, clearAdminPinLogin]);
   useEffect(() => {
     if (ownerNotificationOrderId && user && !isMockAuth) setAdminUid(user.uid);
   }, [ownerNotificationOrderId, user?.uid, isMockAuth]);
