@@ -1,3 +1,4 @@
+import { readOrderHistoryPage } from './orderHistory.ts';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Page, Repositories } from '../repositories';
 import type { CustomerAddress, CustomerProfile, Entity, Instant, MenuCategory, Order, OrderStatusHistory, Shop, ShopMembership } from '../types';
@@ -65,7 +66,7 @@ function toOrder(row: Row) {
 export function createSupabaseRepositories(client: SupabaseClient, uid: string, currentUid: () => string | null) {
   id(uid);
   function assertIdentity() {
-    if (currentUid() !== uid) throw new Error('Firebase identity changed.');
+    if (currentUid() !== uid) throw new Error('Supabase identity changed.');
   }
   async function request<T>(work: PromiseLike<Result<T>>): Promise<T | null> {
     assertIdentity();
@@ -163,11 +164,16 @@ export function createSupabaseRepositories(client: SupabaseClient, uid: string, 
         return listOrders(shop, page);
       },
       async history(orderId) {
-        const rows = await request(client.from('order_status_history').select('*').eq('order_id', id(orderId)).order('version').limit(100));
-        return (rows ?? []).map(row => entity<OrderStatusHistory>(String(row.version), {
-          fromStatus: row.from_status, toStatus: row.to_status, actorUid: row.actor_uid, actorRole: row.actor_role,
-          statusVersion: row.version, createdAt: postgresInstant(row.created_at),
-        }, validateHistory));
+        const history: Array<Entity<OrderStatusHistory>> = [];
+        let afterVersion = 0;
+        while (true) {
+          const page = await readOrderHistoryPage(client, orderId, afterVersion, 100, assertIdentity);
+          history.push(...page.history);
+          if (!page.more) return history;
+          const next = page.history.at(-1)?.data.statusVersion;
+          if (next === undefined || next <= afterVersion) throw new Error('Order history cursor did not advance.');
+          afterVersion = next;
+        }
       },
     },
   };

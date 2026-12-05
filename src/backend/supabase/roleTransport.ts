@@ -1,10 +1,11 @@
+import { readOrderHistoryPage } from './orderHistory.ts';
 import { createSupabaseSession, subscribeToShopOrders } from './client.ts';
 import { createSupabaseRepositories, unwrap } from './repositories.ts';
-import type { FirebaseTokenUser } from './firebaseSession.ts';
+import type { BackendTokenUser } from './sessionUser';
 import { id, instant, integer, record, validateShop } from '../validation.ts';
 import { validCoordinates, type Coordinates } from '../../features/maps/coordinates.ts';
 
-type SessionUser = FirebaseTokenUser & { displayName?: string | null; phoneNumber?: string | null };
+type SessionUser = BackendTokenUser & { displayName?: string | null; phoneNumber?: string | null };
 const pageSize = 25;
 
 export function createSupabaseRoleTransport(uid: string, getUser: () => SessionUser | null, shopId: string) {
@@ -79,9 +80,10 @@ export function createSupabaseRoleTransport(uid: string, getUser: () => SessionU
       }
       case 'order': {
         const result = await scopedOrder(input.orderId);
-        const history = await repository.orders.history(result.id);
-        return { order: result, history: history.filter(item => item.data.statusVersion > Number(input.historyAfter ?? 0)),
-          more: false, customer: { uid: result.data.customerUid, displayName: null, phoneNumber: null } };
+        const historyPage = await readOrderHistoryPage(client, result.id, Number(input.historyAfter ?? 0), pageSize, () => {
+          if (currentUid() !== uid) throw new Error('Your sign-in changed.');
+        });
+        return { order: result, ...historyPage, customer: { uid: result.data.customerUid, displayName: null, phoneNumber: null } };
       }
       case 'status': {
         const orderId = id(input.orderId);
@@ -145,7 +147,7 @@ export function createSupabaseRoleTransport(uid: string, getUser: () => SessionU
     const member = await requireRole('delivery');
     switch (input.op) {
       case 'access':
-        return { uid, role: member.role, displayName: member.displayName ?? getUser()?.displayName ?? '', phoneNumber: getUser()?.phoneNumber ?? '',
+        return { uid, role: member.role, displayName: member.displayName ?? getUser()?.displayName ?? '', email: member.email, phoneNumber: getUser()?.phoneNumber ?? null,
           shopLocation: (await repository.shop.get(shopId))?.data.shopLocation };
       case 'orders': {
         const [orders, destinations] = await Promise.all([listOrders(shopId, { limit: 100 }, { partner: uid }), deliveryDestinations()]);
