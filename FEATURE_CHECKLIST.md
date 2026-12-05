@@ -106,3 +106,16 @@ Audit: 0 critical, 0 high, 16 moderate entries, down from 0/1/17 at f7a44fa and 
 Fresh staging development APK built and installed on emulator and authorized USB phone; entry screens rendered. This is not release signing or protected workflow acceptance. Source snapshot a476f5246b642fdcf74263aef783761d94fd7ba8 captures existing earlier auth/native work unchanged and is staging-only, not production eligible. Main user work remains preserved and uncommitted separately.
 
 Genuine JWT role checks remain blocked: user confirms no existing staging sessions. SQL role/claims tests and anonymous REST 401 checks passed but do not substitute for real authenticated customer/owner/agent API tests. Authentication stays on Day 6; payments/notifications on Day 5. See DAY_3_FINAL_REPORT.md, DEVICE_TEST_REPORT.md and PRODUCTION_DEPLOYMENT_REPORT.md.
+
+## Day 3 continuation — evidence update
+
+- [x] Synthetic staging catalog seed applied and conflict-safe: two shops, categories, eight menu rows, zero orders.
+- [x] qa3-restaurant staging quote setup: 3 km, ₹200 minimum, ₹0 fee; hosted quote validation 6/6.
+- [x] Direct order inserts were denied for all six demo roles by hosted RLS; 53 checks passed in the expanded hosted run.
+- [x] Dependency audit: 0 critical / 0 high; 16 moderate advisories remain open.
+- [x] Stage 1 Android debug build; app suite 296 pass/0 fail/3 skip; Functions 116/0; lint and typechecks passed.
+- [ ] Two hosted probes require Supabase CLI login; latest full retry stopped before checks on a provider sign-in failure.
+- [ ] Natural JWT expiry/refresh; emulator owner and delivery screens; physical device protected acceptance.
+- [ ] Persisted orders, kitchen, assignment, payment, notification, release signing, provenance, backup and rollback acceptance.
+
+These results do not establish production readiness. See DAY_3_CONTINUATION_REPORT.md.

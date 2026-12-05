@@ -77,3 +77,9 @@ Only four fixture application accounts were added during earlier Day 3 seeding; 
 Cataloged columns, constraints, indexes, policies, triggers, database function hashes and migration versions are captured in aggregate evidence. They are not identical environments: identity/staff helper differences are intentional staging-only work awaiting real JWT compatibility tests. No pending migration batch applied. COD excluded without inspection or execution.
 
 Firebase Functions deployed inventory could not be refreshed: local CLI requires sign-in. No authentication attempt was made. Existing Firebase source is historical integration context, not a new implementation. Historical hosting Git provenance remains unknown; no verified release API/URL/artifact mapping was available. EAS projectId is absent; version 1.0.0/code 1 alone cannot prove source provenance. Secrets and provider acceptance are not inferred from active function versions.
+
+## Day 3 continuation comparison — December 5, 2026
+
+Latest aggregate evidence is in DAY_3_CONTINUATION_REPORT.md. Staging has 41 application tables, 22 recorded migrations, 8 menu rows and 0 orders; production has 38, 19, 122 and 2. Each has 14/14 public tables with RLS enabled and 14 public policies. Constraints/indexes/triggers/functions were compared. Staging has three additional migration entries. Razorpay and notification-dispatch Functions remain absent from staging.
+
+Only synthetic staging qa3-restaurant was enabled for controlled quote testing, with the user-provided coordinates, 3 km radius, ₹200 minimum and free delivery. The separate staging shop remains disabled; production was not changed. Six hosted quote checks passed without creating orders or payments. Historical deployed frontend and Function Git revisions remain unknown. No production promotion is eligible.

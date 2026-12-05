@@ -40,3 +40,11 @@ Automated root suite: **291 passed, 0 failed, 3 skipped (294 tests)**. Functions
 Protected customer profile/address UI and home render on emulator. Device menu data, checkout, paid order, owner screen, delivery screen, navigation, realtime, physical acceptance, notification receipt and payment remain untested. Staging `accepts_orders` and `delivery_enabled` remain false. No test order or payment data was generated. Supabase Auth custom JWT expiry timing was not awaited; refresh and logout/reuse were checked using actual sessions.
 
 Day 4 can use server API evidence for protected API permission tests. Day 5 payment and notification work remains necessary. Day 6 must replace this password provider with the approved MSG91 Email OTP migration, retain trusted identity/RLS checks, then disable and remove demo credentials and code per `STAGING_DEMO_AUTH.md`. Production remains NO-GO.
+
+## December 5 continuation
+
+The expanded hosted run used genuine sessions for the existing six staging demo roles. It recorded 53 passes, including direct order-write denial for all six roles. The allowlist-expiry and production-token probes could not be refreshed because the local Supabase CLI had no access token. The 9044eec baseline report still records the earlier 49-check run and its HTTP 401 production rejection. A later retry stopped before checks after provider sign-in failed; no cause is established.
+
+Stage 1 Android debug build succeeded. Owner/delivery screens were not accepted on emulator when an Android security warning appeared; it was not bypassed. Physical protected-device acceptance remains unverified.
+
+Synthetic qa3-restaurant is enabled for staging quote testing at 3 km / ₹200 / ₹0. The separate desi-bites-staging shop remains disabled. Hosted quote tests passed 6/6 with no order, payment or notification. Production is unchanged and NO-GO. See DAY_3_CONTINUATION_REPORT.md.

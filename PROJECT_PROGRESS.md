@@ -143,3 +143,16 @@ Genuine JWT role checks remain blocked: user confirms no existing staging sessio
 ## Temporary staging demo auth follow-up
 
 Six Supabase email/password staging accounts now issue genuine provider sessions and map to synthetic app UIDs; 49 hosted API/RLS checks passed. Automated suite now totals 291 root plus 116 Functions passed (407 total), zero failures, three existing skips. Demo and non-demo web exports pass, and a non-demo bundle scan found no demo banner, email or password form. Production rejected a staging token with HTTP 401. One emulator customer reached profile and customer home. Physical protected screens and final rebuilt APK protected startup remain unaccepted. See STAGING_DEMO_REPORT.md. Production remains NO-GO; MSG91 remains Day 6.
+
+## Day 3 continuation — final evidence, December 5, 2026
+
+See DAY_3_CONTINUATION_REPORT.md and docs/day3-continuation-hosted-results.json. This update continues from checkpoint 9044eec; pre-existing workspace changes were preserved.
+
+- Latest dependency evidence: 0 critical, 0 high, 16 moderate; remaining advisory reachability and compatible upstream fixes stay open.
+- Latest staging/production metadata: 41/38 application tables, 22/19 migrations; staging 8 menu rows and 0 orders, production 122 menu rows and 2 orders. Deployed historical source SHAs remain unknown.
+- The synthetic catalog seed is idempotent and applied. Only synthetic staging shop qa3-restaurant was enabled for order/delivery quote testing at 3 km, ₹200 minimum, ₹0 fee. The separate staging shop and production settings were not changed.
+- Hosted staging quote checks passed 6/6; zero orders, payments, or notifications. Six demo roles each passed direct order-insert RLS denial. The expanded hosted run recorded 53 passed and 2 CLI-dependent checks blocked; a later retry stopped before checks on provider sign-in failure.
+- App/backend suite 296 passed/0 failed/3 skipped; Functions 116/0. ESLint, both TypeScript checks, staging guard, and Stage 1 Android build passed. Web export result is in the continuation report.
+- Natural JWT expiry remains pending. Owner/delivery screens were not visually accepted after an Android security warning appeared; it was not bypassed.
+
+Day 3 is CONDITIONAL PASS. Production is NO-GO.

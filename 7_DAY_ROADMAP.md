@@ -67,3 +67,14 @@ Day numbers are work phases; December 5 is the evidence date, not proof that sev
 - Day 7: full release artifact/signing, physical journeys, restore and rollback rehearsal, exact versioned promotion only after all gates pass.
 
 Estimates remaining: moderate parent-chain fixes 4–12h plus compatibility risk; genuine role verification 3–6h after sessions; provider workflows 10–16h; authentication 12–18h plus external DNS/provider waits; release/device acceptance 8–16h. These are estimates, not completed work or deadline guarantees.
+
+## Day 3 continuation — December 5, 2026
+
+Day 3 engineering is conditionally complete; see DAY_3_CONTINUATION_REPORT.md for evidence. Do not repeat staging demo authentication setup.
+
+Day 4 priorities:
+1. Finish natural JWT expiry/refresh and the two hosted probes after the user signs in to Supabase CLI; do not paste a CLI token into chat.
+2. After the user reviews the Android security warning, verify owner and delivery protected screens on the emulator; do not bypass it.
+3. Exercise seeded catalog, search, cart, address, owner menu/kitchen, delivery assignment/status, realtime, and denied cross-account/role operations with the six existing staging identities.
+4. Do not claim order persistence or a completed paid workflow until the staging payment/order path is deployed and verified. Razorpay and notifications remain Day 5; MSG91 Email OTP remains Day 6.
+5. Keep production NO-GO. Historical deployed revisions and backup/restore evidence remain Day 7 blockers.

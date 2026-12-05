@@ -32,3 +32,9 @@ Evidence refreshed in docs/day3-hosted-rls.json and docs/day3-final-staging-chec
 Staging 40/40 application tables have RLS enabled; production 38/38. Staging has 14 cataloged public policies; private tables are protected behind trusted functions and have RLS enabled. Zero storage buckets were observed, so no real object upload/download acceptance was possible. Menu/membership orphan aggregates are zero. No RLS disable or policy relaxation occurred.
 
 **Unverified:** authenticated customer own-record and denied cross-account API access; actual owner management; actual delivery access/revocation; invalid JWT, role escalation, storage objects, token expiry and identity lifecycle. The user confirms no signed-in staging roles. One staging Auth user has a confirmed phone and no confirmed email; current client email work must not be reported as verified against it. Do not manufacture sessions, verified contacts or role tokens. Day 6 identity work is a dependency.
+
+## Day 3 continuation — real staging demo sessions
+
+Six provider-issued staging demo roles were used. Direct inserts into orders were rejected by hosted RLS for both customers, both owners and both delivery agents. The expanded run recorded 53 passed checks; two additional probes need a signed-in Supabase CLI session. The checkpoint 9044eec report records the earlier 49-check run, including production HTTP 401 for a staging JWT. No order row or production write occurred and RLS was not relaxed.
+
+Latest counts: 41 staging / 38 production application tables, with 14/14 public tables RLS-enabled on both projects. Natural JWT expiry and owner/delivery emulator screens remain unverified. See DAY_3_CONTINUATION_REPORT.md.

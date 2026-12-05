@@ -87,3 +87,17 @@ Genuine JWT role checks remain blocked: user confirms no existing staging sessio
 | Existing Edge Functions | Git SHA unknown | Local source differs | v5/v9 inventory only | No current protected acceptance | v8/v7/v7 active | No unnecessary redeployment |
 
 No newly deployed production changes. No independently eligible runtime promotion bypasses the complete release gates. A clean staging snapshot is available; a clean production-eligible app baseline remains blocked by earlier unfinished auth work. See manifests and final report.
+
+## Day 3 continuation release decision — December 5, 2026
+
+PRODUCTION: NO-GO. This continuation performed no production deployment, traffic change, migration or credential update.
+
+- App/backend tests: 299 total, 296 passed, 0 failed, 3 documented remote skips.
+- Functions tests: 116 passed, 0 failed. ESLint, app and Functions TypeScript passed.
+- Staging configuration guard passed. Stage 1 Android debug build succeeded; it is not release-signed.
+- Hosted staging recorded 53 passed checks, including six direct-order RLS denials. Two probes need signed-in Supabase CLI access; the latest retry stopped before checks on provider sign-in failure.
+- Six synthetic quote checks passed; no order was persisted and no payment was attempted.
+- Natural JWT expiry and owner/delivery protected UI remain unverified. The Android warning was not bypassed.
+- Audit: 0 critical, 0 high, 16 moderate. Deployed Git revisions are unknown; staging has no payment/notification dispatcher deployment.
+
+Day 4 may proceed with safe protected catalog/cart/quote and shop workflows using existing test identities. Paid orders and notifications remain Day 5 work; MSG91 Email OTP remains Day 6.

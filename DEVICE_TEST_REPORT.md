@@ -14,3 +14,7 @@ Evidence date: December 5, 2026, Asia/Kolkata. Scope: staging only.
 ## Temporary demo authentication follow-up
 
 A demo-enabled stage1 APK was built and installed. On the prior installed build, emulator Customer 1 signed in through the provider and reached the protected profile (`qa3-customer-a`) and customer home. The home showed delivery unavailable, matching the staging feature flag. No populated dish card, checkout, owner screen, or delivery screen was visually accepted. The physical phone remains behind AVG's suspicious-app warning; no settings were changed or warning bypassed. The final metadata-corrected APK installed on the emulator; the first foreground capture showed the app loading, so the final APK's protected screen remains unverified pending a fresh launch/Metro load. See STAGING_DEMO_REPORT.md for precise scope.
+
+## Day 3 continuation native build
+
+The current workspace completed android/gradlew --offline --no-daemon :app:assembleStage1 successfully (476 actionable tasks). This is a debug Stage 1 development build, not a signed release. Owner and delivery screens were not visually accepted because an Android security warning appeared. The warning was not dismissed or bypassed. Physical protected acceptance remains unverified; no complete ordering workflow is claimed.

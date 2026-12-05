@@ -60,3 +60,7 @@ Supabase's provider controls password authentication and its provider rate limit
 ## Evidence and remaining gates
 
 See `docs/staging-demo-provisioning.json`, `docs/staging-demo-hosted-results.json`, `docs/staging-demo-database-checks.json`, `docs/staging-demo-bundle-isolation.json`, `STAGING_DEMO_REPORT.md` and `DEVICE_TEST_REPORT.md`. Hosted tests are genuine requests, separate from automated unit totals. Emulator Customer 1 reached the protected profile and customer home; home reported delivery unavailable because the staging flag remains false. The screen did not visibly establish populated menu item cards. Empty order reads do not establish checkout, kitchen, assignment or completed delivery. No order, payment, refund, notification or MSG91 request was performed. Token expiry elapsed-time testing and protected physical-device workflows remain open.
+
+## Day 3 continuation update — December 5, 2026
+
+The qa3-restaurant synthetic shop is enabled in staging only for Day 4 quote tests: 3 km radius, ₹200 delivery minimum and ₹0 delivery fee. The separate desi-bites-staging shop remains closed; production flags were not changed. Six hosted quote checks passed without creating orders or attempting payments. See DAY_3_CONTINUATION_REPORT.md for current hosted test status.

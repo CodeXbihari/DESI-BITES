@@ -34,3 +34,9 @@ Do not begin Day 4 until this closure is reviewed. Day 4 needs valid supported s
 A verified whole-project completion percentage cannot be calculated: no agreed weighted/countable MVP acceptance denominator exists and essential journeys remain untested. Test pass percentage is not project completion. Retain this as unknown rather than inventing a percentage.
 
 Manual next steps: review closure; establish existing supported staging role access without sharing tokens or credentials; identify hosting/release source and production rollback artifacts; arrange recovery rehearsal; separately authorize/configure Day 5/6 prerequisites. No need to re-authorize a production release before it becomes concrete and eligible; existing authorization remains conditional on all gates.
+
+## Day 3 continuation — December 5, 2026
+
+This section supersedes prior Day 3 counts where they differ; full detail is in DAY_3_CONTINUATION_REPORT.md. Day 3 remains CONDITIONAL PASS and production remains NO-GO. The expanded hosted run had 53 passed checks and two CLI-dependent checks that could not be refreshed. Quote validation passed 6/6; no actual order or payment was created. Current local suites are 296 app/backend passed, 3 skipped, and 116 Functions passed; lint, app/Functions typechecks, staging guard and Stage 1 Android debug build passed. Staging web export passed to /tmp/desii-day3-staging-web; natural-expiry outcome remains pending.
+
+The staging-only synthetic qa3-restaurant delivery/order quote flags are enabled with the authorized 3 km / ₹200 / ₹0 configuration. Production is unchanged. Emulator owner/delivery protected screens remain unverified due to an Android warning that was not bypassed. Sixteen moderate dependency advisories, historical deployment provenance, staging payment/notification deployment, persisted order acceptance, physical device acceptance and backup/restore remain open.

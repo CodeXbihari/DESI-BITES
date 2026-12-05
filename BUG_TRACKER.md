@@ -113,3 +113,17 @@ Audit: 0 critical, 0 high, 16 moderate entries, down from 0/1/17 at f7a44fa and 
 Fresh staging development APK built and installed on emulator and authorized USB phone; entry screens rendered. This is not release signing or protected workflow acceptance. Source snapshot a476f5246b642fdcf74263aef783761d94fd7ba8 captures existing earlier auth/native work unchanged and is staging-only, not production eligible. Main user work remains preserved and uncommitted separately.
 
 Genuine JWT role checks remain blocked: user confirms no existing staging sessions. SQL role/claims tests and anonymous REST 401 checks passed but do not substitute for real authenticated customer/owner/agent API tests. Authentication stays on Day 6; payments/notifications on Day 5. See DAY_3_FINAL_REPORT.md, DEVICE_TEST_REPORT.md and PRODUCTION_DEPLOYMENT_REPORT.md.
+
+## Day 3 continuation status — December 5, 2026
+
+Detailed evidence: DAY_3_CONTINUATION_REPORT.md.
+
+- B20 dependency risk: critical/high reduced to 0/0; OPEN for 16 moderate entries and reachability/compatible parent updates.
+- B18 catalog: synthetic staging seed is applied (8 menu rows); quote validation passed 6/6. Synthetic qa3-restaurant is enabled for controlled delivery testing; order/payment persistence is not verified.
+- B02/B11/B15 identity and RLS: six genuine demo roles passed direct orders insert denial and 53 hosted checks passed. Two checks could not be refreshed without authenticated Supabase CLI access. Natural JWT expiry is pending; protected workflows remain OPEN.
+- B04 staff identity: staging verified-email grant path exists; legacy Firebase mapping and production compatibility remain Day 6 acceptance work.
+- B05/B08 payment and notifications: staging payment/dispatcher Functions absent; OPEN for Day 5.
+- B06/B09 device/release: Stage 1 debug build passed; owner/delivery UI, physical acceptance, signing and navigation remain OPEN. Android warning was not bypassed.
+- B19 provenance/promotion: deployed source SHAs unknown; no production promotion is eligible.
+
+Day 3 verdict CONDITIONAL PASS; production NO-GO.

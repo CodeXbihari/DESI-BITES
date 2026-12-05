@@ -1,6 +1,7 @@
 import { readFileSync,writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { parseEnv } from 'node:util';
+import { randomUUID } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 import { requireDemoTarget, DEMO_PROJECT } from '../src/staging/demoPolicy.ts';
 const env=parseEnv(readFileSync('.env.staging','utf8'));requireDemoTarget(env.EXPO_PUBLIC_DESII_ENVIRONMENT,env.EXPO_PUBLIC_SUPABASE_URL,'1');
@@ -28,6 +29,13 @@ try{
   await check(account.id+': role escalation and private map denied',async()=>{
    const result=await c.from('shop_members').insert({shop_id:'qa3-restaurant',uid:account.uid,role:'owner',active:true,granted_by:'frontend'});assert(!!result.error);
    const map=await c.schema('desii_private').from('staging_demo_identities').select('*');assert(!!map.error);
+  });
+  await check(account.id+': direct order insert is rejected by RLS',async()=>{
+   const result=await c.from('orders').insert({id:`qa3-forbidden-${randomUUID()}`,shop_id:`qa3-forbidden-shop-${randomUUID()}`,
+    customer_uid:account.uid,fulfillment:'pickup',status:'cancelled',status_version:1,payment_status:'unpaid',
+    subtotal_paise:100,discount_paise:0,delivery_fee_paise:0,total_paise:100,address_snapshot:{},
+    created_at:new Date().toISOString(),updated_at:new Date().toISOString()});
+   assert(result.error?.code==='42501');
   });
   await check(account.id+': menu and scoped order read',async()=>{
    const menu=await c.from('menu_items').select('id').eq('shop_id',account.shop??'qa3-restaurant');assert(!menu.error&&menu.data.length===4);
