@@ -21,3 +21,12 @@ Apply staff SQL: `node scripts/day3-staging-operation.mjs staff wfjsjsmbesykvvbc
 Only the hardcoded staging reference is accepted; the target must contain the staging shop. Seed repeated successfully without duplicate rows. Expected fixture totals: four app account/profile records, two addresses, two synthetic memberships, two categories and eight items distributed across two shops (one existing shop, one synthetic restaurant). Existing records and shop flags remain intact. No Auth identity, password, confirmation, token, order or payment is fabricated. These fixture accounts need controlled verified sign-in linkage in Day 6 before end-to-end use.
 
 Unknown historical frontend Git revisions cannot be retroactively invented. Obtain hosting URLs/deployment logs and map old artifacts before production promotion. Future release.json stamping addresses future provenance but cannot prove past deployment origins.
+
+
+## Day 3 final verification — December 5, 2026 (authoritative update)
+
+Release manifest invocation: `node /absolute/reviewed/scripts/release-manifest.mjs staging /new/output.json /path/to/evidence.json`, executed from the clean artifact source checkout. Optional evidence keys: buildIdentifier, artifactPath, migrationVersions, functionVersions, testResults, deploymentTimestamp. Git/lock/artifact hashes are computed; test and deployment metadata are supplied evidence, not automatically verified. Existing output and dirty source are rejected. A manifest is provenance, not deployment approval.
+
+The current staging manifest has deploymentTimestamp=null because no hosted deployment occurred. Device installation is documented separately. Current snapshot used shared audited node_modules and Gradle caches; a clean npm ci / independent build reproduction remains a release task.
+
+Promotion sequence: (1) review exact source excluding unfinished auth, (2) clear all security, real JWT/device/provider gates, (3) recover historical production revision/rollback artifact and verify backup restoration, (4) generate immutable production-specific artifact/manifest, (5) validate exact individually approved migrations and compatibility, (6) execute only approved components against explicit production ref, (7) read-only health/data/version and authorized role smoke checks, (8) monitor and roll back on critical regressions. Never use blanket pending db push, stage seed, force upgrades or debug signing for production. Current conditional deployment authorization cannot be exercised while gates remain unresolved.

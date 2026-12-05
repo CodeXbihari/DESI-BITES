@@ -53,3 +53,17 @@ Days are plan phases, not permission to skip acceptance gates. Protected workflo
 D3-01 partially complete: safe compatible patches tested; remaining tar high and moderate risks open. D3-02 inventory reviewed/preserved, no conflicts found; full reproducible baseline still incomplete. D3-03 unknown deployed Git SHAs remain a blocker. D3-04 future artifact stamping and workflow implemented, not production-rehearsed. D3-05 synthetic application/catalog seed verified; Auth test accounts intentionally not fabricated. D3-06 metadata and database-role/anonymous isolation checked; genuine JWT policies/complete API sessions still open. D3-07 backward-compatible staff SQL installed/tested in staging; email-only login remains Day 6. D3-08 partial hosted coverage; full protected workflow acceptance remains Day 4/Day 6. None of these partial tasks is marked fully complete.
 
 Day 4 retains protected workflows with existing authorized sessions only; Day 5 Razorpay/notifications, Day 6 MSG91 Email OTP, Day 7 final release verification. Staging fixtures retain disabled ordering flags pending explicit controlled test-shop enablement. Unavailable sessions or unpaid online checkout are blockers, never justification for fake orders or permission bypass.
+
+
+## Day 3 final verification — December 5, 2026 (authoritative update)
+
+Day numbers are work phases; December 5 is the evidence date, not proof that seven calendar days of work elapsed.
+
+- Day 3 remains CONDITIONAL PASS; closure review required before starting Day 4. Security critical/high entries fixed; 16 moderate risks and genuine role/API gates remain.
+- Day 4 prerequisites: review this closure, provide existing authorized sessions through supported login when available, establish staging identity compatibility, approve exact protected fixture workflow scope. No passwords or tokens in chat. Do not fabricate sessions to meet the schedule.
+- Day 4: protected profile/address/cart/order/kitchen/delivery/tracking journeys and invalid/cross-role cases. Defer blocked acceptance explicitly until Day 6 if existing login cannot supply valid sessions.
+- Day 5: separately configured staging Razorpay sandbox and notification dispatcher/Cron/FCM; payment recovery and real device receipt evidence.
+- Day 6: MSG91 Email OTP and account migration, domain/DNS/provider readiness, session refresh/logout and real JWT ownership regression. No implementation moved forward into Day 3.
+- Day 7: full release artifact/signing, physical journeys, restore and rollback rehearsal, exact versioned promotion only after all gates pass.
+
+Estimates remaining: moderate parent-chain fixes 4–12h plus compatibility risk; genuine role verification 3–6h after sessions; provider workflows 10–16h; authentication 12–18h plus external DNS/provider waits; release/device acceptance 8–16h. These are estimates, not completed work or deadline guarantees.

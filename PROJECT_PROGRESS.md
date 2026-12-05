@@ -126,3 +126,16 @@ Incomplete: tar high risk, moderate triage, reproducible full baseline, past dep
 Day 4: use existing authorized controlled sessions if available to verify menu/cart/address/order/history/kitchen/assignment/tracking and deny cross-account access. If none, retain the hosted blocker until Day 6. Do not fabricate verified users or disable RLS. Enable synthetic test-shop ordering only as an explicit staging-only business setting after reviewing the selected target. Day 5 payment/notification and Day 6 login schedules persist.
 
 Additional compatibility evidence: scripts/verify-websocket-compatibility.mjs passed a loopback ws ↔ faye/websocket-driver echo using the patched websocket-extensions dependency. No provider/user connection was made.
+
+
+## Day 3 final verification — December 5, 2026 (authoritative update)
+
+**Day 3: CONDITIONAL PASS. Production: NO-GO. Ready for Day 4: NO, pending closure review and usable authorized staging sessions.** No production deployment, traffic change, authentication implementation change, SMS/email request, live payment, or COD operation was performed in this final batch. Historical observations above are retained; this section supersedes older counts and device status.
+
+Verification: root/app/backend 286 passed, 0 failed, 3 skipped (289 total); Functions 116 passed, 0 failed. Total 402 passing tests. One additional tar archive compatibility test explains the increase from 401. ESLint, app/Functions TypeScript and web export passed. The three skips are opt-in production import-snapshot checks, not hosted acceptance successes. Clean staging source snapshot repeated both suites with the same results.
+
+Audit: 0 critical, 0 high, 16 moderate entries, down from 0/1/17 at f7a44fa and 1/26 before Day 3. Moderate risks remain open; see DEPENDENCY_SECURITY_REPORT.md. tar 8.0.2 and terser 5.51.4 plus three nested gaxios 8.3.3 resolutions were verified without force upgrades or Expo/React Native major changes.
+
+Fresh staging development APK built and installed on emulator and authorized USB phone; entry screens rendered. This is not release signing or protected workflow acceptance. Source snapshot a476f5246b642fdcf74263aef783761d94fd7ba8 captures existing earlier auth/native work unchanged and is staging-only, not production eligible. Main user work remains preserved and uncommitted separately.
+
+Genuine JWT role checks remain blocked: user confirms no existing staging sessions. SQL role/claims tests and anonymous REST 401 checks passed but do not substitute for real authenticated customer/owner/agent API tests. Authentication stays on Day 6; payments/notifications on Day 5. See DAY_3_FINAL_REPORT.md, DEVICE_TEST_REPORT.md and PRODUCTION_DEPLOYMENT_REPORT.md.

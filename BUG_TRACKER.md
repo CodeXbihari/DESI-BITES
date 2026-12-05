@@ -86,3 +86,30 @@ Final dependency gate: a fresh npm audit reported 41 affected package entries (1
 - Local app/backend 285 pass, 0 fail, 3 unchanged remote skips; Functions 116 pass, 0 fail. Lint/typechecks/export passed; nine new cases added.
 - B19 future provenance tooling implemented and dirty artifact stamping rejected; unknown historical deployed Git SHAs and full reproducible baseline remain OPEN. Earlier workspace changes preserved.
 - Verdict: Day 3 CONDITIONAL PASS; production NO-GO. No production promotion or traffic change approved/performed. See the detailed Day 3 reports; unresolved gates are not complete.
+
+
+## Day 3 final verification — December 5, 2026 (authoritative update)
+
+| Priority | Issue | Current status / next acceptance |
+|---|---|---|
+| P0 | Critical/high dependency entries | Resolved in current audited lockfile: 0 critical, 0 high; archive regression and native build passed |
+| P0 | Remaining dependency risks | OPEN: 16 moderate propagated/tool/build entries; compatible parent updates or explicit supported risk disposition required |
+| P0 | Genuine role/API isolation | BLOCKED: no authorized staging sessions; SQL tests are supporting evidence only |
+| P0 | Email client versus hosted phone identity | OPEN; earlier workspace changes preserved, no login implementation today; resolve Day 6 |
+| P0 | Production source, backups and signing | OPEN: hosted Git revisions unknown, restore not rehearsed, production signing not accepted |
+| P0 | Payment and notification acceptance | OPEN: staging functions/configuration and real sandbox/receipt tests Day 5 |
+| P1 | Fresh staging Android entry | VERIFIED on emulator and phone; protected journeys, map/GPS/background behavior remain untested |
+| P1 | Help entry action | Tap probe did not produce an observed Help screen on either device; not accepted; investigate during approved UI workflow scope |
+| P1 | Ordering disabled in staging | VERIFIED false on both shops; unchanged until protected prerequisites pass |
+| P1 | Staff identity SQL | 20261205000300 recorded in staging only; genuine-session and production compatibility remain gates |
+| P2 | Deployed version provenance | OPEN: platform function versions known, historical source SHA cannot be established |
+
+**Day 3: CONDITIONAL PASS. Production: NO-GO. Ready for Day 4: NO, pending closure review and usable authorized staging sessions.** No production deployment, traffic change, authentication implementation change, SMS/email request, live payment, or COD operation was performed in this final batch. Historical observations above are retained; this section supersedes older counts and device status.
+
+Verification: root/app/backend 286 passed, 0 failed, 3 skipped (289 total); Functions 116 passed, 0 failed. Total 402 passing tests. One additional tar archive compatibility test explains the increase from 401. ESLint, app/Functions TypeScript and web export passed. The three skips are opt-in production import-snapshot checks, not hosted acceptance successes. Clean staging source snapshot repeated both suites with the same results.
+
+Audit: 0 critical, 0 high, 16 moderate entries, down from 0/1/17 at f7a44fa and 1/26 before Day 3. Moderate risks remain open; see DEPENDENCY_SECURITY_REPORT.md. tar 8.0.2 and terser 5.51.4 plus three nested gaxios 8.3.3 resolutions were verified without force upgrades or Expo/React Native major changes.
+
+Fresh staging development APK built and installed on emulator and authorized USB phone; entry screens rendered. This is not release signing or protected workflow acceptance. Source snapshot a476f5246b642fdcf74263aef783761d94fd7ba8 captures existing earlier auth/native work unchanged and is staging-only, not production eligible. Main user work remains preserved and uncommitted separately.
+
+Genuine JWT role checks remain blocked: user confirms no existing staging sessions. SQL role/claims tests and anonymous REST 401 checks passed but do not substitute for real authenticated customer/owner/agent API tests. Authentication stays on Day 6; payments/notifications on Day 5. See DAY_3_FINAL_REPORT.md, DEVICE_TEST_REPORT.md and PRODUCTION_DEPLOYMENT_REPORT.md.

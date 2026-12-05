@@ -1,0 +1,62 @@
+{
+  "environment": "staging",
+  "projectRef": "wfjsjsmbesykvvbcsqft",
+  "gitSha": "a476f5246b642fdcf74263aef783761d94fd7ba8",
+  "branch": "main",
+  "dirty": false,
+  "createdAt": "2026-12-05T11:03:43.628Z",
+  "lockfileSha256": "827dd000e89f8cd34f149c1f867a52c1003e42d884fc9ed3dfc40421140c7d86",
+  "buildIdentifier": "stage3-a476f524",
+  "artifact": {
+    "sha256": "a2e63f466c7753edc2a311548e279c80a85c3fbfcca833999c393e00380167d8",
+    "path": "/tmp/desii-stage3-reviewed-build/android/app/build/outputs/apk/stage1/app-stage1.apk"
+  },
+  "migrationVersions": [
+    "20261130000100",
+    "20261130000200",
+    "20261130000300",
+    "20261130000400",
+    "20261130000500",
+    "20261130000600",
+    "20261130000700",
+    "20261130000800",
+    "20261201000100",
+    "20261201000200",
+    "20261201000300",
+    "20261201000400",
+    "20261201000500",
+    "20261201000600",
+    "20261201000700",
+    "20261201000800",
+    "20261202000100",
+    "20261202000200",
+    "20261202000400",
+    "20261204000100",
+    "20261205000300"
+  ],
+  "functionVersions": [
+    {
+      "slug": "desii-send-sms",
+      "version": 5,
+      "status": "ACTIVE"
+    },
+    {
+      "slug": "desii-widget-auth",
+      "version": 9,
+      "status": "ACTIVE"
+    }
+  ],
+  "testResults": {
+    "appPassed": 286,
+    "appFailed": 0,
+    "appSkipped": 3,
+    "functionsPassed": 116,
+    "functionsFailed": 0,
+    "emulatorStartup": true,
+    "physicalStartup": true,
+    "protectedWorkflows": "blocked: no genuine sessions"
+  },
+  "deploymentTimestamp": null,
+  "evidenceNote": "Test/deployment metadata is supplied evidence; artifact and source hashes are computed.",
+  "productionPromotionApproved": false
+}

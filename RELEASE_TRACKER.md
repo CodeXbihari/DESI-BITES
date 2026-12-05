@@ -55,3 +55,35 @@ Final dependency gate: a fresh npm audit reported 41 affected package entries (1
 - Local app/backend 285 pass, 0 fail, 3 unchanged remote skips; Functions 116 pass, 0 fail. Lint/typechecks/export passed; nine new cases added.
 - B19 future provenance tooling implemented and dirty artifact stamping rejected; unknown historical deployed Git SHAs and full reproducible baseline remain OPEN. Earlier workspace changes preserved.
 - Verdict: Day 3 CONDITIONAL PASS; production NO-GO. No production promotion or traffic change approved/performed. See the detailed Day 3 reports; unresolved gates are not complete.
+
+
+## Day 3 final verification — December 5, 2026 (authoritative update)
+
+**Day 3: CONDITIONAL PASS. Production: NO-GO. Ready for Day 4: NO, pending closure review and usable authorized staging sessions.** No production deployment, traffic change, authentication implementation change, SMS/email request, live payment, or COD operation was performed in this final batch. Historical observations above are retained; this section supersedes older counts and device status.
+
+Verification: root/app/backend 286 passed, 0 failed, 3 skipped (289 total); Functions 116 passed, 0 failed. Total 402 passing tests. One additional tar archive compatibility test explains the increase from 401. ESLint, app/Functions TypeScript and web export passed. The three skips are opt-in production import-snapshot checks, not hosted acceptance successes. Clean staging source snapshot repeated both suites with the same results.
+
+Audit: 0 critical, 0 high, 16 moderate entries, down from 0/1/17 at f7a44fa and 1/26 before Day 3. Moderate risks remain open; see DEPENDENCY_SECURITY_REPORT.md. tar 8.0.2 and terser 5.51.4 plus three nested gaxios 8.3.3 resolutions were verified without force upgrades or Expo/React Native major changes.
+
+Fresh staging development APK built and installed on emulator and authorized USB phone; entry screens rendered. This is not release signing or protected workflow acceptance. Source snapshot a476f5246b642fdcf74263aef783761d94fd7ba8 captures existing earlier auth/native work unchanged and is staging-only, not production eligible. Main user work remains preserved and uncommitted separately.
+
+Genuine JWT role checks remain blocked: user confirms no existing staging sessions. SQL role/claims tests and anonymous REST 401 checks passed but do not substitute for real authenticated customer/owner/agent API tests. Authentication stays on Day 6; payments/notifications on Day 5. See DAY_3_FINAL_REPORT.md, DEVICE_TEST_REPORT.md and PRODUCTION_DEPLOYMENT_REPORT.md.
+
+
+## Day 3 final verification — December 5, 2026 (authoritative update)
+
+| Change | Git commit | Local status | Staging status | Staging test evidence | Production status | Production eligibility |
+|---|---|---|---|---|---|---|
+| Day 1 audit / original core checkpoint | 6da2b57 | Preserved history | Not a hosted deploy | Historical audit baseline | No proven artifact mapping | Documentation only |
+| Day 2 core history/forms/error repairs | 6da2b57 / 91debf8 | Committed | Captured current development snapshot | Unit coverage; protected acceptance blocked | Source unknown | Blocked complete dependency set |
+| Day 2 launcher, lint, fixtures, export guards | 91debf8 | Committed | Development launcher/build exercised | Suites, export, entry screens | No verified promotion | Blocked release gates |
+| Day 2 security checkpoint | 54d8784 | Committed; later fixes supersede lock | Current dependency install used | Regression evidence | Deployed lock unknown | Blocked remaining risks |
+| Day 3 security/schema/seed/tooling | f7a44fa | Committed | Seed and staff SQL staging only | SQL, counts, isolation guard tests | No new deployment | Blocked genuine API acceptance |
+| Final tar/terser/gaxios fixes and manifest tooling | Final Day 3 checkpoint (see Git log) | Reviewed change set | Snapshot dependency/build evidence | 402 passing tests, native build | Not deployed | Not eligible as full release yet |
+| Staff contact migration 20261205000300 | f7a44fa | Reviewed | Recorded in staging | SQL denial/allow tests; JWT test blocked | Not recorded | Blocked auth mapping compatibility |
+| Safe catalog seed | f7a44fa | Production-ref guard tested | 2 shops / 8 items / 4 new fixture app accounts | Counts and zero orphans | Never deployed | Staging-only, prohibited promotion |
+| Earlier email auth, native and app edits | Earlier uncommitted user work | Preserved separately | Captured unchanged at a476f524 | Entry only; no OTP/session acceptance | No new promotion | Excluded; Day 6 dependency |
+| Reviewed-source staging development APK | a476f5246b642fdcf74263aef783761d94fd7ba8 | Isolated staging snapshot | Installed emulator + phone | Build/startup + repeated suites | No production artifact | Staging-only debug build |
+| Existing Edge Functions | Git SHA unknown | Local source differs | v5/v9 inventory only | No current protected acceptance | v8/v7/v7 active | No unnecessary redeployment |
+
+No newly deployed production changes. No independently eligible runtime promotion bypasses the complete release gates. A clean staging snapshot is available; a clean production-eligible app baseline remains blocked by earlier unfinished auth work. See manifests and final report.

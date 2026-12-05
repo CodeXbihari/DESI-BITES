@@ -72,6 +72,7 @@
     "@firebase/app": "0.16.4",
     "@firebase/app-compat": "0.5.20",
     "@grpc/grpc-js": "^1.14.7",
-    "cross-spawn": "7.1.1"
+    "cross-spawn": "7.1.1",
+    "tar": "8.0.2"
   }
 }

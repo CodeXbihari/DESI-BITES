@@ -1,0 +1,27 @@
+{
+  "flags": [
+    {
+      "accepts_orders": false,
+      "delivery_enabled": false,
+      "id": "desi-bites-staging"
+    },
+    {
+      "accepts_orders": false,
+      "delivery_enabled": false,
+      "id": "qa3-restaurant"
+    }
+  ],
+  "orphans": [
+    {
+      "orphan_memberships": 0,
+      "orphan_menu_items": 0
+    }
+  ],
+  "auth_readiness": [
+    {
+      "auth_users": 1,
+      "email_confirmed": 0,
+      "phone_confirmed": 1
+    }
+  ]
+}

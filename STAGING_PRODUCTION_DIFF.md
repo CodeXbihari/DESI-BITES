@@ -53,3 +53,27 @@ Read-only detailed metadata is in docs/day3-hosted-comparison.json. Staging was 
 Frontend deployment Git SHAs remain UNKNOWN. Local main/repair/feature refs and lack of release tags do not prove a deployed revision; Edge Function version metadata is not a Git SHA. Future clean-tree artifact manifests can be created with scripts/release-manifest.mjs; no past provenance is invented. Missing hosting/EAS deployment IDs and an unreviewed full source baseline block promotion. Staging business functions for Razorpay/notification remain absent and are scheduled for Day 5.
 
 Candidate changes for later promotion review: targeted dependency patches, synthetic seed tooling (never production fixture data), verified-contact staff SQL only after full authenticated staging acceptance, release provenance tooling and workflow docs. No candidate is currently approved for production. Remaining tar high risk and identity/API/device acceptance gates stay open.
+
+
+## Day 3 final verification — December 5, 2026 (authoritative update)
+
+Latest aggregate evidence: docs/day3-hosted-comparison.json and docs/day3-final-staging-checks.json.
+
+| Area | Staging | Production |
+|---|---|---|
+| Project | wfjsjsmbesykvvbcsqft | cxqulxxpaorglpwowaoq |
+| Application tables / RLS | 40 / 40 | 38 / 38 |
+| Included recorded migrations | 21 | 19 |
+| Shops / menu / app accounts / orders | 2 / 8 / 5 / 0 | 1 / 122 / 4 / 2 |
+| Extra included migrations | 20261204000100, 20261205000300 | Neither observed in ledger |
+| Edge versions | send-sms v5, widget-auth v9 | firebase-auth v8, razorpay v7, notification-dispatch v7 |
+| Storage buckets | 0 | 0 |
+| Frontend deployed source revision | Unknown | Unknown |
+| Function Git revision | Unknown; platform version is not Git SHA | Unknown; platform version is not Git SHA |
+| Current new Android | stage3-a476f524, com.desi.app.stage1, debug development APK installed on two devices | No new production build/deployment |
+
+Only four fixture application accounts were added during earlier Day 3 seeding; staging's fifth account pre-existed. Do not call all five synthetic users or Supabase Auth sessions. No production personal/payment data copied. Both staging shops retain accepts_orders=false and delivery_enabled=false. No flag mutation in this batch.
+
+Cataloged columns, constraints, indexes, policies, triggers, database function hashes and migration versions are captured in aggregate evidence. They are not identical environments: identity/staff helper differences are intentional staging-only work awaiting real JWT compatibility tests. No pending migration batch applied. COD excluded without inspection or execution.
+
+Firebase Functions deployed inventory could not be refreshed: local CLI requires sign-in. No authentication attempt was made. Existing Firebase source is historical integration context, not a new implementation. Historical hosting Git provenance remains unknown; no verified release API/URL/artifact mapping was available. EAS projectId is absent; version 1.0.0/code 1 alone cannot prove source provenance. Secrets and provider acceptance are not inferred from active function versions.
