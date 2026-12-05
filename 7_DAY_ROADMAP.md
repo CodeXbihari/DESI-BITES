@@ -78,3 +78,5 @@ Day 4 priorities:
 3. Exercise seeded catalog, search, cart, address, owner menu/kitchen, delivery assignment/status, realtime, and denied cross-account/role operations with the six existing staging identities.
 4. Do not claim order persistence or a completed paid workflow until the staging payment/order path is deployed and verified. Razorpay and notifications remain Day 5; MSG91 Email OTP remains Day 6.
 5. Keep production NO-GO. Historical deployed revisions and backup/restore evidence remain Day 7 blockers.
+
+Day 5 deployment prerequisites from the actual Function sources—including staging-only secret names, candidate Razorpay webhook URL/events, FCM service account, Vault key and guarded Cron order—are recorded in DAY_3_CONTINUATION_REPORT.md. No secrets or notifications were added during Day 3.

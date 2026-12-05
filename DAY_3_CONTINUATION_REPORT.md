@@ -82,3 +82,22 @@ The three skips remain the documented opt-in read-only production import-snapsho
 6. Day 7: source revision/artifact provenance, full device acceptance, backup/restore and production promotion review. No production deploy is eligible now.
 
 **Day 3 verdict: CONDITIONAL PASS. Production verdict: NO-GO.**
+
+## Day 5 prerequisites: Razorpay sandbox and notifications
+
+These are configuration requirements inferred from the current Function source; they are not deployed or verified in staging yet.
+
+### Razorpay
+
+- Deploy the reviewed `desii-razorpay` Function to staging only after confirming its Supabase identity RPC is compatible with staging sessions. The current staging Function inventory does not include it.
+- Add server-side staging secrets only: `RAZORPAY_KEY_ID` (test key beginning `rzp_test_`), `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`, `SUPABASE_DB_URL`, `SUPABASE_URL`, and `DESII_WEB_ORIGIN`. Never put the secret or database URL in Expo variables. The source refuses to start a provider action unless the key ID is a test key.
+- After deployment, the webhook endpoint will be `https://wfjsjsmbesykvvbcsqft.supabase.co/functions/v1/desii-razorpay/webhook`. Configure the Razorpay dashboard to send `payment.captured`, `payment.failed`, `order.paid`, `refund.processed`, and `refund.failed`. This is a candidate URL only; it is not currently live because the Function is absent from staging.
+- Run checkout, signature mismatch, canceled/failed payment, duplicate webhook, refund and replay tests only with sandbox credentials. Do not enable live payments or send an order to the kitchen before server confirmation.
+
+### Notifications / FCM
+
+- Stage the dispatcher Function first and keep the service-account JSON and dispatch key in Supabase Function Secrets. The source requires `SUPABASE_DB_URL`, `DESII_NOTIFICATION_DISPATCH_KEY` (at least 32 characters), and `FIREBASE_FCM_SERVICE_ACCOUNT_JSON` for Firebase project `desi-bytes-dbc89` with the FCM messaging permission.
+- Store the same dedicated dispatch key in Supabase Vault as `desii_notification_dispatch_key`. The Cron installer is deliberately guarded: it requires a successful manual test-device delivery before it schedules one-minute dispatch, and requires `pg_cron`/`pg_net`.
+- Use only controlled staging test devices/tokens. Verify retry/idempotency, foreground/background receipts and token cleanup before scheduling. No notification was sent during Day 3.
+
+Both integrations remain Day 5 tasks. They are not included in the Day 3 pass decision.
