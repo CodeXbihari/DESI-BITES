@@ -63,3 +63,5 @@ These checks do not mark the overall essential application complete. All statuse
 - [ ] MSG91 Email OTP implementation: Day 6, untouched in Day 2.
 
 Overall status: CONDITIONAL PASS locally, production NO-GO. See RELEASE_TRACKER.md for exact gate evidence.
+
+Final dependency gate: a fresh npm audit reported 41 affected package entries (14 moderate, 26 high, 1 critical), superseding the earlier install summary. Critical entry: websocket-driver; high entries span Expo/React Native/build tooling, Firebase tooling and ESLint dependencies. These are advisory package counts, not demonstrated exploit counts. Exploitability and shipped-vs-development reachability require review. No npm audit fix/force applied; automatic suggestions included incompatible Expo downgrades. B20 (P0 release risk) remains OPEN and belongs to Day 3 triage. See docs/day2-dependency-audit.json.
