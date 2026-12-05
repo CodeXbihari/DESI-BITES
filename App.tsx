@@ -371,6 +371,22 @@ function AppContent() {
   }, [customerNotificationOrderId, user?.uid, staff.account?.uid, adminUid, navigationReady]);
 
   useEffect(() => { setAdminUid(null); }, [user?.uid]);
+  // Demo accounts authenticate through Supabase Auth, but the staging owner
+  // workspace is only entered after the existing server-side membership check.
+  // Customers and delivery agents continue through their existing routes.
+  useEffect(() => {
+    if (process.env.EXPO_PUBLIC_STAGING_DEMO_AUTH !== '1' || !user || staff.account?.uid === user.uid) return;
+    let active = true;
+    const admin = Platform.OS === 'web'
+      ? import('./src/features/admin/adminBackend.web')
+      : import('./src/features/admin/adminBackend.native');
+    void admin.then(({ createAdminApi }) => createAdminApi(user.uid).access()).then(access => {
+      if (active && access.uid === user.uid && access.role === 'owner') setAdminUid(user.uid);
+    }).catch(() => {
+      // A customer or unassigned account is not eligible for the owner route.
+    });
+    return () => { active = false; };
+  }, [user?.uid, staff.account?.uid]);
   useEffect(() => {
     if (ownerNotificationOrderId && user && !isMockAuth) setAdminUid(user.uid);
   }, [ownerNotificationOrderId, user?.uid, isMockAuth]);

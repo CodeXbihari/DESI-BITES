@@ -2,6 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';import {createRequire} from 'node:module';import {spawnSync} from 'node:child_process';
 import {requireDemoTarget,DEMO_URL,demoAccounts} from '../src/staging/demoPolicy.ts';
 const require=createRequire(import.meta.url);
+const appSource=readFileSync('App.tsx','utf8');
 test('demo policy accepts only explicit staging endpoint and opt-in',()=>{
  assert.doesNotThrow(()=>requireDemoTarget('staging',DEMO_URL,'1'));
  for(const input of [['production',DEMO_URL,'1'],['staging','https://cxqulxxpaorglpwowaoq.supabase.co','1'],['staging',DEMO_URL,undefined]])assert.throws(()=>requireDemoTarget(...input));
@@ -41,4 +42,11 @@ test('staging tenant selection follows mapped identity and resets on logout',asy
   applyStagingIdentity(null);assert.equal(stagingShopOverride(),null);
   process.env.EXPO_PUBLIC_DESII_ENVIRONMENT='production';assert.throws(()=>applyStagingIdentity('qa3-owner'));
  }finally{for(const k of Object.keys(process.env))if(!(k in old))delete process.env[k];Object.assign(process.env,old);}
+});
+test('staging demo owner enters protected workspace only after server membership verification',()=>{
+ const route=appSource.slice(appSource.indexOf('Demo accounts authenticate through Supabase Auth'));
+ assert.match(route,/EXPO_PUBLIC_STAGING_DEMO_AUTH !== '1' \|\| !user/);
+ assert.match(route,/createAdminApi\(user\.uid\)\.access\(\)/);
+ assert.match(route,/access\.uid === user\.uid && access\.role === 'owner'/);
+ assert.match(route,/if \(adminUid && user\?\.uid === adminUid\)/);
 });
