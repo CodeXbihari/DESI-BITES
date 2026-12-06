@@ -8,6 +8,19 @@ import { validCoordinates, type Coordinates } from '../../features/maps/coordina
 type SessionUser = BackendTokenUser & { displayName?: string | null; phoneNumber?: string | null };
 const pageSize = 25;
 
+export function unwrapPaymentFunctionResponse<T>(result: {
+  data: T | null;
+  error: { code?: string; message: string; context?: unknown } | null;
+}): T | null {
+  const context = result.error?.context;
+  if (context instanceof Response && context.status === 404) {
+    throw Object.assign(new Error(
+      'The Razorpay payment service is not deployed for this environment. Payment history, reconciliation, and refunds are unavailable.',
+    ), { code: 'payment-service-unavailable' });
+  }
+  return unwrap(result);
+}
+
 export function createSupabaseRoleTransport(uid: string, getUser: () => SessionUser | null, shopId: string) {
   const { client } = createSupabaseSession(uid, getUser);
   const currentUid = () => getUser()?.uid ?? null;
@@ -58,7 +71,7 @@ export function createSupabaseRoleTransport(uid: string, getUser: () => SessionU
   async function payment(action: string, payload: Record<string, unknown>) {
     await requireRole('owner');
     const result = await client.functions.invoke('desii-razorpay', { body: { ...payload, action, shopId } });
-    return unwrap(result);
+    return unwrapPaymentFunctionResponse(result);
   }
   async function admin(input: Record<string, unknown>) {
     await requireRole('owner');
