@@ -4,7 +4,7 @@ Updated 7 December 2026 (IST). No production deployment is authorized or perform
 
 ## Required before promotion
 
-- [ ] Establish a clean, reviewed source baseline; current worktree contains 179 changed/staged/untracked entries.
+- [ ] Establish a clean, reviewed source baseline; current worktree contains 172 modified/untracked entries.
 - [ ] Resolve historical deployed source/artifact provenance or record a clearly defined new baseline.
 - [ ] Produce a clean-tree release manifest with Git SHA, branch, project, artifact hash, migration/function versions and tests using `scripts/release-manifest.mjs`.
 - [ ] Complete supported Supabase Auth migration with preserved identities/roles, real token refresh/logout, and actual RLS tests. Do not bundle staging demo auth.

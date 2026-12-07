@@ -23,7 +23,7 @@ HEAD before this report: `05cf38c Add staging notification isolation safeguards`
 | Automated checks | App/backend 340 total: 337 passed, 0 failed, 3 skipped. Functions: 116 passed, 0 failed. ESLint, app/Functions TypeScript, staging guard, diff check passed. |
 | Android | Stage 1 offline Gradle build passed, 476 actionable tasks. Device menu/cart interaction passed, but restart persistence was blocked by an ambiguous Android app chooser. |
 | Fresh dependency audit | Completed: 16 moderate, 0 high, 0 critical overall. `npm audit --omit=dev`: 3 moderate, 0 high, 0 critical. No compatible patch-only fix was identified; no dependency was changed. |
-| Workspace | 179 changed/staged/untracked entries remain; earlier work was preserved. Selective code checkpoint is `05cf38c`. Reports and broad prior changes are not all committed. |
+| Workspace | After the report-only checkpoint below, 172 earlier modified/untracked entries remain; earlier work was preserved. Isolated code checkpoint: `05cf38c`; report checkpoint: `4110b94`. Broad prior changes and updates to existing reports remain uncommitted. |
 
 ## Work verified in this continuation
 
