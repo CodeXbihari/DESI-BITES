@@ -1,7 +1,8 @@
 import postgres from 'npm:postgres@3.4.7';
 import { GoogleAuth } from 'npm:google-auth-library@10.5.0';
-import { randomUUID, timingSafeEqual } from 'node:crypto';
+import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import { Buffer } from 'node:buffer';
+import { notificationRecipientAllowed, resolveNotificationRuntime } from '../_shared/notificationIsolation.ts';
 
 const databaseUrl = Deno.env.get('SUPABASE_DB_URL');
 const sql = databaseUrl ? postgres(databaseUrl, { max: 2, prepare: false }) : null;
@@ -40,6 +41,25 @@ Deno.serve(async request => {
   if (request.method !== 'POST' || !authorized(request)) return new Response(null, { status: 401 });
   const config = Deno.env.get('FIREBASE_FCM_SERVICE_ACCOUNT_JSON');
   if (!sql || !config) return new Response('FCM dispatcher is not configured.', { status: 503 });
+  let credentials: Record<string, unknown>;
+  let runtime: ReturnType<typeof resolveNotificationRuntime>;
+  let token: string | null;
+  try {
+    credentials = JSON.parse(config);
+    runtime = resolveNotificationRuntime({
+      environment: Deno.env.get('DESII_ENVIRONMENT'),
+      supabaseUrl: Deno.env.get('SUPABASE_URL'),
+      firebaseProjectId: Deno.env.get('DESII_FCM_PROJECT_ID'),
+      firebaseServiceAccountProjectId: typeof credentials.project_id === 'string' ? credentials.project_id : undefined,
+      allowedRecipientUids: Deno.env.get('DESII_STAGING_ALLOWED_RECIPIENT_UIDS'),
+      allowedDeviceTokenHashes: Deno.env.get('DESII_STAGING_ALLOWED_DEVICE_TOKEN_SHA256'),
+    });
+    const auth = new GoogleAuth({ credentials, scopes: ['https://www.googleapis.com/auth/firebase.messaging'] });
+    token = await auth.getAccessToken();
+    if (!token) return new Response('FCM credentials unavailable.', { status: 503 });
+  } catch {
+    return new Response('Notification environment is not safely configured.', { status: 503 });
+  }
   const lease = randomUUID();
   let ownsLease = false;
   try {
@@ -53,13 +73,8 @@ Deno.serve(async request => {
       where notification_dispatch_lease.expires_at<=now() returning owner`;
     if (!acquired.length) return Response.json({ busy: true }, { status: 202 });
     ownsLease = true;
-    const credentials = JSON.parse(config);
-    if (credentials.project_id !== 'desi-bytes-dbc89') return new Response('FCM project mismatch.', { status: 503 });
-    const auth = new GoogleAuth({ credentials, scopes: ['https://www.googleapis.com/auth/firebase.messaging'] });
-    const token = await auth.getAccessToken();
-    if (!token) return new Response('FCM credentials unavailable.', { status: 503 });
     if (verifyFcm) {
-      const checked = await fetch('https://fcm.googleapis.com/v1/projects/desi-bytes-dbc89/messages:send', {
+      const checked = await fetch(`https://fcm.googleapis.com/v1/projects/${runtime.firebaseProjectId}/messages:send`, {
         method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
         body: JSON.stringify({ validate_only: true, message: { topic: 'desii-verify-' + randomUUID(), data: { check: 'permission' } } }),
         signal: AbortSignal.timeout(8000),
@@ -76,9 +91,14 @@ Deno.serve(async request => {
       if (!job) break;
       const eventType = job.payload.eventType;
       let outcome: 'sent' | 'retry' | 'invalid' | 'failed' = 'failed';
-      if (Object.hasOwn(copy, eventType)) {
+      const [registration] = await sql`select uid from desii_private.notification_tokens
+        where id=${job.token_id} and token=${job.token} limit 1`;
+      const tokenHash = createHash('sha256').update(job.token).digest('hex');
+      const recipientAllowed = typeof registration?.uid === 'string'
+        && notificationRecipientAllowed(runtime, registration.uid, tokenHash);
+      if (Object.hasOwn(copy, eventType) && recipientAllowed) {
         try {
-          const response = await fetch('https://fcm.googleapis.com/v1/projects/desi-bytes-dbc89/messages:send', {
+          const response = await fetch(`https://fcm.googleapis.com/v1/projects/${runtime.firebaseProjectId}/messages:send`, {
             method: 'POST',
             headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
             body: JSON.stringify({ message: {
