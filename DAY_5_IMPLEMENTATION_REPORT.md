@@ -80,3 +80,23 @@ No change is eligible for production promotion now. The only isolated code check
 - Read-only aggregate query confirmed **0 orders, 0 payment intents, 0 payment webhook events** in staging.
 - Read-only Supabase Auth health returned HTTP 200 in 956 ms.
 - Both non-demo and demo staging web exports completed successfully to `/tmp/desii-day5-web` and `/tmp/desii-day5-demo-web`. These are build/export checks, not interactive workflow acceptance.
+
+## Razorpay staging setup follow-up — 7 December 2026
+
+- User-supplied Razorpay **test-mode** key ID and API secret were configured as server-side secrets in staging Supabase. A separate random webhook signing secret was also configured. Secret values were never printed, added to frontend configuration, or committed. Production secrets were not changed.
+- Deployed only `desii-razorpay` to staging project `wfjsjsmbesykvvbcsqft`: v1 ACTIVE, `verify_jwt=false` as required for its self-verifying Firebase/PostgREST session and HMAC webhook paths. No database migration was applied.
+- Hosted invalid-signature webhook probe returned HTTP 401. A correctly signed unrecognized no-op probe returned HTTP 200. Neither probe creates an order/payment record; they verify only the signature gate and function route.
+- The exact deployed webhook URL is `https://wfjsjsmbesykvvbcsqft.supabase.co/functions/v1/desii-razorpay/webhook`. Razorpay Test Mode dashboard configuration is still pending: use the generated staging webhook secret and supported events `payment.captured`, `payment.failed`, `order.paid`, `refund.processed`, and `refund.failed`.
+- `DESII_WEB_ORIGIN` remains unset because a staging website origin is not available. No authenticated customer session was available here, so no Razorpay provider API call, checkout, transaction, cancellation, failure, refund, or order workflow was performed. Razorpay is **deployed and secret-configured, but not end-to-end verified**.
+- The private generated webhook secret is stored outside the repository in an owner-only temporary file. Do not share or commit it. After configuring the Razorpay Test Mode webhook, it may be removed once the matching setting is confirmed.
+
+The overall Day 5 verdict remains **CONDITIONAL PASS** and production remains **NO-GO**. The new staging deployment is not production eligible until authenticated sandbox checkout and webhook delivery are tested end-to-end.
+
+## Integration completion follow-up — 7 December 2026
+
+- Staging project reference `wfjsjsmbesykvvbcsqft` is visible in the signed-in CLI. Secret-name check confirms the three Razorpay secrets are present; `DESII_WEB_ORIGIN` is **missing**. The test key originally supplied uses the `rzp_test_` prefix, and the function checks this prefix before payment actions. Remote secret values are not readable for verification and were not printed.
+- Hosted authentication checks on the already-deployed v1: unauthenticated app payment action returned HTTP 401; unapproved browser preflight returned HTTP 403. Invalid webhook HMAC returned HTTP 401; a signed, unsupported no-op webhook returned HTTP 200 without writing. This confirms server-side rejection paths only.
+- Static review found the provider-order recovery code used `orders?receipt=...`. Razorpay's documented Fetch All Orders API exposes time-window and pagination parameters; receipt is documented as a unique create-order reference, not a Fetch All Orders filter. A local change now searches by `from`/`to`/`count`/`skip`, caps lookup at 2,000 records, and fails closed rather than creating a new order when lookup is ambiguous. Five new lookup tests pass. This local fix and the corrected session error wording are **not deployed**; deployment requires the explicit staging approval specified in the task.
+- Local Deno is unavailable (`deno` command not found). The already-hosted v1 deployment was active from the previous setup, but that does not compile or validate the new local change. Full Deno runtime validation is pending a staging-approved deployment/build check.
+- Current automated verification: app/backend 342 passed, 0 failed, 3 skipped; Functions 116 passed, 0 failed; ESLint, app TypeScript, Functions TypeScript, staging config check, staging web export, and Stage 1 Android assemble passed. Android build used 476 Gradle tasks (27 executed, 449 up-to-date). These do not substitute for authenticated payment/order testing.
+- No API transaction, payment, refund, customer order, restaurant acceptance, kitchen transition, delivery assignment, pickup, or delivery completion was performed. Synthetic authenticated sessions are unavailable in this run. Day 5 remains **CONDITIONAL PASS**; Day 6 eligibility remains **NOT ELIGIBLE**; production remains **NO-GO**.
