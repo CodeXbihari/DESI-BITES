@@ -22,3 +22,11 @@ Updated 7 December 2026 (IST). Staging only. Production remains NO-GO.
 - Staging notification guard is committed at `05cf38c`; it pins the staging project, requires staging Firebase project consistency, and requires both synthetic UID and device-token hash allowlists.
 - Seven notification isolation tests pass; no deploy or notification send occurred.
 - Test baseline: app/backend 337 passed, 3 skipped; Functions 116 passed. Lint/types/build passed.
+
+## Status update — 7 December 2026, after provider connectivity test
+
+- Razorpay API connectivity and staging test-order creation are now verified. A ₹240 INR order is pending on one synthetic quote; same-quote retry returned the same provider order. This supersedes the earlier “no provider API request” wording above. No payment is captured and no application order exists.
+- The unpaid-order guard is verified: order confirmation rejected the pending intent with `23514`; no customer order was returned. Owner payment ledger allowed the synthetic owner and denied the synthetic customer (403). Invalid payment signature was rejected (401).
+- Still P0: complete app checkout with a successful sandbox payment; capture failure/cancellation results; configure and observe a genuine Test Mode webhook; verify reconciliation, duplicate delivery, refund and order persistence; then verify kitchen and delivery transitions. Dashboard setup and the authenticated Android customer flow remain blocked.
+- The emulator displayed a local Expo “Connection is not secure” warning during customer account switch; no bypass was attempted. Native cart persistence and checkout UI are unverified.
+- Latest checks: app/backend 342 passed, 0 failed, 3 skipped; Functions 116 passed, 0 failed; ESLint, app/Functions typechecks, staging guard and Android Stage 1 assembly passed.

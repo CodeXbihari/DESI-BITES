@@ -115,3 +115,13 @@ The overall Day 5 verdict remains **CONDITIONAL PASS** and production remains **
 - Rollback for a function regression: re-deploy only the pre-fix function source from commit `04cbf7c` to the same staging project using a clean detached worktree and `supabase functions deploy desii-razorpay --use-api --remote=wfjsjsmbesykvvbcsqft`. No schema or secret rollback is needed. Do not run this unless a rollback is required.
 
 Day 5 remains **CONDITIONAL PASS**. Day 6 remains **NOT ELIGIBLE**. Production remains **NO-GO**.
+
+## Sandbox continuation — 7 December 2026
+
+The user authorized use of the existing staging Razorpay Test Mode credentials without rotation for this sandbox session. With a genuine synthetic Customer 1 Supabase session, the hosted v2 function created a Razorpay order from a server-authoritative delivery quote for ₹240 (24,000 paise, INR). Razorpay returned a pending order; retrying the same quote returned the same payment intent and provider order, and the provider order payment-list lookup succeeded with no captured payment. No credentials or provider IDs were recorded in this report. The staging quote and pending payment intent remain as synthetic test records.
+
+The server rejected an unpaid order confirmation (`23514` / verified payment required); the authenticated customer saw zero own orders afterward. The active synthetic owner could read one pending payment through the owner ledger; the customer was denied that owner-only ledger with HTTP 403. An invalid app payment signature was rejected with HTTP 401. No payment was captured, no application order was created, and no refund or real Razorpay webhook delivery occurred.
+
+The Android emulator currently had the synthetic owner account. The owner screen displayed an access error, while the same mapped owner membership query and server-side owner payment ledger succeeded from staging API checks. Switching to Customer 1 led to the Expo local loading warning `127.0.0.1:8091/... Connection is not secure`; testing stopped without bypassing it. Android customer checkout, cart persistence, and payment UI therefore remain unverified.
+
+Current rerun: app/backend **342 passed, 0 failed, 3 skipped**; Functions **116 passed, 0 failed**; ESLint, both TypeScript checks, and staging config guard passed. Android `:app:assembleStage1` passed (476 tasks; 33 executed). The current hosted function is v2 from `eed9dc1`; it was not redeployed during this continuation. Dashboard webhook setup and a verified staging web origin remain outstanding. Day 5 remains CONDITIONAL PASS; Day 6 NOT ELIGIBLE; production NO-GO.

@@ -81,3 +81,11 @@ The new recovery code is deployed. It uses the documented `from`/`to`/`count`/`s
 ## Rollback
 
 If v2 causes a regression, deploy only the pre-fix `desii-razorpay` source from repository commit `04cbf7c` to staging from a clean detached worktree. Use `supabase functions deploy desii-razorpay --use-api --remote=wfjsjsmbesykvvbcsqft`. No migration or secret rollback is required. This rollback was documented, not executed.
+
+## Test-mode provider order verification — 7 December 2026
+
+Using the existing staging secrets, the deployed function accepted the test-prefixed key and successfully created a provider order through the Razorpay API for an authenticated synthetic customer. The returned INR amount (24,000 paise) matched a server-authoritative staging quote. A retry for the same quote recovered the same provider order and payment intent; the provider payments lookup returned no captured payment and left the intent pending. This verifies API connectivity, test-order creation, amount/currency checks, and same-reference recovery. It is not a successful payment.
+
+The paid-order RPC rejected the still-pending intent with `23514` (`Verified payment required`), and the synthetic customer had zero visible orders. Customer access to the owner payment ledger returned 403; invalid payment callback signature returned 401. The synthetic owner read one pending payment through the ledger. No payment, customer order, refund, provider webhook event, or webhook-driven reconciliation was performed.
+
+The earlier user instruction explicitly waived test credential rotation as a prerequisite for this staging session; no rotation was performed. Values remain server-side and were not printed. This waiver applies only to sandbox testing. The Test Mode webhook still needs dashboard configuration using the same staging signing secret and the deployed URL.
