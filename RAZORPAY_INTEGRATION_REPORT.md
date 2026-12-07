@@ -52,3 +52,32 @@ Then run a sandbox checkout and webhook delivery using an authenticated staging 
 The local source's recovery path previously called `GET /v1/orders?receipt=...`. Razorpay documents Fetch All Orders pagination/time filters and documents `receipt` as a unique value supplied when creating an order, not as a list filter. The local source now finds receipts through `from`, `to`, `count`, and `skip`, limits lookup to 20 pages, and fails closed rather than creating another provider order if it cannot establish whether one already exists. Regression tests cover pagination, no match, duplicate match, an unavailable listing, and the page bound. This fix is **local and not deployed**: the staging active function is still v1 from before this fix, and this task requires explicit staging deployment approval. [Razorpay order listing and creation reference](https://hdfcbank-collectnow-docs.razorpay.com/api/orders/create/) · [Razorpay pagination conventions](https://hdfcbank-collectnow-docs.razorpay.com/api/understand/)
 
 Local Deno is unavailable, so no local `deno check` was possible. The new helper is plain ECMAScript and uses APIs available in Deno, but that is source inspection, not runtime proof. Re-run the staged function deployment/build and test the lost-response recovery after explicit deployment approval.
+
+## Deployment verification — 7 December 2026
+
+The attached request authorized the staging deployment. Only `desii-razorpay` was deployed to project `wfjsjsmbesykvvbcsqft`; no migration or other function was deployed.
+
+| Record | Value |
+| --- | --- |
+| Previous version | v1 ACTIVE |
+| New version | v2 ACTIVE |
+| Source revision | `eed9dc1` |
+| Deployment timestamp | `2026-12-07T15:08:23.300Z` (20:38:23.300 IST) |
+| Function resource ID | `4dc430c7-a75b-40c0-80ca-cbe9bd8e7316` |
+| Bundle SHA-256 | `f5bdec1029c6b62729be1c893975d85d942f83068bb92f6f70fc0037fe3aefb5` |
+| Deployment ID | Supabase CLI returned no separate deployment ID; resource ID and bundle SHA above identify the deployed function build. |
+
+Supabase's remote bundle service accepted `index.ts`, `orderLookup.mjs`, and `signatures.mjs`; the active v2 executed the hosted probes, providing remote Deno runtime evidence. Local `deno` remains unavailable. Repeated probes returned: unauthenticated app action 401 (`Authenticated Supabase session required.`), unapproved Origin 403, invalid webhook signature 401, and correctly signed unsupported no-op webhook 200. No provider API request was made.
+
+The new recovery code is deployed. It uses the documented `from`/`to`/`count`/`skip` order listing filters, searches at most 20 pages, and fails closed beyond that bound. The five regression tests pass. [Razorpay order-list pagination](https://hdfcbank-collectnow-docs.razorpay.com/api/understand/) · [Order receipt reference](https://hdfcbank-collectnow-docs.razorpay.com/api/orders/create/)
+
+## Remaining provider gates
+
+- Secret-name check: `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, and `RAZORPAY_WEBHOOK_SECRET` present; `DESII_WEB_ORIGIN` absent. No deployed staging web origin was found in repository configuration. The remote secret value cannot be read for verification. The supplied key was test-prefixed, and the server rejects IDs without `rzp_test_`.
+- The test credentials were previously disclosed in chat; rotation is **not confirmed**. No Razorpay API request or checkout was attempted pending confirmation of rotation.
+- The Test Mode Razorpay dashboard webhook has not been configured with the staging URL and matching signing secret. The synthetic HMAC no-op check only confirms handler signature validation; no actual Razorpay delivery was observed.
+- A genuine synthetic Customer 1 Supabase session passed identity mapping and role-isolation API checks, but no valid quote was submitted to the payment endpoint. An authenticated request with a nonexistent quote returned 404 before any Razorpay API call or write. Staging still has 0 orders, 0 payment intents, 0 webhook events, and 15 quote rows.
+
+## Rollback
+
+If v2 causes a regression, deploy only the pre-fix `desii-razorpay` source from repository commit `04cbf7c` to staging from a clean detached worktree. Use `supabase functions deploy desii-razorpay --use-api --remote=wfjsjsmbesykvvbcsqft`. No migration or secret rollback is required. This rollback was documented, not executed.

@@ -33,3 +33,7 @@ Seven regression tests pass in the app/backend suite. Deno runtime compilation a
 6. Install the reviewed `pg_cron`/`pg_net` schedule only after function and secrets are verified. Current staging has neither extension available; no schedule was installed.
 
 Supabase documents Edge Function secrets as server-side environment variables; secret/service keys bypass RLS and must never be bundled into the frontend. [Supabase Edge Function secrets](https://supabase.com/docs/guides/functions/secrets)
+
+## Recheck — 7 December 2026
+
+Staging-only read-only query reconfirmed `pg_cron=false`, `pg_net=false`, dispatch key absent, 0 device registrations, 0 queued events, 0 sent deliveries, and no active worker. `desii-notification-dispatch` remains absent. FCM service-account JSON and all synthetic recipient/device-token allowlist secret names remain absent. The targeted isolation suite passed **7/7** after the Razorpay v2 deployment. No notification function was deployed, no FCM token was registered, and no push or validation-only message was sent. The dispatcher remains blocked pending a separate Firebase staging project, registered Stage 1 app, dedicated least-privilege service account, synthetic device/UID allowlists, and reviewed Cron/pg_net setup.
