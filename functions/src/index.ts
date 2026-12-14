@@ -12,7 +12,7 @@ import { createAdminHandler } from './adminService.ts';
 import { createStaffHandler } from './staffService.ts';
 import { createLocationHandler } from './locationService.ts';
 import { defineSecret } from 'firebase-functions/params';
-import { createCustomerOtpHandlers } from './msg91AuthService.ts';
+import { createCustomerEmailOtpHandlers } from './msg91EmailAuthService.ts';
 import { onDocumentCreated, onDocumentUpdated } from 'firebase-functions/v2/firestore';
 import { createNotificationDispatcher, createNotificationHandler, deriveOrderNotificationEvents } from './notificationService.ts';
 import type { NotificationEvent } from './notificationService.ts';
@@ -26,7 +26,9 @@ import { enforceRateLimit } from './rateLimit.ts';
 import { ensureSupabaseRole } from './auth/supabaseRole.ts';
 
 const msg91AuthKey = defineSecret('MSG91_AUTH_KEY');
-const msg91OtpTemplateId = defineSecret('MSG91_OTP_TEMPLATE_ID');
+const msg91EmailWidgetId = defineSecret('MSG91_EMAIL_WIDGET_ID');
+const msg91EmailWidgetTokenAuth = defineSecret('MSG91_EMAIL_WIDGET_TOKEN_AUTH');
+const desiiOtpDigestKey = defineSecret('DESII_OTP_DIGEST_KEY');
 const razorpayKeyId = defineSecret('RAZORPAY_KEY_ID');
 const razorpayKeySecret = defineSecret('RAZORPAY_KEY_SECRET');
 const razorpayWebhookSecret = defineSecret('RAZORPAY_WEBHOOK_SECRET');
@@ -41,25 +43,28 @@ function paymentGateway() {
   return configuredPaymentGateway({ keyId: razorpayKeyId.value(), keySecret: razorpayKeySecret.value(), webhookSecret: razorpayWebhookSecret.value() });
 }
 
-function customerOtpHandlers() {
-  const runtime = getBackendRuntime();
-  const auth = getAuth(runtime.app);
-  return createCustomerOtpHandlers({
-    db: runtime.db, auth,
-    secrets: () => ({ authKey: msg91AuthKey.value(), templateId: msg91OtpTemplateId.value() }),
-    prepareAccount: runtime.mode === 'production' ? uid => ensureSupabaseRole(auth, uid) : undefined,
-  });
+function customerEmailOtpHandlers() {
+  const runtime=getBackendRuntime(),auth=getAuth(runtime.app);
+  return createCustomerEmailOtpHandlers({db:runtime.db,auth,secrets:()=>({
+    authKey:msg91AuthKey.value(),widgetId:msg91EmailWidgetId.value(),tokenAuth:msg91EmailWidgetTokenAuth.value(),digestKey:desiiOtpDigestKey.value(),
+  }),prepareAccount:runtime.mode==='production'?uid=>ensureSupabaseRole(auth,uid):undefined});
 }
 
-// MSG91 credentials are bound only to these customer OTP callables.
-export const customerOtpSend = onCall({ region: 'us-central1', secrets: [msg91AuthKey, msg91OtpTemplateId], maxInstances: 10, enforceAppCheck: shouldEnforceCallableAppCheck() }, request => {
-  requireCallableAppCheck(request); return customerOtpHandlers().send(request);
+const emailOtpSecrets=[msg91AuthKey,msg91EmailWidgetId,msg91EmailWidgetTokenAuth,desiiOtpDigestKey];
+export const customerEmailOtpSend=onCall({region:'us-central1',secrets:emailOtpSecrets,maxInstances:10,enforceAppCheck:shouldEnforceCallableAppCheck()},request=>{
+  requireCallableAppCheck(request);return customerEmailOtpHandlers().send(request);
 });
-export const customerOtpResend = onCall({ region: 'us-central1', secrets: [msg91AuthKey, msg91OtpTemplateId], maxInstances: 10, enforceAppCheck: shouldEnforceCallableAppCheck() }, request => {
-  requireCallableAppCheck(request); return customerOtpHandlers().resend(request);
+export const customerEmailOtpResend=onCall({region:'us-central1',secrets:emailOtpSecrets,maxInstances:10,enforceAppCheck:shouldEnforceCallableAppCheck()},request=>{
+  requireCallableAppCheck(request);return customerEmailOtpHandlers().resend(request);
 });
-export const customerOtpVerify = onCall({ region: 'us-central1', secrets: [msg91AuthKey, msg91OtpTemplateId], maxInstances: 10, enforceAppCheck: shouldEnforceCallableAppCheck() }, request => {
-  requireCallableAppCheck(request); return customerOtpHandlers().verify(request);
+export const customerEmailOtpVerify=onCall({region:'us-central1',secrets:emailOtpSecrets,maxInstances:10,enforceAppCheck:shouldEnforceCallableAppCheck()},request=>{
+  requireCallableAppCheck(request);return customerEmailOtpHandlers().verify(request);
+});
+export const customerEmailLinkSend=onCall({region:'us-central1',secrets:emailOtpSecrets,maxInstances:10,enforceAppCheck:shouldEnforceCallableAppCheck()},request=>{
+  requireCallableAppCheck(request);return customerEmailOtpHandlers().linkSend(request);
+});
+export const customerEmailLinkVerify=onCall({region:'us-central1',secrets:emailOtpSecrets,maxInstances:10,enforceAppCheck:shouldEnforceCallableAppCheck()},request=>{
+  requireCallableAppCheck(request);return customerEmailOtpHandlers().linkVerify(request);
 });
 
 function notificationDb() {

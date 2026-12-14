@@ -1,7 +1,8 @@
+import { readOrderHistoryPage } from './orderHistory.ts';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Page, Repositories } from '../repositories';
 import type { CustomerAddress, CustomerProfile, Entity, Instant, MenuCategory, Order, OrderStatusHistory, Shop, ShopMembership } from '../types';
-import { id, integer, record, validateAddress, validateAddressDocument, validateCategory, validateHistory, validateMembership, validateOrder, validateOwnerMenuPatch, validateProfile, validateProfileDocument, validateShop } from '../validation.ts';
+import { id, integer, record, validateAddress, validateAddressDocument, validateCategory, validateHistory, validateMembershipAuthorization, validateOrder, validateOwnerMenuPatch, validateProfile, validateProfileDocument, validateShop } from '../validation.ts';
 import { menuEntity } from '../firestore/mappers.ts';
 
 type Row = Record<string, unknown>;
@@ -11,13 +12,8 @@ export function unwrap<T>(result: Result<T>): T | null {
   return result.data;
 }
 
-export function postgresInstant(value: unknown): Instant {
-  if (typeof value !== 'string') throw new Error('Invalid PostgreSQL timestamp.');
-  const milliseconds = Date.parse(value);
-  if (!Number.isFinite(milliseconds) || milliseconds < 0) throw new Error('Invalid PostgreSQL timestamp.');
-  const fraction = value.match(/\.(\d+)/)?.[1] ?? '';
-  return { seconds: Math.floor(milliseconds / 1000), nanoseconds: Number(fraction.padEnd(9, '0').slice(0, 9)) };
-}
+export { postgresInstant } from './postgresInstant.ts';
+import { postgresInstant } from './postgresInstant.ts';
 
 function audit(row: Row) {
   return { createdAt: postgresInstant(row.created_at), updatedAt: postgresInstant(row.updated_at) };
@@ -44,13 +40,19 @@ const orderProjection = '*,order_items(*),delivery_assignments(*)';
 function toOrder(row: Row) {
   const assignment = Array.isArray(row.delivery_assignments) ? row.delivery_assignments[0] : row.delivery_assignments;
   if (!Array.isArray(row.order_items)) throw new Error('Order items are missing.');
-  if (!['razorpay', 'cash_on_delivery'].includes(row.payment_method as string)) throw new Error('Order payment method is missing or invalid.');
+  if (row.payment_method !== undefined && !['razorpay', 'cash_on_delivery'].includes(row.payment_method as string)) {
+    throw new Error('Order payment method is invalid.');
+  }
+  // COD is an independently staged schema change. In a Razorpay-only schema
+  // the column does not exist, so omit the optional method instead of making
+  // an otherwise valid paid order unreadable.
+  const payment = { status: row.payment_status,
+    ...(row.payment_method !== undefined ? { method: row.payment_method } : {}),
+    ...(row.cash_collected_at ? { cashCollectedAt: postgresInstant(row.cash_collected_at) } : {}) };
   const lines = row.order_items.map(record).sort((a,b) => Number(a.position) - Number(b.position));
   return entity<Order>(row.id, {
     shopId: row.shop_id, customerUid: row.customer_uid, fulfillment: row.fulfillment, status: row.status,
-    currency: 'INR', statusVersion: row.status_version, payment: { status: row.payment_status,
-      method: row.payment_method,
-      ...(row.cash_collected_at ? { cashCollectedAt: postgresInstant(row.cash_collected_at) } : {}) },
+    currency: 'INR', statusVersion: row.status_version, payment,
     subtotalPaise: row.subtotal_paise, discountPaise: row.discount_paise, deliveryFeePaise: row.delivery_fee_paise,
     totalPaise: row.total_paise, addressSnapshot: row.address_snapshot,
     ...(row.estimated_pickup_at ? { estimatedPickupAt: postgresInstant(row.estimated_pickup_at) } : {}),
@@ -65,7 +67,7 @@ function toOrder(row: Row) {
 export function createSupabaseRepositories(client: SupabaseClient, uid: string, currentUid: () => string | null) {
   id(uid);
   function assertIdentity() {
-    if (currentUid() !== uid) throw new Error('Firebase identity changed.');
+    if (currentUid() !== uid) throw new Error('Supabase identity changed.');
   }
   async function request<T>(work: PromiseLike<Result<T>>): Promise<T | null> {
     assertIdentity();
@@ -153,7 +155,7 @@ export function createSupabaseRepositories(client: SupabaseClient, uid: string, 
     membership: { async get(shopId) {
       const row = await request<Row>(client.from('shop_members').select('*').eq('shop_id', id(shopId)).eq('uid', uid).maybeSingle());
       return row && entity<ShopMembership>(row.uid, { role: row.role, active: row.active, grantedBy: row.granted_by,
-        grantedAt: postgresInstant(row.granted_at) }, validateMembership);
+        grantedAt: postgresInstant(row.granted_at) }, validateMembershipAuthorization);
     } },
     orders: {
       mine: (shop, page) => listOrders(shop, page, { customer: uid }),
@@ -163,11 +165,16 @@ export function createSupabaseRepositories(client: SupabaseClient, uid: string, 
         return listOrders(shop, page);
       },
       async history(orderId) {
-        const rows = await request(client.from('order_status_history').select('*').eq('order_id', id(orderId)).order('version').limit(100));
-        return (rows ?? []).map(row => entity<OrderStatusHistory>(String(row.version), {
-          fromStatus: row.from_status, toStatus: row.to_status, actorUid: row.actor_uid, actorRole: row.actor_role,
-          statusVersion: row.version, createdAt: postgresInstant(row.created_at),
-        }, validateHistory));
+        const history: Array<Entity<OrderStatusHistory>> = [];
+        let afterVersion = 0;
+        while (true) {
+          const page = await readOrderHistoryPage(client, orderId, afterVersion, 100, assertIdentity);
+          history.push(...page.history);
+          if (!page.more) return history;
+          const next = page.history.at(-1)?.data.statusVersion;
+          if (next === undefined || next <= afterVersion) throw new Error('Order history cursor did not advance.');
+          afterVersion = next;
+        }
       },
     },
   };

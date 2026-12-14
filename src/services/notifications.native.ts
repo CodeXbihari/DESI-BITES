@@ -1,13 +1,11 @@
 import { Platform } from 'react-native';
 import { getApp } from '@react-native-firebase/app';
-import { getAuth } from '@react-native-firebase/auth';
 import { deleteToken, getInitialNotification, getMessaging, getToken, onMessage, onNotificationOpenedApp, onTokenRefresh, registerDeviceForRemoteMessages } from '@react-native-firebase/messaging';
 import notifee, { AndroidImportance, AuthorizationStatus, EventType } from '@notifee/react-native';
-import { hasNotificationPreferences, invokeNotificationCallable, type NotificationPreferences, type NotificationRequest } from './notificationCallable';
-import { getNativeAppCheckToken } from './nativeAppCheck';
+import { hasNotificationPreferences, type NotificationPreferences, type NotificationRequest } from './notificationCallable';
 import { replaceNotificationTokens } from './notificationTokenLifecycle';
 import { publishNotificationOpen } from './notificationOpen';
-import { createSupabaseSession, isSupabasePreviewEnabled } from '../backend/supabase/client';
+import { supabaseAuthRuntime, supabaseCurrentUser } from './supabaseAuthRuntime';
 import { unwrap } from '../backend/supabase/repositories';
 
 const DEFAULTS: NotificationPreferences = { customerOrderUpdates: false, staffDeliveryAssignments: false };
@@ -16,20 +14,12 @@ let tokenRefreshWrites: Promise<void> = Promise.resolve();
 let stopTokenRefresh: (() => void) | null = null;
 
 async function invoke<T = unknown>(data: NotificationRequest): Promise<T> {
-  const user = getAuth().currentUser;
+  const user = supabaseCurrentUser();
   if (!user) throw new Error('Sign in to manage notification settings.');
-  if (!getAuth().emulatorConfig && isSupabasePreviewEnabled()) {
-    const { client } = createSupabaseSession(user.uid, () => getAuth().currentUser);
-    const result = unwrap(await client.rpc('desii_notification_manage', { body: data }));
-    if (getAuth().currentUser?.uid !== user.uid) throw new Error('Your sign-in changed.');
-    return result as T;
-  }
-  const token = await user.getIdToken();
-  const projectId = getApp().options.projectId;
-  if (!projectId) throw new Error('Firebase project configuration is missing.');
-  const appCheckToken = await getNativeAppCheckToken();
-  if (!appCheckToken) throw new Error('App verification could not be completed. Update and reopen the app.');
-  return invokeNotificationCallable<T>(projectId, token, data, fetch, appCheckToken);
+  const { client } = supabaseAuthRuntime();
+  const result = unwrap(await client.rpc('desii_notification_manage', { body: data }));
+  if (supabaseCurrentUser()?.uid !== user.uid) throw new Error('Your sign-in changed.');
+  return result as T;
 }
 
 function nativeMessaging() {
@@ -86,7 +76,7 @@ export async function removeNotificationDevice() {
 }
 
 export async function startNotificationsForUser(uid: string): Promise<() => void> {
-  const user = getAuth().currentUser;
+  const user = supabaseCurrentUser();
   if (!user || user.uid !== uid) return () => {};
   const preferences = await getNotificationPreferences();
   if (!hasNotificationPreferences(preferences)) return () => {};

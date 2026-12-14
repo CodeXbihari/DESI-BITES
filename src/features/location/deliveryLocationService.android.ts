@@ -1,8 +1,8 @@
+import { supabaseCurrentUser } from '../../services/supabaseAuthRuntime';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { getAuth } from '@react-native-firebase/auth';
 import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
-import { AppState, NativeModules } from 'react-native';
+import { AppState } from 'react-native';
 import { isSupabasePreviewEnabled } from '../../backend/supabase/client';
 import { id, record } from '../../backend/validation';
 import { validCoordinates } from '../maps/coordinates';
@@ -14,7 +14,9 @@ const leaseMs = 90_000;
 type Session = { uid: string; orderId: string; lastConfirmedAt: number };
 
 export const canUseDeliveryLocationService = process.env.EXPO_PUBLIC_DESII_BACKGROUND_TRACKING_ENABLED === '1'
-  && isSupabasePreviewEnabled() && NativeModules.DesiiStage1Runtime == null;
+  && isSupabasePreviewEnabled();
+
+const activeUid = () => supabaseCurrentUser()?.uid ?? null;
 
 let lifecycle: Promise<unknown> = Promise.resolve();
 function serialize<T>(action: () => Promise<T>): Promise<T> {
@@ -37,7 +39,7 @@ async function clearSession() {
 }
 
 export async function startDeliveryLocationService(uid: string, orderId: string) {
-  if (!canUseDeliveryLocationService || AppState.currentState !== 'active' || getAuth().currentUser?.uid !== uid) {
+  if (!canUseDeliveryLocationService || AppState.currentState !== 'active' || activeUid() !== uid) {
     throw new Error('Return to the delivery screen and sign in before starting location sharing.');
   }
   await serialize(async () => {
@@ -70,7 +72,7 @@ export async function stopDeliveryLocationService(uid: string, orderId?: string)
     const existing = await readSession().catch(() => null);
     if (!existing || existing.uid !== uid || (orderId && orderId !== existing.orderId)) return false;
     await clearSession();
-    if (getAuth().currentUser?.uid === uid) await createLocationApi(uid).stop(existing.orderId, 'delivery').catch(() => {});
+    if (activeUid() === uid) await createLocationApi(uid).stop(existing.orderId, 'delivery').catch(() => {});
     return true;
   });
 }
@@ -78,10 +80,10 @@ export async function stopDeliveryLocationService(uid: string, orderId?: string)
 TaskManager.defineTask<{ locations: Location.LocationObject[] }>(taskName, async ({ data, error }) => {
   await serialize(async () => {
     const session = await readSession().catch(() => null);
-    if (!canUseDeliveryLocationService || error || !session || getAuth().currentUser?.uid !== session.uid
+    if (!canUseDeliveryLocationService || error || !session || activeUid() !== session.uid
       || Date.now() - session.lastConfirmedAt >= leaseMs) {
       await clearSession();
-      if (error && session && getAuth().currentUser?.uid === session.uid) {
+      if (error && session && activeUid() === session.uid) {
         await createLocationApi(session.uid).stop(session.orderId, 'delivery').catch(() => {});
       }
       return;
@@ -94,7 +96,7 @@ TaskManager.defineTask<{ locations: Location.LocationObject[] }>(taskName, async
       await createLocationApi(session.uid).update(session.orderId, 'delivery', { latitude, longitude, accuracyM: accuracy });
     } catch (cause) {
       const code = (cause as { code?: string }).code;
-      if (code === '42501' || code === '23514' || getAuth().currentUser?.uid !== session.uid) await clearSession();
+      if (code === '42501' || code === '23514' || activeUid() !== session.uid) await clearSession();
       return;
     }
     await AsyncStorage.setItem(storageKey, JSON.stringify({ ...session, lastConfirmedAt: Date.now() }));

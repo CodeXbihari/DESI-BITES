@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { validateAddress, validateAddressDocument, validateCategory, validateMembership, validateOrder, validateOrderStatus, validateOwnerMenuPatch, validateProfile, validateProfileDocument, validateShop, id } from '../../src/backend/validation.ts';
+import { validateAddress, validateAddressDocument, validateCategory, validateMembership, validateMembershipAuthorization, validateOrder, validateOrderStatus, validateOwnerMenuPatch, validateProfile, validateProfileDocument, validateShop, id } from '../../src/backend/validation.ts';
 import { menuEntity, orderEntity, normalize } from '../../src/backend/firestore/mappers.ts';
 
 const time = { seconds: 1, nanoseconds: 0 };
@@ -82,6 +82,9 @@ test('Firestore document contracts reject malformed shop/category/profile/addres
   assert.throws(() => validateProfileDocument({ displayName: 'Customer', defaultAddressId: null, role: 'owner', createdAt: time, updatedAt: time }));
   assert.throws(() => validateAddressDocument({ ...address, createdAt: time, updatedAt: null }));
   assert.doesNotThrow(() => validateMembership({ role: 'owner', active: false, grantedBy: 'synthetic-admin', grantedAt: time }));
+  assert.doesNotThrow(() => validateMembershipAuthorization({ role: 'delivery', active: true, grantedBy: 'synthetic-admin', grantedAt: time }));
+  assert.doesNotThrow(() => validateMembershipAuthorization({ role: 'owner', active: true, grantedBy: 'synthetic-admin', grantedAt: time }));
+  assert.throws(() => validateMembershipAuthorization({ role: 'delivery', active: true, grantedBy: 'synthetic-admin', grantedAt: time, phoneNumber: '+15550000000' }));
   assert.doesNotThrow(() => validateMembership({ role: 'delivery', active: true, grantedBy: 'synthetic-admin', grantedAt: time, displayName: 'Delivery Agent', phoneNumber: '+15550000000' }));
   assert.throws(() => validateMembership({ role: 'delivery', active: true, grantedBy: 'synthetic-admin', grantedAt: time, displayName: 'D', phoneNumber: '+15550000000' }));
   assert.throws(() => validateMembership({ role: 'admin', active: true, grantedBy: 'synthetic-admin', grantedAt: time }));

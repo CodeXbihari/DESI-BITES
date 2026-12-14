@@ -19,8 +19,8 @@ test('release Expo config strips the local mock Admin credential before bundling
 
     assert.throws(() => configure({ config: {} }), /local state instead of a verified production backend/);
 
-    assert.equal(process.env.EXPO_PUBLIC_AUTH_MODE, 'firebase');
-    assert.equal(process.env.EXPO_PUBLIC_ADMIN_DEMO_ENABLED, '0');
+    assert.equal(process.env.EXPO_PUBLIC_AUTH_MODE, 'mock'); // Rejection never switches the authentication provider.
+    assert.equal(process.env.EXPO_PUBLIC_ADMIN_DEMO_ENABLED, '1'); // Fail closed; do not silently sanitize a preview into a release.
     assert.equal(process.env.EXPO_PUBLIC_ADMIN_DEMO_PHONE, undefined);
     assert.equal(process.env.EXPO_PUBLIC_ADMIN_DEMO_OTP, undefined);
   } finally {

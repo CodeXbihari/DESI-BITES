@@ -12,7 +12,7 @@ interface ProductCardProps {
 }
 
 export const ProductCard: React.FC<ProductCardProps> = ({ product, variant = 'default' }) => {
-  const { cart, addToCart, updateQuantity, favorites, toggleFavorite } = useApp();
+  const { cart, cartReady, addToCart, updateQuantity, favorites, toggleFavorite } = useApp();
   const isHome = variant === 'home';
 
   const cartItem = cart.find(item => item.product.id === product.id);
@@ -111,10 +111,12 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, variant = 'de
           {quantity === 0 ? (
             <TouchableOpacity
               style={[styles.addButton, isHome && homeStyles.addButton]}
+              disabled={!cartReady}
               onPress={() => addToCart(product)}
               activeOpacity={0.8}
               accessibilityRole="button"
               accessibilityLabel={`Add ${product.name} to grocery cart`}
+              accessibilityState={{ disabled: !cartReady }}
             >
               <Text style={[styles.addButtonText, isHome && homeStyles.addButtonText]}>ADD</Text>
               <Ionicons name="add" size={14} color={isHome ? theme.card : colors.primary} />
@@ -123,18 +125,22 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, variant = 'de
             <View style={[styles.stepperContainer, isHome && homeStyles.stepperContainer]}>
               <TouchableOpacity
                 style={styles.stepperBtn}
+                disabled={!cartReady}
                 onPress={() => updateQuantity(product.id, quantity - 1)}
                 accessibilityRole="button"
                 accessibilityLabel={`Remove one ${product.name}`}
+                accessibilityState={{ disabled: !cartReady }}
               >
                 <Ionicons name="remove" size={14} color="#FFFFFF" />
               </TouchableOpacity>
               <Text style={styles.stepperCount}>{quantity}</Text>
               <TouchableOpacity
                 style={styles.stepperBtn}
+                disabled={!cartReady}
                 onPress={() => updateQuantity(product.id, quantity + 1)}
                 accessibilityRole="button"
                 accessibilityLabel={`Add one ${product.name}`}
+                accessibilityState={{ disabled: !cartReady }}
               >
                 <Ionicons name="add" size={14} color="#FFFFFF" />
               </TouchableOpacity>

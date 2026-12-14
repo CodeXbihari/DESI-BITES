@@ -1,10 +1,9 @@
+import { getApps, initializeApp } from 'firebase/app';
 import { deleteToken, getMessaging, getToken, isSupported, onMessage } from 'firebase/messaging';
-import { httpsCallable } from 'firebase/functions';
-import { getWebAuth, getWebFunctions } from '../config/firebase.web';
 import { replaceNotificationTokens } from './notificationTokenLifecycle';
 import { publishNotificationOpen } from './notificationOpen';
 import { hasNotificationPreferences, type NotificationPreferences } from './notificationCallable';
-import { createSupabaseSession, isSupabasePreviewEnabled } from '../backend/supabase/client';
+import { supabaseAuthRuntime, supabaseCurrentUser } from './supabaseAuthRuntime';
 import { unwrap } from '../backend/supabase/repositories';
 
 const DEFAULTS: NotificationPreferences = { customerOrderUpdates: false, staffDeliveryAssignments: false };
@@ -12,23 +11,24 @@ const registeredTokens = new Set<string>();
 let stopMessage: (() => void) | null = null;
 
 async function invoke<T>(data: Record<string, unknown>): Promise<T> {
-  const auth = getWebAuth();
-  if (!auth.currentUser) throw new Error('Sign in to manage notification settings.');
-  const uid = auth.currentUser.uid;
-  if (!auth.emulatorConfig && isSupabasePreviewEnabled()) {
-    const { client } = createSupabaseSession(uid, () => auth.currentUser);
-    const result = unwrap(await client.rpc('desii_notification_manage', { body: data }));
-    if (auth.currentUser?.uid !== uid) throw new Error('Your sign-in changed.');
-    return result as T;
-  }
-  const call = httpsCallable<Record<string, unknown>, T>(getWebFunctions(), 'notificationManage');
-  const result = (await call(data)).data;
-  if (getWebAuth().currentUser?.uid !== uid) throw new Error('Your sign-in changed. Retry with the current account.');
-  return result;
+  const user = supabaseCurrentUser();
+  if (!user) throw new Error('Sign in to manage notification settings.');
+  const { client } = supabaseAuthRuntime();
+  const result = unwrap(await client.rpc('desii_notification_manage', { body: data }));
+  if (supabaseCurrentUser()?.uid !== user.uid) throw new Error('Your sign-in changed.');
+  return result as T;
+}
+
+function messagingApp() {
+  const config={apiKey:process.env.EXPO_PUBLIC_FIREBASE_API_KEY,authDomain:process.env.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN,
+    projectId:process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID,appId:process.env.EXPO_PUBLIC_FIREBASE_APP_ID,
+    messagingSenderId:process.env.EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID};
+  if(Object.values(config).some(value=>!value)) throw new Error('Staging Web Push messaging configuration is missing.');
+  return getApps().find(app=>app.name==='desii-staging-messaging')??initializeApp(config,'desii-staging-messaging');
 }
 
 function configForWorker() {
-  const options = getWebAuth().app.options;
+  const options = messagingApp().options;
   const config = {
     apiKey: options.apiKey,
     authDomain: options.authDomain,
@@ -49,7 +49,7 @@ async function messagingReady() {
   const script = new URL('/firebase-messaging-sw.js', window.location.origin);
   script.searchParams.set('config', JSON.stringify(configForWorker()));
   const registration = await navigator.serviceWorker.register(script, { scope: '/' });
-  const messaging = getMessaging(getWebAuth().app);
+  const messaging = getMessaging(messagingApp());
   return { messaging, token: await getToken(messaging, { vapidKey, serviceWorkerRegistration: registration }) };
 }
 
@@ -98,7 +98,7 @@ export async function removeNotificationDevice() {
 }
 
 export async function startNotificationsForUser(uid: string): Promise<() => void> {
-  const auth = getWebAuth(), user = auth.currentUser;
+  const user = supabaseCurrentUser();
   if (!user || user.uid !== uid || typeof window === 'undefined' || !('Notification' in window) || Notification.permission !== 'granted') return () => {};
   const preferences = await getNotificationPreferences();
   if (!hasNotificationPreferences(preferences)) return () => {};

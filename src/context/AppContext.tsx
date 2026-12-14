@@ -1,8 +1,10 @@
-import React, { createContext, useContext, useState, useMemo, useRef } from 'react';
+import React, { createContext, useContext, useState, useMemo, useRef, useEffect } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { canClearSubmittedCart, mergeReorderItems } from '../services/submittedCart';
 import type { CartSubmission } from '../services/customerOrderSession';
 import { Product, CartProduct, CartItem, Order, CategoryType, DeliveryAddress, FulfillmentType } from '../types';
 import { addCartItem, setCartQuantity, calculateCartEstimate, normalizeCoupon } from '../services/cart';
+import { customerCartKey, decodeCustomerCart, encodeCustomerCart } from '../services/cartPersistence';
 import { useCustomerAccount } from './CustomerAccountContext';
 import { formatCustomerAddress } from '../services/customerAccount';
 import { PRODUCTS } from '../data/mockData';
@@ -16,6 +18,7 @@ interface AppContextType {
   
   // Cart
   cart: CartItem[];
+  cartReady: boolean;
   addToCart: (product: CartProduct) => void;
   removeFromCart: (productId: string) => void;
   updateQuantity: (productId: string, quantity: number) => void;
@@ -63,11 +66,19 @@ interface AppContextType {
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
-export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+export const AppProvider: React.FC<{ children: React.ReactNode; serverPricing?: boolean }> = ({ children, serverPricing = false }) => {
   const [products] = useState<Product[]>(PRODUCTS);
   const [activeCategory, setActiveCategory] = useState<CategoryType>('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const account = useCustomerAccount();
+  const uid = account.uid;
+  const uidRef = useRef(uid);
+  uidRef.current = uid;
   const [cart, setCart] = useState<CartItem[]>([]);
+  const [cartOwnerUid, setCartOwnerUid] = useState<string | null>(null);
+  const [cartReadyUid, setCartReadyUid] = useState<string | null>(null);
+  const [cartPersistenceUid, setCartPersistenceUid] = useState<string | null>(null);
+  const cartWrites = useRef<Promise<void>>(Promise.resolve());
   const [cartVersion, setCartVersion] = useState(0);
   const cartRef = useRef(cart);
   const cartVersionRef = useRef(0);
@@ -75,9 +86,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // attempt from clearing a new cart whose numeric revision happens to match.
   const cartInstance = useRef(`${Date.now()}-${Math.random()}`).current;
   const [fulfillment, setFulfillment] = useState<FulfillmentType>('delivery');
-  const account = useCustomerAccount();
-  const uidRef = useRef(account.uid);
-  uidRef.current = account.uid;
   const deliveryAddressDraft = formatCustomerAddress(account.selectedAddress?.data ?? null);
   const [favorites, setFavorites] = useState<string[]>([]);
   // Read-only compatibility views for retained legacy components; no second address store.
@@ -96,9 +104,60 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
   const [isTrackingOpen, setIsTrackingOpen] = useState(false);
 
+  const cartReady = Boolean(uid && cartOwnerUid === uid && cartReadyUid === uid);
+  const visibleCart = uid !== null && cartOwnerUid === uid ? cart : [];
+  const visibleCartVersion = uid !== null && cartOwnerUid === uid ? cartVersion : 0;
+
+  useEffect(() => {
+    let active = true;
+    setCart([]);
+    cartRef.current = [];
+    cartVersionRef.current = 0;
+    setCartVersion(0);
+    setCartOwnerUid(null);
+    setCartReadyUid(null);
+    setCartPersistenceUid(null);
+    if (!uid) return () => { active = false; };
+
+    const key = customerCartKey(uid);
+    void AsyncStorage.getItem(key).then(raw => {
+      if (!active || uidRef.current !== uid) return;
+      const restored = decodeCustomerCart(raw, uid);
+      const next = restored ?? [];
+      cartRef.current = next;
+      setCart(next);
+      setCartOwnerUid(uid);
+      setCartReadyUid(uid);
+      setCartPersistenceUid(uid);
+      if (raw !== null && restored === null) void AsyncStorage.removeItem(key).catch(() => {});
+    }).catch(() => {
+      // Keep the cart usable if local storage is temporarily unavailable. Do
+      // not overwrite that account's saved snapshot unless the user changes it.
+      if (!active || uidRef.current !== uid) return;
+      cartRef.current = [];
+      setCart([]);
+      setCartOwnerUid(uid);
+      setCartReadyUid(uid);
+    });
+    return () => { active = false; };
+  }, [uid]);
+
+  useEffect(() => {
+    if (!uid || cartOwnerUid !== uid || cartReadyUid !== uid || cartPersistenceUid !== uid) return;
+    const key = customerCartKey(uid);
+    const snapshot = visibleCart;
+    cartWrites.current = cartWrites.current.catch(() => {}).then(async () => {
+      if (uidRef.current !== uid) return;
+      if (snapshot.length) await AsyncStorage.setItem(key, encodeCustomerCart(uid, snapshot));
+      else await AsyncStorage.removeItem(key);
+    }).catch(() => {});
+  }, [uid, cartOwnerUid, cartReadyUid, cartPersistenceUid, visibleCart]);
+
   // All menu and checkout controls update this same state.
   const changeCart = (next: CartItem[]) => {
+    if (!uid || !cartReady || cartOwnerUid !== uid) return;
     cartRef.current = next; cartVersionRef.current++; setCartVersion(cartVersionRef.current); setCart(next);
+    setCartPersistenceUid(uid);
   };
   const addToCart = (product: CartProduct) => changeCart(addCartItem(cartRef.current, product));
   const removeFromCart = (productId: string) => changeCart(setCartQuantity(cartRef.current, productId, 0));
@@ -113,7 +172,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setAppliedCoupon(null);
   };
   const clearSubmittedCart = (submitted: CartSubmission) => {
-    if (!canClearSubmittedCart({ uid: uidRef.current ?? '', version: cartVersionRef.current, instance: cartInstance }, submitted)) return false;
+    if (!uid || !cartReady || cartOwnerUid !== uid
+      || !canClearSubmittedCart({ uid, version: cartVersionRef.current, instance: cartInstance }, submitted)) return false;
     clearCart(); return true;
   };
 
@@ -125,7 +185,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     );
   };
 
-  const estimate = useMemo(() => calculateCartEstimate(cart, appliedCoupon, fulfillment), [cart, appliedCoupon, fulfillment]);
+  const estimate = useMemo(() => calculateCartEstimate(visibleCart, appliedCoupon, fulfillment, !serverPricing), [visibleCart, appliedCoupon, fulfillment, serverPricing]);
   // Rupee values retained at the presentation boundary for existing components.
   const cartCount = estimate.count;
   const cartSubtotal = estimate.subtotalPaise / 100;
@@ -134,6 +194,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const finalTotal = estimate.totalPaise / 100;
 
   const applyCoupon = (code: string): boolean => {
+    if (serverPricing) return false;
     const coupon = normalizeCoupon(code);
     if (!coupon) return false;
     setAppliedCoupon(coupon);
@@ -153,12 +214,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setActiveCategory,
         searchQuery,
         setSearchQuery,
-        cart,
+        cart: visibleCart,
+        cartReady,
         addToCart,
         removeFromCart,
         updateQuantity,
         clearCart,
-        cartVersion,
+        cartVersion: visibleCartVersion,
         cartInstance,
         clearSubmittedCart,
         addCurrentMenuItems,

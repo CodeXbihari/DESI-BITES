@@ -1,5 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
+  <!-- Stage 1 only: required by the consent-gated delivery tracking service. -->
+  <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
   <!-- Only the isolated stage1 build may use local HTTP and its own test data. -->
   <application android:usesCleartextTraffic="true" android:allowBackup="false"
       tools:replace="android:usesCleartextTraffic,android:allowBackup" />

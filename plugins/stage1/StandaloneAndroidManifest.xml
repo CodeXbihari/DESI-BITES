@@ -1,0 +1,10 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+  <!-- Stage 1 only: required by the consent-gated delivery tracking service. -->
+  <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+  <!-- Standalone staging uses HTTPS backend endpoints and has no Metro dependency. -->
+  <application android:usesCleartextTraffic="false" android:allowBackup="false"
+      tools:replace="android:usesCleartextTraffic,android:allowBackup" />
+</manifest>

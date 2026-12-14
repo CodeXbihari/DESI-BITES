@@ -1,6 +1,7 @@
 import postgres from 'npm:postgres@3.4.7';
 import { createHash } from 'node:crypto';
 import { verifyRazorpaySignature } from './signatures.mjs';
+import { findProviderOrderByReceipt, ProviderOrderLookupError } from './orderLookup.mjs';
 
 const env = (name: string) => Deno.env.get(name);
 const idPattern = /^[A-Za-z0-9_-]{1,128}$/;
@@ -54,15 +55,15 @@ async function verifiedUser(request: Request) {
   const authorization = request.headers.get('authorization');
   const apikey = request.headers.get('apikey');
   if (!authorization?.startsWith('Bearer ') || !apikey?.startsWith('sb_publishable_') || !serviceUrl) {
-    throw new RequestError(401, 'Firebase sign-in required.');
+    throw new RequestError(401, 'Authenticated Supabase session required.');
   }
   const result = await fetch(serviceUrl + '/rest/v1/rpc/desii_session_uid', {
     method: 'POST', headers: { authorization, apikey, 'Content-Type': 'application/json' }, body: '{}',
     signal: AbortSignal.timeout(6000),
   });
-  if (!result.ok) throw new RequestError(401, 'Firebase sign-in could not be verified.');
+  if (!result.ok) throw new RequestError(401, 'Supabase session could not be verified.');
   const uid = await result.json();
-  if (typeof uid !== 'string' || !idPattern.test(uid)) throw new RequestError(401, 'Firebase sign-in required.');
+  if (typeof uid !== 'string' || !idPattern.test(uid)) throw new RequestError(401, 'Authenticated Supabase session required.');
   return uid;
 }
 
@@ -163,10 +164,18 @@ Deno.serve(async request => {
         if (!intent.provider_order_id) {
           const receipt = intentId.slice(0,40);
           const amount = money(quote.amount_paise);
-          const possible = await provider('orders?' + new URLSearchParams({ receipt, count:'100' }));
-          const matching = (possible.items ?? []).filter((item: Record<string, unknown>) => item.receipt === receipt);
-          if (matching.length > 1) throw new RequestError(409, 'Multiple provider orders need review.');
-          const created = matching[0] ?? await provider('orders', { amount, currency:'INR', receipt });
+          let existing;
+          try {
+            existing = await findProviderOrderByReceipt({
+              receipt,
+              createdAt: intent.created_at,
+              listOrders: params => provider('orders?' + new URLSearchParams(params)),
+            });
+          } catch (error) {
+            if (error instanceof ProviderOrderLookupError) throw new RequestError(error.status, error.message);
+            throw error;
+          }
+          const created = existing ?? await provider('orders', { amount, currency:'INR', receipt });
           if (created.receipt !== receipt || money(created.amount) !== amount || created.currency !== 'INR') throw new RequestError(409, 'Provider order does not match the quote.');
           const providerOrderId = id(created.id);
           const checkoutData = { key: credentials().publicKey, amount, currency:'INR', order_id:providerOrderId };

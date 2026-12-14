@@ -1,0 +1,75 @@
+{
+  "notice": "Synthetic local test fixtures only; not captured from Razorpay and not evidence of hosted delivery or payment processing.",
+  "currency": "INR",
+  "amountPaise": 24000,
+  "events": [
+    {
+      "scenario": "successful captured payment",
+      "eventId": "evt_synth_capture_01",
+      "body": {
+        "entity": "event",
+        "account_id": "acc_synth_test",
+        "event": "payment.captured",
+        "contains": ["payment"],
+        "payload": { "payment": { "entity": { "id": "pay_synth_capture_01", "entity": "payment", "amount": 24000, "currency": "INR", "status": "captured", "order_id": "order_synth_success_01", "captured": true } } },
+        "created_at": 1796810000
+      }
+    },
+    {
+      "scenario": "paid order event for the captured payment",
+      "eventId": "evt_synth_order_paid_01",
+      "body": {
+        "entity": "event",
+        "account_id": "acc_synth_test",
+        "event": "order.paid",
+        "contains": ["payment", "order"],
+        "payload": {
+          "payment": { "entity": { "id": "pay_synth_capture_01", "entity": "payment", "amount": 24000, "currency": "INR", "status": "captured", "order_id": "order_synth_success_01", "captured": true } },
+          "order": { "entity": { "id": "order_synth_success_01", "entity": "order", "amount": 24000, "amount_paid": 24000, "amount_due": 0, "currency": "INR", "status": "paid", "attempts": 1 } }
+        },
+        "created_at": 1796810001
+      }
+    },
+    {
+      "scenario": "failed payment attempt",
+      "eventId": "evt_synth_payment_failed_01",
+      "body": {
+        "entity": "event",
+        "account_id": "acc_synth_test",
+        "event": "payment.failed",
+        "contains": ["payment"],
+        "payload": { "payment": { "entity": { "id": "pay_synth_failed_01", "entity": "payment", "amount": 24000, "currency": "INR", "status": "failed", "order_id": "order_synth_retry_01", "captured": false, "error_code": "TEST_FAILURE" } } },
+        "created_at": 1796810010
+      }
+    },
+    {
+      "scenario": "processed refund",
+      "eventId": "evt_synth_refund_processed_01",
+      "body": {
+        "entity": "event",
+        "account_id": "acc_synth_test",
+        "event": "refund.processed",
+        "contains": ["refund"],
+        "payload": { "refund": { "entity": { "id": "rfnd_synth_processed_01", "entity": "refund", "payment_id": "pay_synth_capture_01", "amount": 12000, "currency": "INR", "status": "processed" } } },
+        "created_at": 1796810100
+      }
+    },
+    {
+      "scenario": "failed refund",
+      "eventId": "evt_synth_refund_failed_01",
+      "body": {
+        "entity": "event",
+        "account_id": "acc_synth_test",
+        "event": "refund.failed",
+        "contains": ["refund"],
+        "payload": { "refund": { "entity": { "id": "rfnd_synth_failed_01", "entity": "refund", "payment_id": "pay_synth_capture_01", "amount": 12000, "currency": "INR", "status": "failed" } } },
+        "created_at": 1796810101
+      }
+    }
+  ],
+  "deliveryScenarios": [
+    { "scenario": "delayed retry", "eventId": "evt_synth_capture_01", "samePayload": true },
+    { "scenario": "duplicate delivery", "eventId": "evt_synth_capture_01", "samePayload": true },
+    { "scenario": "customer cancelled before completion", "providerWebhookExpected": false }
+  ]
+}

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { deleteApp, getApps } from 'firebase/app';
-import { getWebAuth } from '../src/config/firebase.web.ts';
+import { getWebAuth } from './fixtures/legacy/firebase.web.ts';
 
 const keys = [
   'EXPO_PUBLIC_FIREBASE_API_KEY',
@@ -21,9 +21,14 @@ test('rejects incomplete web configuration before initializing Firebase', () => 
   }
 });
 
-test('initializes the configured web project once without sending SMS', {
-  skip: keys.some(key => !process.env[key]),
-}, async () => {
+test('initializes the configured web project once without sending SMS', async () => {
+  const previous = Object.fromEntries(keys.map(key => [key, process.env[key]]));
+  const previousDev = globalThis.__DEV__;
+  Object.assign(process.env, { EXPO_PUBLIC_FIREBASE_API_KEY: 'synthetic-public-api-key',
+    EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN: 'fixture.invalid', EXPO_PUBLIC_FIREBASE_PROJECT_ID: 'desi-bytes-dbc89',
+    EXPO_PUBLIC_FIREBASE_APP_ID: '1:1234567890:web:fixture' });
+  globalThis.__DEV__ = true;
+  try {
   const first = getWebAuth();
   const second = getWebAuth();
   assert.equal(first, second);
@@ -32,4 +37,8 @@ test('initializes the configured web project once without sending SMS', {
   assert.equal(first.app.options.appId, process.env.EXPO_PUBLIC_FIREBASE_APP_ID);
   assert.equal(first.currentUser, null);
   await deleteApp(first.app);
+  } finally {
+    for (const key of keys) previous[key] === undefined ? delete process.env[key] : process.env[key] = previous[key];
+    if (previousDev === undefined) delete globalThis.__DEV__; else globalThis.__DEV__ = previousDev;
+  }
 });

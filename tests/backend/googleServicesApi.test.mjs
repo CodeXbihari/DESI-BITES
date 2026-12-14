@@ -29,28 +29,37 @@ import com.google.gms.googleservices.GoogleServicesTask
 def type = GoogleServicesTask.getMethod('getGoogleServicesJsonFiles').genericReturnType
 assert type.rawType == Property
 assert type.actualTypeArguments[0].typeName == 'java.util.Collection<java.io.File>'
-def expected = new File(${JSON.stringify(path.resolve('config/firebase/stage1.google-services.json'))})
-def execute = { String body, List<File> files ->
+def expected = new File(${JSON.stringify(path.resolve('android/app/src/stage1/google-services.json'))})
+def standalone = new File(${JSON.stringify(path.resolve('android/app/src/stage1Standalone/google-services.json'))})
+def execute = { String body, String taskName, List<File> files ->
   def property = Proxy.newProxyInstance(Property.classLoader, [Property] as Class[], { proxy, method, args ->
     if (method.name == 'get') return files
     throw new UnsupportedOperationException(method.name)
   } as java.lang.reflect.InvocationHandler)
-  new GroovyShell(new Binding([file: { ignored -> expected }, googleServicesJsonFiles: property]))
+  new GroovyShell(new Binding([file: { value -> value.toString().contains('stage1Standalone') ? standalone : expected },
+    googleServicesJsonFiles: property, name: taskName]))
     .evaluate('import org.gradle.api.GradleException\\n' + ${JSON.stringify(validator)} + '\\n' + body)
 }
 def body = ${JSON.stringify(guard)}
-execute(body, [new File(expected.parent, 'absent-google-services.json'), expected])
+execute(body, 'processStage1GoogleServices', [new File(expected.parent, 'absent-google-services.json'), expected])
 try {
-  execute(body.replace('googleServicesJsonFiles.get()', 'googleServicesJsonFiles.files'), [expected])
+  execute(body.replace('googleServicesJsonFiles.get()', 'googleServicesJsonFiles.files'), 'processStage1GoogleServices', [expected])
   throw new AssertionError('Original bug unexpectedly accepted')
 } catch (groovy.lang.MissingPropertyException requiredFailure) { }
 try {
-  execute(body, [new File(${JSON.stringify(path.resolve('package.json'))}), expected])
+  execute(body, 'processStage1GoogleServices', [new File(${JSON.stringify(path.resolve('package.json'))}), expected])
   throw new AssertionError('Non-Stage-1 fallback unexpectedly accepted')
 } catch (org.gradle.api.GradleException denied) {
-  assert denied.message.contains('must use its own synthetic')
+  assert denied.message.contains('must use their own synthetic')
 }
-println 'Google Services 4.4.4 API, corrected guard, original-bug rejection and canonical fallback rejection: PASS'
+execute(body, 'processStage1StandaloneGoogleServices', [standalone, expected])
+try {
+  execute(body, 'processStage1StandaloneGoogleServices', [expected])
+  throw new AssertionError('Standalone variant unexpectedly accepted the debug config')
+} catch (org.gradle.api.GradleException denied) {
+  assert denied.message.contains('must use their own synthetic')
+}
+println 'Google Services API, separate Stage 1 configs, original-bug rejection and canonical fallback rejection: PASS'
 `;
   // Run Groovy as a plain language interpreter, NOT Gradle/GradleRunner/tasks.
   const java = process.env.JAVA_HOME ? path.join(process.env.JAVA_HOME, 'bin/java') : 'java';

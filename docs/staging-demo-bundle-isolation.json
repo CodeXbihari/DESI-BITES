@@ -1,0 +1,13 @@
+{
+  "stagingDemo": {
+    "exportPassed": true,
+    "demoMarkersPresent": true,
+    "output": "/tmp/desii-demo-accepted-web"
+  },
+  "nonDemo": {
+    "exportPassed": true,
+    "demoMarkersPresent": false,
+    "output": "/tmp/desii-demo-production-exclusion-web"
+  },
+  "productionBuildDemoRejected": true
+}

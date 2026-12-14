@@ -9,6 +9,7 @@ import { homeTheme as theme } from '../theme/homeTheme';
 import { useCustomerMenu } from '../context/CustomerMenuContext';
 import { CustomerMenuStatus } from '../components/CustomerMenuStatus';
 import homeSections from '../data/homeSections.json';
+import { resolveHomeMenuSection } from '../services/homeMenuSections';
 
 interface Props {
   bottomContentInset?: number;
@@ -18,14 +19,15 @@ interface Props {
 }
 export function HomeScreen({ bottomContentInset = 0, onOpenMenu, onOpenProfile, onOpenSearch }: Props) {
   const { items: menuItems, loading, error } = useCustomerMenu();
-  const bannerItems = ['db-veg-pizza', 'db-paneer-tikka-pizza', 'db-veg-cheese-burger', 'db-veg-pasta', 'db-litti-2pc-chokha']
-    .map(id => menuItems.find(item => item.id === id)).filter((item): item is SearchMenuItem => !!item);
+  const bannerItems = resolveHomeMenuSection(menuItems,
+    ['db-veg-pizza', 'db-paneer-tikka-pizza', 'db-veg-cheese-burger', 'db-veg-pasta', 'db-litti-2pc-chokha'], 5);
   const [activeBanner, setActiveBanner] = useState(0);
   const [bannerWidth, setBannerWidth] = useState(0);
   const bannerRef=useRef<React.ComponentRef<typeof ScrollView>>(null);
   const popularRef = useRef<React.ComponentRef<typeof ScrollView>>(null), recommendedRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
-  const section = (title: string, icon: string, ids: string[], testID: string) => {
+  const section = (title: string, icon: string, configuredIds: string[], testID: string) => {
     const rowRef = testID === 'home-popular-row' ? popularRef : recommendedRef;
+    const items = resolveHomeMenuSection(menuItems, configuredIds);
     return <View key={testID}>
     <View style={styles.headingRow}><Text style={styles.heading}>{icon} {title}</Text><View style={styles.headingActions}><TouchableOpacity onPress={() => onOpenSearch('', testID === 'home-popular-row' ? 'popular' : 'recommended')} accessibilityRole="button" accessibilityLabel={`View all ${title}`} style={styles.viewAllAction}><Text style={styles.viewAll}>View All</Text><Ionicons name="arrow-forward" size={14} color={theme.primary} /></TouchableOpacity></View></View>
     <ScrollView
@@ -42,10 +44,7 @@ export function HomeScreen({ bottomContentInset = 0, onOpenMenu, onOpenProfile, 
       scrollEventThrottle={16}
       keyboardShouldPersistTaps="handled"
     >
-      {ids.map(id => {
-        const item = menuItems.find(entry => entry.id === id);
-        return item ? <View key={id} style={styles.cell}><RestaurantFoodCard item={item} /></View> : null;
-      })}
+      {items.map(item => <View key={item.id} style={styles.cell}><RestaurantFoodCard item={item} /></View>)}
     </ScrollView>
   </View>;
   };

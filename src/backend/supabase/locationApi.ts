@@ -1,11 +1,11 @@
 import { createSupabaseSession, subscribeToShopOrders } from './client.ts';
 import { createSupabaseRepositories, postgresInstant } from './repositories.ts';
-import type { FirebaseTokenUser } from './firebaseSession.ts';
+import type { BackendTokenUser } from './sessionUser';
 import type { Fulfillment } from '../types';
 import { id, record } from '../validation.ts';
 import type { LocationPoint, LocationShare } from '../../features/location/locationContracts';
 
-export function createSupabaseLocationApi(uid: string, getUser: () => FirebaseTokenUser | null, shopId: string) {
+export function createSupabaseLocationApi(uid: string, getUser: () => BackendTokenUser | null, shopId: string) {
   const { client } = createSupabaseSession(uid, getUser);
   const { repository, order, request } = createSupabaseRepositories(client, uid, () => getUser()?.uid ?? null);
   async function share(orderId: string, kind: Fulfillment, operation: string, extra: Record<string, unknown> = {}) {

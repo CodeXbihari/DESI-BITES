@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import { Button, ScrollView, Text, View } from 'react-native';
-import { getAuth } from '@react-native-firebase/auth';
 import { useAuth } from '../../context/AuthContext';
 import { LoginScreen } from '../../screens/LoginScreen';
 import { OtpScreen } from '../../screens/OtpScreen';
@@ -18,6 +17,7 @@ function Workspace({ onExit }: { onExit: () => void }) {
   const { user, initializing, logout } = useAuth();
   const { reload } = useStaff();
   const [otp, setOtp] = useState(false);
+  const [pendingOtp,setPendingOtp]=useState<string|null>(null);
   const [role, setRole] = useState<'staff' | 'owner' | 'denied' | null>(null);
   const [message, setMessage] = useState('Checking server membership…');
   useEffect(() => {
@@ -40,10 +40,10 @@ function Workspace({ onExit }: { onExit: () => void }) {
     }
     return () => { active = false; };
   }, [user?.uid, initializing, reload]);
-  if (initializing) return <View style={{ padding: 24 }}><Text>Checking Firebase sign-in…</Text></View>;
+  if (initializing) return <View style={{ padding: 24 }}><Text>Checking secure sign-in…</Text></View>;
   if (!user) return otp
-    ? <OtpScreen onBack={() => setOtp(false)} />
-    : <LoginScreen forceAudience="staff" onNavigateToOtp={() => setOtp(true)} onBackToOnboarding={onExit} />;
+    ? <OtpScreen identifier={pendingOtp??undefined} onBack={() => setOtp(false)} />
+    : <LoginScreen forceAudience="staff" onNavigateToOtp={(identifier) => {setPendingOtp(identifier);setOtp(true);}} onBackToOnboarding={onExit} />;
   if (role === 'staff') return <DeliveryDashboardScreen onLogout={() => void logout()} />;
   if (role === 'owner') return <AdminOwnerExperience uid={user.uid} onExit={onExit} adminApi={createAdminApi(user.uid)} staffApi={createStaffApi(user.uid)} />;
   if (role === null) return <View style={{ padding: 24, gap: 12 }}><Text>{message}</Text><Button title="Sign out" onPress={() => void logout()} /></View>;

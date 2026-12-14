@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { invokeNativeCallable } from '../src/features/staff/nativeCallable.ts';
+import { invokeNativeCallable } from './fixtures/legacy/nativeCallable.ts';
 
 const readiness = { version: 1, ready: true, applicationId: 'com.desi.app.stage1', projectId: 'demo-desiibites-stage1',
   transport: 'usb', host: '127.0.0.1', authPort: 9099, firestorePort: 8080, functionsPort: 5001, authConnected: true, firestoreConnected: true };

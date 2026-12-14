@@ -410,7 +410,7 @@ function Settings({ bootstrap, saving, onToggle, onSaveLocation, onSaveZones }: 
 
 function Title({ title, subtitle }: { title: string; subtitle: string }) { return <View style={styles.title}><Text style={styles.eyebrow}>DESI BITES · SECURE ADMIN</Text><Text style={styles.titleText}>{title}</Text><Text style={styles.muted}>{subtitle}</Text></View>; }
 function Section({ title, trailing }: { title: string; trailing?: React.ReactNode }) { return <View style={styles.section}><Text style={styles.sectionTitle}>{title}</Text>{trailing}</View>; }
-function message(error: unknown) { const code = (error as { code?: string })?.code; if (code === 'functions/permission-denied') return 'This signed-in account is not an active owner for this shop.'; if (code === 'functions/unauthenticated') return 'Sign in with the Firebase Auth emulator to continue.'; return error instanceof Error ? error.message : 'Admin request failed. Refresh and retry.'; }
+function message(error: unknown) { const code = (error as { code?: string })?.code; if (code === 'functions/permission-denied') return 'This signed-in account is not an active owner for this shop.'; if (code === 'functions/unauthenticated') return 'Sign in with Supabase email OTP to continue.'; return error instanceof Error ? error.message : 'Admin request failed. Refresh and retry.'; }
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: theme.background }, scroll: { flex: 1 }, content: { padding: 16, paddingBottom: 40, gap: 10 },

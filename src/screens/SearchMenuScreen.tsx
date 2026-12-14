@@ -47,7 +47,7 @@ export const SearchMenuScreen: React.FC<SearchMenuScreenProps> = ({
   const CATEGORY_PILLS = ['All', ...new Set(menuItems.map(item => item.category))];
   const [searchQuery, setSearchQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState<MenuCategory>(initialCategory);
-  const { cart, addToCart, updateQuantity, cartCount: cartItemCount, finalTotal: cartTotal } = useApp();
+  const { cart, cartReady, addToCart, updateQuantity, cartCount: cartItemCount, finalTotal: cartTotal } = useApp();
   const searchInputRef = useRef<any>(null);
 
   useEffect(() => {
@@ -118,16 +118,20 @@ export const SearchMenuScreen: React.FC<SearchMenuScreenProps> = ({
             <View style={styles.stepperContainer}>
               <TouchableOpacity
                 style={styles.stepperBtn}
+                disabled={!cartReady}
                 onPress={() => updateQuantity(item.id, qty - 1)}
                 activeOpacity={0.7}
+                accessibilityState={{ disabled: !cartReady }}
               >
                 <Text style={styles.stepperBtnText}>−</Text>
               </TouchableOpacity>
               <Text style={styles.stepperQty}>{qty}</Text>
               <TouchableOpacity
                 style={styles.stepperBtn}
+                disabled={!cartReady}
                 onPress={() => { if (item.available) addToCart(asCartProduct(item)); }}
                 activeOpacity={0.7}
+                accessibilityState={{ disabled: !cartReady }}
               >
                 <Text style={styles.stepperBtnText}>+</Text>
               </TouchableOpacity>
@@ -135,8 +139,10 @@ export const SearchMenuScreen: React.FC<SearchMenuScreenProps> = ({
           ) : (
             <TouchableOpacity
               style={styles.addBtn}
+              disabled={!cartReady}
               onPress={() => { if (item.available) addToCart(asCartProduct(item)); }}
               activeOpacity={0.7}
+              accessibilityState={{ disabled: !cartReady }}
             >
               <Text style={styles.addBtnText}>ADD</Text>
             </TouchableOpacity>

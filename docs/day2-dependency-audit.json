@@ -1,0 +1,218 @@
+{
+  "observed_on": "2026-12-05",
+  "counts": {
+    "info": 0,
+    "low": 0,
+    "moderate": 14,
+    "high": 26,
+    "critical": 1,
+    "total": 41
+  },
+  "packages": [
+    {
+      "package": "@expo/cli",
+      "severity": "high",
+      "direct": false
+    },
+    {
+      "package": "@expo/fingerprint",
+      "severity": "high",
+      "direct": false
+    },
+    {
+      "package": "@expo/image-utils",
+      "severity": "high",
+      "direct": false
+    },
+    {
+      "package": "@expo/metro-config",
+      "severity": "high",
+      "direct": false
+    },
+    {
+      "package": "@expo/osascript",
+      "severity": "high",
+      "direct": false
+    },
+    {
+      "package": "@expo/package-manager",
+      "severity": "high",
+      "direct": false
+    },
+    {
+      "package": "@expo/prebuild-config",
+      "severity": "high",
+      "direct": false
+    },
+    {
+      "package": "@expo/spawn-async",
+      "severity": "high",
+      "direct": false
+    },
+    {
+      "package": "@google-cloud/pubsub",
+      "severity": "moderate",
+      "direct": false
+    },
+    {
+      "package": "@modelcontextprotocol/sdk",
+      "severity": "high",
+      "direct": false
+    },
+    {
+      "package": "@opentelemetry/core",
+      "severity": "moderate",
+      "direct": false
+    },
+    {
+      "package": "@react-native/community-cli-plugin",
+      "severity": "high",
+      "direct": false
+    },
+    {
+      "package": "@react-native/debugger-shell",
+      "severity": "high",
+      "direct": false
+    },
+    {
+      "package": "@react-native/dev-middleware",
+      "severity": "high",
+      "direct": false
+    },
+    {
+      "package": "@react-native/virtualized-lists",
+      "severity": "high",
+      "direct": false
+    },
+    {
+      "package": "archiver",
+      "severity": "moderate",
+      "direct": false
+    },
+    {
+      "package": "archiver-utils",
+      "severity": "moderate",
+      "direct": false
+    },
+    {
+      "package": "cross-env",
+      "severity": "high",
+      "direct": false
+    },
+    {
+      "package": "cross-spawn",
+      "severity": "high",
+      "direct": false
+    },
+    {
+      "package": "eslint",
+      "severity": "high",
+      "direct": true
+    },
+    {
+      "package": "exegesis",
+      "severity": "moderate",
+      "direct": false
+    },
+    {
+      "package": "expo",
+      "severity": "high",
+      "direct": true
+    },
+    {
+      "package": "expo-asset",
+      "severity": "high",
+      "direct": true
+    },
+    {
+      "package": "expo-location",
+      "severity": "high",
+      "direct": true
+    },
+    {
+      "package": "expo-modules-autolinking",
+      "severity": "high",
+      "direct": false
+    },
+    {
+      "package": "expo-splash-screen",
+      "severity": "high",
+      "direct": true
+    },
+    {
+      "package": "firebase-tools",
+      "severity": "high",
+      "direct": true
+    },
+    {
+      "package": "foreground-child",
+      "severity": "high",
+      "direct": false
+    },
+    {
+      "package": "gaxios",
+      "severity": "moderate",
+      "direct": false
+    },
+    {
+      "package": "gcp-metadata",
+      "severity": "moderate",
+      "direct": false
+    },
+    {
+      "package": "glob",
+      "severity": "moderate",
+      "direct": false
+    },
+    {
+      "package": "google-gax",
+      "severity": "moderate",
+      "direct": false
+    },
+    {
+      "package": "minimatch",
+      "severity": "moderate",
+      "direct": false
+    },
+    {
+      "package": "react-native",
+      "severity": "high",
+      "direct": true
+    },
+    {
+      "package": "rimraf",
+      "severity": "moderate",
+      "direct": false
+    },
+    {
+      "package": "tar",
+      "severity": "high",
+      "direct": false
+    },
+    {
+      "package": "terser",
+      "severity": "moderate",
+      "direct": false
+    },
+    {
+      "package": "uuid",
+      "severity": "moderate",
+      "direct": false
+    },
+    {
+      "package": "websocket-driver",
+      "severity": "critical",
+      "direct": false
+    },
+    {
+      "package": "ws",
+      "severity": "high",
+      "direct": false
+    },
+    {
+      "package": "zip-stream",
+      "severity": "moderate",
+      "direct": false
+    }
+  ]
+}

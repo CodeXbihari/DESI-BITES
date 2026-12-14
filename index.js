@@ -6,9 +6,9 @@ if (Platform.OS === 'android' && process.env.EXPO_PUBLIC_DESII_BACKGROUND_TRACKI
   require('./src/features/location/deliveryLocationService');
 }
 
-// Native MainActivity selects a different root for the stage1 build type.
-// Neither registration imports the other application's component tree.
-AppRegistry.registerComponent('DesiiBitesStage1', () => require('./src/backend/Stage1VerificationApp').default);
+// The separately named Android stage entry now runs the same application
+// stack and Supabase Auth flow as the regular Expo entry.
+AppRegistry.registerComponent('DesiiBitesStage1', () => require('./App').default);
 registerRootComponent(function CustomerRoot(props) {
   const App = require('./App').default;
   return React.createElement(App, props);

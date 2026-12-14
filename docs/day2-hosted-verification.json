@@ -1,0 +1,184 @@
+{
+  "observed_on": "2026-12-05",
+  "method": "Supabase CLI explicit --remote=<ref> --read-only; aggregate metadata only",
+  "projects": {
+    "wfjsjsmbesykvvbcsqft": {
+      "schema": [
+        {
+          "rls_enabled": 26,
+          "schemaname": "desii_private",
+          "tables": 26
+        },
+        {
+          "rls_enabled": 14,
+          "schemaname": "public",
+          "tables": 14
+        }
+      ],
+      "counts": [
+        {
+          "accounts": 1,
+          "menu_items": 0,
+          "orders": 0,
+          "shops": 1
+        }
+      ],
+      "migrations": [
+        {
+          "version": "20261130000100"
+        },
+        {
+          "version": "20261130000200"
+        },
+        {
+          "version": "20261130000300"
+        },
+        {
+          "version": "20261130000400"
+        },
+        {
+          "version": "20261130000500"
+        },
+        {
+          "version": "20261130000600"
+        },
+        {
+          "version": "20261130000700"
+        },
+        {
+          "version": "20261130000800"
+        },
+        {
+          "version": "20261201000100"
+        },
+        {
+          "version": "20261201000200"
+        },
+        {
+          "version": "20261201000300"
+        },
+        {
+          "version": "20261201000400"
+        },
+        {
+          "version": "20261201000500"
+        },
+        {
+          "version": "20261201000600"
+        },
+        {
+          "version": "20261201000700"
+        },
+        {
+          "version": "20261201000800"
+        },
+        {
+          "version": "20261202000100"
+        },
+        {
+          "version": "20261202000200"
+        },
+        {
+          "version": "20261202000400"
+        },
+        {
+          "version": "20261204000100"
+        }
+      ],
+      "identity": [
+        {
+          "identity_helper_hash": "dba5588dd81b640ea4ccfe07b5be2d5c",
+          "provisioning_rpc": true
+        }
+      ]
+    },
+    "cxqulxxpaorglpwowaoq": {
+      "schema": [
+        {
+          "rls_enabled": 24,
+          "schemaname": "desii_private",
+          "tables": 24
+        },
+        {
+          "rls_enabled": 14,
+          "schemaname": "public",
+          "tables": 14
+        }
+      ],
+      "counts": [
+        {
+          "accounts": 4,
+          "menu_items": 122,
+          "orders": 2,
+          "shops": 1
+        }
+      ],
+      "migrations": [
+        {
+          "version": "20261130000100"
+        },
+        {
+          "version": "20261130000200"
+        },
+        {
+          "version": "20261130000300"
+        },
+        {
+          "version": "20261130000400"
+        },
+        {
+          "version": "20261130000500"
+        },
+        {
+          "version": "20261130000600"
+        },
+        {
+          "version": "20261130000700"
+        },
+        {
+          "version": "20261130000800"
+        },
+        {
+          "version": "20261201000100"
+        },
+        {
+          "version": "20261201000200"
+        },
+        {
+          "version": "20261201000300"
+        },
+        {
+          "version": "20261201000400"
+        },
+        {
+          "version": "20261201000500"
+        },
+        {
+          "version": "20261201000600"
+        },
+        {
+          "version": "20261201000700"
+        },
+        {
+          "version": "20261201000800"
+        },
+        {
+          "version": "20261202000100"
+        },
+        {
+          "version": "20261202000200"
+        },
+        {
+          "version": "20261202000400"
+        }
+      ],
+      "identity": [
+        {
+          "identity_helper_hash": "16c224f093075b2a6ea1405f8091a702",
+          "provisioning_rpc": false
+        }
+      ]
+    }
+  },
+  "excluded_migration": "COD intentionally not inspected or applied"
+}

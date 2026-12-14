@@ -3,10 +3,13 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { LOCATION_MAP_PROVIDER_NOTICE } from '../src/features/location/locationContracts.ts';
 
-test('location sharing consent discloses Google Maps processing before permission is requested', async () => {
+test('location sharing consent discloses the map providers that may process shared coordinates', async () => {
   const component = await readFile(new URL('../src/features/location/ForegroundLocationShare.tsx', import.meta.url), 'utf8');
-  assert.match(LOCATION_MAP_PROVIDER_NOTICE, /Google Maps may process shared coordinates/);
+  assert.match(LOCATION_MAP_PROVIDER_NOTICE, /Tracking maps use Mappls on Android, Apple Maps on iOS, and Google Maps on web/);
+  assert.match(LOCATION_MAP_PROVIDER_NOTICE, /external directions sends the destination/);
   assert.match(component, /<Text style=\{styles\.body\}>\{LOCATION_MAP_PROVIDER_NOTICE\}<\/Text>/);
+  assert.match(component, /requestBackgroundPermissionsAsync\(\)/);
+  assert.match(component, /Background access is off/);
 });
 
 test('location share records declare expiry cleanup without relying on client access', async () => {

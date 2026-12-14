@@ -9,7 +9,7 @@ const DELIVERY_NEXT: Partial<Record<DeliveryStatus, DeliveryStatus>> = {
   assigned: 'accepted', accepted: 'picked_up', picked_up: 'out_for_delivery', out_for_delivery: 'delivered',
 };
 const DELIVERY_STATES: DeliveryStatus[] = ['assigned', 'accepted', 'picked_up', 'out_for_delivery', 'delivered'];
-type UserRecord = { phoneNumber?: string | null };
+type UserRecord = { phoneNumber?: string | null; email?: string | null; emailVerified?: boolean; displayName?: string | null };
 
 function time(value: unknown): { seconds: number; nanoseconds: number } {
   const v = value as { seconds?: number; nanoseconds?: number };
@@ -69,7 +69,7 @@ export function createStaffHandler(db: Firestore, getUser: (uid: string) => Prom
         const membership = await role();
         if (membership.role !== 'delivery') throw new HttpsError('permission-denied', 'Active delivery staff membership is required.');
         validateStaff(membership);
-        return { uid, role: membership.role, displayName: membership.displayName, phoneNumber: membership.phoneNumber };
+        return { uid, role: membership.role, displayName: membership.displayName, email: membership.email, phoneNumber: membership.phoneNumber ?? null };
       }
       if (op === 'orders') {
         exact(input, ['op', 'shopId']); validateStaff(await role());
@@ -137,7 +137,7 @@ export function createStaffHandler(db: Firestore, getUser: (uid: string) => Prom
         if (typeof input.active !== 'boolean') throw new Error('Invalid staff state.');
         await owner();
         const authUser = await getUser(staffUid);
-        if (!authUser.phoneNumber) throw new HttpsError('failed-precondition', 'The staff account must sign in with a verified phone first.');
+        if (!authUser.email || authUser.emailVerified !== true) throw new HttpsError('failed-precondition', 'The delivery agent must first create an account and verify their email.');
         const ref = db.doc(`${shopPath}/members/${staffUid}`);
         const member = await db.runTransaction(async tx => {
           const [actorDoc, existing] = await Promise.all([tx.get(memberRef), tx.get(ref)]);
@@ -145,7 +145,8 @@ export function createStaffHandler(db: Firestore, getUser: (uid: string) => Prom
           if (existing.exists && (existing.data() as { role?: string }).role !== 'delivery') throw new HttpsError('already-exists', 'This account already has a different shop role.');
           const previous = existing.exists ? existing.data() as ShopMembership : null;
           const value: ShopMembership = { role: 'delivery', active: input.active as boolean, grantedBy: uid,
-            grantedAt: previous?.grantedAt ?? time(now()), displayName: input.displayName as string, phoneNumber: authUser.phoneNumber! };
+            grantedAt: previous?.grantedAt ?? time(now()), displayName: input.displayName as string, email: authUser.email!.toLowerCase(),
+            ...(authUser.phoneNumber ? { phoneNumber: authUser.phoneNumber } : {}) };
           tx.set(ref, value); return value;
         });
         return { uid: staffUid, data: member };

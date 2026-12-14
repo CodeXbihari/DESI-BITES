@@ -1,9 +1,5 @@
-import { isSupabasePreviewEnabled } from '../../backend/supabase/client.ts';
+import { supabaseCurrentUser } from '../../services/supabaseAuthRuntime.ts';
 import { createSupabaseRoleTransport } from '../../backend/supabase/roleTransport.ts';
-import { httpsCallable } from 'firebase/functions';
-import { getCustomerEmulator } from '../../config/customerEmulator.web.ts';
-import { customerEmulatorEnabled } from '../../config/customerEmulator.ts';
-import { getWebAuth, getWebFunctions } from '../../config/firebase.web.ts';
 import { requireProductionShopId, DEMO_SHOP_ID } from '../../config/shopIds.ts';
 import type { DeliveryAssignment, DeliveryZone, PaymentMethod } from '../../backend/types.ts';
 
@@ -53,21 +49,14 @@ export interface AdminOrderDetails {
 }
 
 export function createAdminApi(uid: string) {
-  const emulator = customerEmulatorEnabled();
-  const auth = emulator ? getCustomerEmulator().auth : getWebAuth();
-  const supabase = !emulator && isSupabasePreviewEnabled()
-    ? createSupabaseRoleTransport(uid, () => auth.currentUser, requireProductionShopId()) : undefined;
-  if (supabase) return { ...createAdminApiForSession(uid, supabase.currentUid, supabase.admin, requireProductionShopId(), supabase.payment), subscribe: supabase.subscribe };
-  const functions = emulator ? getCustomerEmulator().functions : getWebFunctions();
-  return { subscribe: undefined, ...createAdminApiForSession(uid, () => auth.currentUser?.uid ?? null,
-    input => httpsCallable<Record<string, unknown>, never>(functions, 'adminManage')(input).then(result => result.data),
-    emulator ? DEMO_ADMIN_SHOP_ID : requireProductionShopId(),
-    (name, input) => httpsCallable<Record<string, unknown>, never>(functions, name)(input).then(result => result.data)) };
+  const shopId = requireProductionShopId();
+  const transport = createSupabaseRoleTransport(uid, supabaseCurrentUser, shopId);
+  return { ...createAdminApiForSession(uid, transport.currentUid, transport.admin, shopId, transport.payment), subscribe: transport.subscribe };
 }
 
 export function createAdminApiForSession(uid: string, getUid: () => string | null, invoke: (input: Record<string, unknown>) => Promise<unknown>, shopId = DEMO_ADMIN_SHOP_ID,
   invokeFunction: (name: 'ownerPaymentLedger' | 'reconcileOwnerPayment' | 'requestPaymentRefund', input: Record<string, unknown>) => Promise<unknown> = (_name, input) => invoke({ shopId, ...input })) {
-  if (getUid() !== uid) throw new Error('Firebase identity differs from the signed-in session.');
+  if (getUid() !== uid) throw new Error('Supabase identity differs from the signed-in session.');
   const call = async <T>(input: Record<string, unknown>): Promise<T> => {
     if (getUid() !== uid) throw new Error('Your sign-in changed. Sign in again to continue.');
     return await invoke({ shopId, ...input }) as T;

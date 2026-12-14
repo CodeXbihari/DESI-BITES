@@ -101,15 +101,27 @@ export function validateAddressDocument(value: unknown): void {
 }
 export function validateMembership(value: unknown): void {
   const raw = record(value);
-  const d = exact(raw, raw.role === 'delivery'
-    ? ['role', 'active', 'grantedBy', 'grantedAt', 'displayName', 'phoneNumber']
-    : ['role', 'active', 'grantedBy', 'grantedAt']);
+  const deliveryKeys = ['role', 'active', 'grantedBy', 'grantedAt', 'displayName'];
+  if (raw.role === 'delivery' && Object.hasOwn(raw, 'phoneNumber')) deliveryKeys.push('phoneNumber');
+  if (raw.role === 'delivery' && Object.hasOwn(raw, 'email')) deliveryKeys.push('email');
+  const d = exact(raw, raw.role === 'delivery' ? deliveryKeys : ['role', 'active', 'grantedBy', 'grantedAt']);
   id(d.grantedBy); instant(d.grantedAt);
   if (typeof d.active !== 'boolean') throw new Error('Invalid membership document.');
   if (d.role === 'owner') return;
   if (d.role !== 'delivery') throw new Error('Invalid membership document.');
   text(d.displayName, 2, 80);
-  text(d.phoneNumber, 8, 20);
+  if (d.phoneNumber !== undefined) text(d.phoneNumber, 8, 20);
+  if (d.email !== undefined && (typeof d.email !== 'string' || d.email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email))) throw new Error('Invalid membership document.');
+  if (!d.email && !d.phoneNumber) throw new Error('Delivery member must have a verified contact identifier.');
+}
+/** Validate the RLS-visible authorization row. Delivery contact details live
+ * in a private table and must not be fetched or required for role routing. */
+export function validateMembershipAuthorization(value: unknown): void {
+  const d = exact(value, ['role', 'active', 'grantedBy', 'grantedAt']);
+  if (d.role !== 'owner' && d.role !== 'delivery') throw new Error('Invalid membership role.');
+  if (typeof d.active !== 'boolean') throw new Error('Invalid membership state.');
+  id(d.grantedBy);
+  instant(d.grantedAt);
 }
 
 const statuses = ['placed', 'accepted', 'rejected', 'preparing', 'packed', 'food_ready', 'completed', 'cancelled'];

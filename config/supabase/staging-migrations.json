@@ -1,0 +1,104 @@
+{
+  "projectRef": "wfjsjsmbesykvvbcsqft",
+  "environment": "staging",
+  "excludedVersions": [
+    "20261202000500"
+  ],
+  "migrations": [
+    {
+      "file": "supabase/migrations/20261130000100_desii_bites_schema.sql",
+      "version": "20261130000100",
+      "sha256": "4be438aa1bbb76f1f465acad1006fd94c160fb3adee34a1b872eb3cdd202ebb3"
+    },
+    {
+      "file": "supabase/migrations/20261130000200_desii_bites_access_realtime.sql",
+      "version": "20261130000200",
+      "sha256": "530b2caf0e92639ef5f466015fe6c0aef369d1b4211ba7439bd2f0c770738849"
+    },
+    {
+      "file": "supabase/migrations/20261130000300_desii_bites_fulfillment.sql",
+      "version": "20261130000300",
+      "sha256": "16ff725540d005a6f884a6d3db387d7b4de9d4f2aacc97342cc669bf757e6fcb"
+    },
+    {
+      "file": "supabase/migrations/20261130000400_desii_bites_checkout.sql",
+      "version": "20261130000400",
+      "sha256": "da708ecac6f4c877841531088bdeae4b3e27f3db1972a0f1cbd2d5ecdd6a09b1"
+    },
+    {
+      "file": "supabase/migrations/20261130000500_desii_bites_account_and_catalog.sql",
+      "version": "20261130000500",
+      "sha256": "d402c6bc70f0a930b10f802640ef94e3fe99f614b3534b869de6e64974b7e2bd"
+    },
+    {
+      "file": "supabase/migrations/20261130000600_desii_bites_edge_identity.sql",
+      "version": "20261130000600",
+      "sha256": "fb79b41179a628d3993da1bb234496a0345d740ec4a672d8a668b951b83725d0"
+    },
+    {
+      "file": "supabase/migrations/20261130000700_desii_bites_operator_reads.sql",
+      "version": "20261130000700",
+      "sha256": "187e092e380d0490995db615c62f8f28f6c27adc4dc8f665a7e42fffd29975ba"
+    },
+    {
+      "file": "supabase/migrations/20261130000800_desii_bites_notifications.sql",
+      "version": "20261130000800",
+      "sha256": "e5930915dbcd6a26fc6def0394d4ce2767bc67efdbc62ad2a26730d1a4509c73"
+    },
+    {
+      "file": "supabase/migrations/20261201000100_desii_bites_owner_workflows.sql",
+      "version": "20261201000100",
+      "sha256": "800cb3b2bd46816a6e2f8d14b0ce7cb3cb8f6380e88152e1b188564c671fc24d"
+    },
+    {
+      "file": "supabase/migrations/20261201000200_desii_bites_notification_retries.sql",
+      "version": "20261201000200",
+      "sha256": "48e25146f98116e985cbc05a93e564b92d117096660a783e836debd4b18417a5"
+    },
+    {
+      "file": "supabase/migrations/20261201000300_desii_bites_owner_notifications.sql",
+      "version": "20261201000300",
+      "sha256": "26999d7e4549f574ceaf0f0842b11967e572b6922ae4edacbe28e637bb8b245e"
+    },
+    {
+      "file": "supabase/migrations/20261201000400_desii_bites_delivery_destinations.sql",
+      "version": "20261201000400",
+      "sha256": "4a6b964d1e102d684929193a9c2fe94ac56b8cb7ecdaedba245c9004b7f2f6b1"
+    },
+    {
+      "file": "supabase/migrations/20261201000500_desii_spark_auth.sql",
+      "version": "20261201000500",
+      "sha256": "17217cd7e26019f2bfc35a34caf8454d656951c7dfe2d2ae3b0f82eb3d062a4e"
+    },
+    {
+      "file": "supabase/migrations/20261201000600_desii_notification_workflows.sql",
+      "version": "20261201000600",
+      "sha256": "b3f5d0352a703f73b6f208ace4d99dff34197fcb07886e84fbde707394267890"
+    },
+    {
+      "file": "supabase/migrations/20261201000700_desii_radius_delivery.sql",
+      "version": "20261201000700",
+      "sha256": "b87dd335df5c2bf3297474b3ec54b4d5a461a4fe88b53e5c217dee8f898c981c"
+    },
+    {
+      "file": "supabase/migrations/20261201000800_desii_delivery_pin_login.sql",
+      "version": "20261201000800",
+      "sha256": "ef2c07d968bf1c6df161982bab7e88ef3258537abd6779230b7091471f678907"
+    },
+    {
+      "file": "supabase/migrations/20261202000100_desii_msg91_widget.sql",
+      "version": "20261202000100",
+      "sha256": "e976a82231313aa76552d35191dee4f8d216efd922b61f1656562dd5fdcf9622"
+    },
+    {
+      "file": "supabase/migrations/20261202000200_desii_msg91_widget_request_validation.sql",
+      "version": "20261202000200",
+      "sha256": "09428fa5b928d5d98ec417d1a87ddd2d481b285b37a66e4548a0caa5d9076cee"
+    },
+    {
+      "file": "supabase/migrations/20261202000400_desii_admin_pin_login.sql",
+      "version": "20261202000400",
+      "sha256": "8a0c293aea57e1a01f3e34851f2aa0fbf24f22e47a5c72bc1339fc9164b29b9c"
+    }
+  ]
+}

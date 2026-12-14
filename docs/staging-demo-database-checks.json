@@ -1,0 +1,16 @@
+{
+  "project": "wfjsjsmbesykvvbcsqft",
+  "rows": [
+    {
+      "active_demo_identities": 6,
+      "app_accounts": 7,
+      "app_tables": 41,
+      "auth_users": 7,
+      "menu_items": 8,
+      "migration_recorded": true,
+      "orders": 0,
+      "rls_tables": 41
+    }
+  ],
+  "productionChanged": false
+}

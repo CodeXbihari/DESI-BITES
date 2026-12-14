@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { homeTheme as theme } from '../../theme/homeTheme';
@@ -34,6 +34,10 @@ export function DeliveryRouteScreen({ order, onBack, onAdvance, busy, error, not
   async function openMaps() {
     if (!destination) return;
     setMapError('');
+    if (point && Platform.OS === 'android') {
+      try { await Linking.openURL(mapplsBikingUrl(point, true)); return; }
+      catch { /* Fall through to the HTTPS deep link. */ }
+    }
     try {
       await Linking.openURL(destination);
     } catch {

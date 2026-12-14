@@ -52,17 +52,17 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
         </View>
         <View style={styles.profileInfo}>
           <Text style={styles.userName}>{displayName || 'Desi Bytes Member'}</Text>
-          <Text style={styles.userPhone}>{user?.phoneNumber}</Text>
+          <Text style={styles.userPhone}>{user?.email ?? user?.phoneNumber}</Text>
           <View style={styles.clubBadge}>
             <Ionicons name="sparkles" size={12} color={homeTheme.gold} />
-            <Text style={styles.clubText}>DESI CLUB GOLD MEMBER</Text>
+            <Text style={styles.clubText}>DESI BITES MEMBER</Text>
           </View>
         </View>
       </View>
 
       {orders.enabled && user && !isMockAuth ? <View style={styles.staffSetup}>
         <Text style={styles.staffSetupTitle}>Delivery staff setup</Text>
-        <Text style={styles.staffSetupCopy}>After signing in with your verified phone, share this account ID with the shop owner to request delivery access.</Text>
+        <Text style={styles.staffSetupCopy}>After signing in with your verified email, share this account ID with the shop owner to request delivery access.</Text>
         <Text selectable style={styles.staffUid}>{user.uid}</Text>
       </View> : null}
 
@@ -351,11 +351,14 @@ const styles = StyleSheet.create({
     borderBottomColor: homeTheme.border,
   },
   menuLeft: {
+    flex: 1,
+    minWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
   },
   menuTitle: {
+    flexShrink: 1,
     fontSize: 14,
     fontWeight: '600',
     color: homeTheme.text,
