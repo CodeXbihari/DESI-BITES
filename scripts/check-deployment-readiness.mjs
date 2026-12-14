@@ -1,8 +1,10 @@
 // Local inspection only. Does not contact providers, build, deploy or write files.
 import { readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 const root = new URL('../', import.meta.url);
 const read = file => readFileSync(new URL(file, root), 'utf8');
+const readOptional = file => existsSync(new URL(file, root)) ? read(file) : null;
 const results = [];
 function check(name, passed, remediation) {
   results.push({ check: name, status: passed ? 'PASS' : 'BLOCKED', ...(passed ? {} : { remediation }) });
@@ -40,7 +42,11 @@ check('release_gate', !/EXPO_PUBLIC_SUPABASE_AUTH_SCHEMA_READY/.test(read('app.c
   'Acceptance and separate production approval are required before lifting the release gate.');
 check('supabase_auth_bridge', !read('src/backend/supabase/client.ts').includes('createFirebaseAccessToken'),
   'Replace the Firebase identity bridge with Supabase Auth and verified identity mapping.');
-check('android_release_signing', !/release\s*\{[\s\S]*?signingConfig signingConfigs\.debug/.test(read('android/app/build.gradle')),
+const androidGradle = readOptional('android/app/build.gradle');
+check('android_native_project_present', Boolean(androidGradle),
+  'Generate the Android native project from the Expo config before checking Android release signing.');
+check('android_release_signing', Boolean(androidGradle)
+  && !/release\s*\{[\s\S]*?signingConfig signingConfigs\.debug/.test(androidGradle),
   'Configure and verify production Android signing.');
 console.log(JSON.stringify({ repository: fileURLToPath(root), environment: target ?? 'unset',
   ready: results.every(result => result.status === 'PASS'), checks: results,

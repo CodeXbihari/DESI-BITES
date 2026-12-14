@@ -1,13 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 
-const gradle = readFileSync('android/app/build.gradle', 'utf8');
+const require = createRequire(import.meta.url);
+const { transforms } = require('../plugins/withStage1Android.cjs');
+const gradle = transforms.addGradle('');
+const activity = transforms.addActivity('override fun getMainComponentName(): String = "main"');
 const plugin = readFileSync('plugins/withStage1Android.cjs', 'utf8');
-const manifest = readFileSync('android/app/src/stage1Standalone/AndroidManifest.xml', 'utf8');
-const productionManifest = readFileSync('android/app/src/main/AndroidManifest.xml', 'utf8');
+const manifest = readFileSync('plugins/stage1/StandaloneAndroidManifest.xml', 'utf8');
 const launcher = readFileSync('scripts/with-environment.mjs', 'utf8');
-const activity = readFileSync('android/app/src/main/java/com/desi/app/MainActivity.kt', 'utf8');
 const packageJson = JSON.parse(readFileSync('package.json', 'utf8'));
 
 test('standalone Stage 1 is bundled, signed with the debug key and not Metro-debuggable', () => {
@@ -26,8 +28,8 @@ test('standalone Stage 1 disables cleartext and does not change debug or product
   assert.match(plugin, /stage1\/StandaloneAndroidManifest\.xml/);
   assert.match(manifest, /android\.permission\.ACCESS_BACKGROUND_LOCATION/);
   assert.match(manifest, /android\.permission\.FOREGROUND_SERVICE_LOCATION/);
-  assert.doesNotMatch(productionManifest, /android\.permission\.ACCESS_BACKGROUND_LOCATION/);
-  assert.doesNotMatch(productionManifest, /android\.permission\.FOREGROUND_SERVICE_LOCATION/);
+  assert.match(plugin, /app\/src\/stage1Standalone/);
+  assert.doesNotMatch(plugin, /app\/src\/main\/AndroidManifest\.xml/);
 });
 
 test('staging standalone launcher pins staging demo auth and calls only the standalone Gradle task', () => {
