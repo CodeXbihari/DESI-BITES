@@ -1,64 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createFirebaseAccessToken } from '../src/backend/supabase/firebaseSession.ts';
-import { ensureSupabaseRole, mergeSupabaseRole } from '../functions/src/auth/supabaseRole.ts';
-import { postgresInstant } from '../src/backend/supabase/repositories.ts';
+import { readFile } from 'node:fs/promises';
 
-test('uses an existing authenticated token without forcing refresh', async () => {
-  const calls = [];
-  const current = { uid: 'firebase-a', getIdTokenResult: async force => {
-    calls.push(force);
-    return { token: 'cached', claims: { role: 'authenticated' } };
-  } };
-  assert.equal(await createFirebaseAccessToken(current.uid, () => current)(), 'cached');
-  assert.deepEqual(calls, [undefined]);
-});
-
-test('shares a forced claim refresh and fails closed when the account changes', async () => {
-  let current, attempts = 0, complete;
-  const forced = new Promise(resolve => { complete = resolve; });
-  current = { uid: 'firebase-a', getIdTokenResult: async force => {
-    if (!force) return { token: 'old', claims: {} };
-    attempts++;
-    return forced;
-  } };
-  const token = createFirebaseAccessToken(current.uid, () => current);
-  const requests = [token(), token()];
-  const rejected = Promise.all(requests.map(request => assert.rejects(request, /sign-in changed/)));
-  await new Promise(resolve => setImmediate(resolve));
-  assert.equal(attempts, 1);
-  current = null;
-  complete({ token: 'new', claims: { role: 'authenticated' } });
-  await rejected;
-});
-
-test('account claim assignment preserves application privileges and refuses conflicting role claims', async () => {
-  const initial = { canRefund: true, shopGrants: ['shop-a'] };
-  assert.deepEqual(mergeSupabaseRole(initial), { ...initial, role: 'authenticated' });
-  assert.throws(() => mergeSupabaseRole({ role: 'owner' }), /conflicting role/);
-  let claims = initial, writes = 0;
-  const auth = { getUser: async () => ({ customClaims: claims }), setCustomUserClaims: async (_uid, next) => { writes++; claims = next; } };
-  await ensureSupabaseRole(auth, 'firebase-a');
-  await ensureSupabaseRole(auth, 'firebase-a');
-  assert.equal(writes, 1);
-  assert.deepEqual(claims, { ...initial, role: 'authenticated' });
-});
-
-test('provisions the signed-in account once when a forced refresh still lacks the database role', async () => {
-  let provisioned = false;
-  let calls = 0;
-  const current = { uid: 'firebase-a', getIdTokenResult: async () => provisioned
-    ? { token: 'updated', claims: { role: 'authenticated' } }
-    : { token: 'verified-account', claims: {} } };
-  const token = createFirebaseAccessToken(current.uid, () => current, async value => {
-    assert.equal(value, 'verified-account');
-    calls++;
-    provisioned = true;
-  });
-  assert.deepEqual(await Promise.all([token(), token()]), ['updated', 'updated']);
-  assert.equal(calls, 1);
-});
-
-test('maps PostgreSQL fractional timestamps into existing UI domain instants', () => {
-  assert.deepEqual(postgresInstant('2026-11-30T17:02:01.123456+00:00'), { seconds: 1796058121, nanoseconds: 123456000 });
+test('identity migration requires a verified Supabase email subject and preserves app UID mappings', async () => {
+  const paths = ['../supabase/staging/20261205000100_supabase_email_auth_identity.sql', '../supabase/operations/production_supabase_email_auth_identity.sql'];
+  for (const path of paths) {
+    const sql = await readFile(new URL(path, import.meta.url), 'utf8');
+    assert.match(sql, /email_confirmed_at is not null/);
+    assert.match(sql, /auth_identity_map/);
+    assert.match(sql, /source text not null check \(source in \('new_customer','operator_verified'\)\)/);
+    assert.match(sql, /desii_provision_identity/);
+    assert.match(sql, /firebase_phone_accounts/);
+    assert.match(sql, /phoneNumber',account_phone/);
+    assert.doesNotMatch(sql, /auth\.jwt\(\)->>'iss'.*firebase/i);
+  }
 });

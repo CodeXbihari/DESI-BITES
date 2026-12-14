@@ -8,7 +8,7 @@ import type { CustomerOrderApi } from '../services/customerOrders';
 type Session = ReturnType<typeof createCustomerOrderSession>;
 export type CustomerOrdersValue = OrderSessionState & Pick<Session, 'history' | 'quote' | 'preparePayment' | 'confirm' | 'updateDraft' | 'loadOrder'> & Pick<CustomerOrderApi, 'createPaymentOrder' | 'verifyPaymentResult'> & { enabled: boolean; paymentRequired: boolean; cashOnDeliveryEnabled: boolean };
 export const BLOCKED_ORDERS: CustomerOrdersValue = { enabled: false, paymentRequired: false, cashOnDeliveryEnabled: false, restoring: false, orders: [], loading: false,
-  error: 'A Firebase-backed customer session is required for persistent orders. Mock/demo sessions cannot place orders.', more: false,
+  error: 'A signed-in Supabase customer session is required for persistent orders. Guest sessions cannot place orders.', more: false,
   phase: 'idle', attempt: null, checkoutError: null, success: null, detail: null, detailId: null, detailLoading: false, detailError: null,
   history: async () => {}, quote: async () => undefined, confirm: async () => {}, updateDraft: () => {}, loadOrder: async () => {},
   preparePayment: async () => { throw new Error('A Firebase-backed customer payment session is required.'); },

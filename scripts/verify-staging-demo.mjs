@@ -47,9 +47,10 @@ try{
     const other=await c.rpc('desii_delivery_team',{target_shop:account.shop==='qa3-restaurant'?'desi-bites-staging':'qa3-restaurant'});assert(!!other.error);
     const counts=await c.rpc('desii_order_counts',{target_shop:account.shop,period:'today'});assert(!counts.error);
    });
-   await check(account.id+': trusted delivery contact without Firebase phone record',async()=>{
-    const partner=account.id==='owner1'?'qa3-agent':'qa3-agent-b';
-    const result=await c.rpc('desii_edit_staff',{target_shop:account.shop,partner,operation:'upsertStaff',display_name:'Synthetic Delivery Agent',active:true});assert(!result.error);
+   await check(account.id+': staff access is scoped to the authorized shop',async()=>{
+    const team=await c.rpc('desii_delivery_team',{target_shop:account.shop});assert(!team.error&&Array.isArray(team.data));
+    const other=await c.rpc('desii_delivery_team',{target_shop:account.shop==='qa3-restaurant'?'desi-bites-staging':'qa3-restaurant'});
+    assert(!!other.error);
    });
   }else if(account.role==='delivery'){
    await check(account.id+': delivery membership and destinations',async()=>{
@@ -59,7 +60,7 @@ try{
    });
   }else{
    await check(account.id+': profile/address CRUD and cross-account denial',async()=>{
-    const address_id='qa3-demo-api-address';
+    const address_id='qa3-demo-api-address-'+randomUUID();
     const saved=await c.rpc('desii_save_address',{address_id,address_label:'Home',line:'Synthetic API Test Address',address_area:'Test Area',address_city:'Test City',postal_code:'560001',instructions:'Synthetic staging only'});assert(!saved.error);
     const rows=await c.from('customer_addresses').select('uid,id').eq('id',address_id);assert(!rows.error&&rows.data.length===1&&rows.data[0].uid===account.uid);
     const cross=await c.from('customer_addresses').select('uid,id').neq('uid',account.uid);assert(!cross.error&&cross.data.length===0);
@@ -70,6 +71,16 @@ try{
   }
   await check(account.id+': session refresh',async()=>{
    const refreshed=await c.auth.refreshSession();assert(!refreshed.error&&refreshed.data.session.user.id===account.authUserId);
+   const mapping=await c.rpc('desii_provision_identity');assert(!mapping.error&&mapping.data.accountUid===account.uid);
+   if(account.role==='owner'){
+    const team=await c.rpc('desii_delivery_team',{target_shop:account.shop});assert(!team.error&&Array.isArray(team.data));
+    const foreign=await c.rpc('desii_delivery_team',{target_shop:account.shop==='qa3-restaurant'?'desi-bites-staging':'qa3-restaurant'});assert(!!foreign.error);
+   }else if(account.role==='delivery'){
+    const destinations=await c.rpc('desii_delivery_destinations',{target_shop:account.shop});assert(!destinations.error&&Array.isArray(destinations.data));
+    const team=await c.rpc('desii_delivery_team',{target_shop:account.shop});assert(!!team.error);
+   }else{
+    const team=await c.rpc('desii_delivery_team',{target_shop:'qa3-restaurant'});assert(!!team.error);
+   }
   });
  }
  const first=sessions[0];
@@ -92,7 +103,7 @@ try{
   const response=await fetch(env.EXPO_PUBLIC_SUPABASE_URL+'/rest/v1/customer_profiles?select=uid',{headers:{apikey:env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY,Authorization:'Bearer invalid'}});assert(response.status===401);
  });
  await check('Production REST rejects genuine staging JWT',async()=>{
-  const keys=spawnSync('supabase',['projects','api-keys','--project-ref','cxqulxxpaorglpwowaoq','--output','json'],{encoding:'utf8',timeout:30000});
+  const keys=spawnSync('supabase',['projects','api-keys','--remote=cxqulxxpaorglpwowaoq','--output','json'],{encoding:'utf8',timeout:60000});
   const publicKey=JSON.parse(keys.stdout).find(k=>k.name==='anon')?.api_key;assert(keys.status===0&&publicKey);
   const response=await fetch('https://cxqulxxpaorglpwowaoq.supabase.co/rest/v1/customer_profiles?select=uid',{headers:{apikey:publicKey,Authorization:'Bearer '+first.session.access_token}});assert(response.status===401);
   report.productionStagingTokenHttpStatus=response.status;

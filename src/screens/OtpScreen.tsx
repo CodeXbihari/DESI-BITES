@@ -26,15 +26,16 @@ import { authErrorMessage, OTP_LENGTH } from '../services/authValidation';
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
 interface OtpScreenProps {
-  phoneNumber?: string;
+  identifier?:string;
   onBack: () => void;
 }
 
 export const OtpScreen: React.FC<OtpScreenProps> = ({
-  phoneNumber,
+  identifier,
   onBack,
 }) => {
-  const { verifyOtp, resendOtp, busy, phoneNumber: requestedPhone, resendAt, isMockAuth } = useAuth();
+  const { verifyOtp, resendOtp, busy, otpIdentifier, resendAt, isMockAuth } = useAuth();
+  const target=identifier??otpIdentifier;
   const [otp, setOtp] = useState<string[]>(Array(OTP_LENGTH).fill(''));
   const [focusedIndex, setFocusedIndex] = useState<number | null>(0);
   const [errorMessage, setErrorMessage] = useState('');
@@ -74,7 +75,7 @@ export const OtpScreen: React.FC<OtpScreenProps> = ({
     try {
       await resendOtp();
       setOtp(Array(OTP_LENGTH).fill(''));
-      setNotice(isMockAuth ? 'Demo verification is ready.' : 'A six-digit code has been sent.');
+      setNotice(isMockAuth ? 'Demo verification is ready.' : 'A new code has been sent. Check your inbox and spam folder.');
       inputRefs.current[0]?.focus();
     } catch (error) { setErrorMessage(authErrorMessage(error)); }
   };
@@ -134,7 +135,8 @@ export const OtpScreen: React.FC<OtpScreenProps> = ({
           <View style={styles.parchmentBody}>
             <Text accessibilityRole="header" style={styles.verifyTitle}>Verify Code</Text>
             <View style={styles.codeInstruction}>
-              <Text style={styles.codeInstructionText}>Enter the 6-digit code sent to you</Text>
+              <Text style={styles.codeInstructionText}>Enter the 6-digit code sent to your email</Text>
+              {target?<Text style={styles.codeInstructionText}>{target}</Text>:null}
             </View>
 
             {/* Error Message Notice if any */}
@@ -145,7 +147,7 @@ export const OtpScreen: React.FC<OtpScreenProps> = ({
               </View>
             ) : null}
 
-            {/* Six-digit SMS code, including paste and autofill. */}
+            {/* Six-digit verification code, including paste and autofill. */}
             <View style={styles.otpBoxesRow}>
               {Array.from({ length: OTP_LENGTH }, (_, index) => {
                 const isFocused = focusedIndex === index;
@@ -171,7 +173,7 @@ export const OtpScreen: React.FC<OtpScreenProps> = ({
                       maxLength={OTP_LENGTH}
                       editable={!busy}
                       textContentType="oneTimeCode"
-                      autoComplete="sms-otp"
+                      autoComplete="one-time-code"
                       accessibilityLabel={`OTP digit ${index + 1}`}
                       value={otp[index]}
                       onChangeText={(val) => handleDigitChange(val, index)}
@@ -247,7 +249,7 @@ export const OtpScreen: React.FC<OtpScreenProps> = ({
             {/* Verification destination */}
             <View style={styles.demoHelperRow}>
               <Text style={styles.demoHelperText}>
-                {isMockAuth ? 'Demo sign-in for ' : 'Code sent to '}{requestedPhone ?? phoneNumber}
+                {isMockAuth ? 'Demo sign-in for ' : 'Email code sent to '}{target}
               </Text>
               {isMockAuth && <Text style={styles.demoHelperText}>Demo code: 123123</Text>}
             </View>

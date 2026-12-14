@@ -18,13 +18,20 @@ export function startCustomerMenuRequest(
   load: () => Promise<Pick<CustomerMenuSnapshot, 'items' | 'source' | 'deliveryEnabled' | 'deliveryRadiusMeters' | 'menuVersion'>>,
   source: CustomerMenuSnapshot['source'],
   publish: (state: CustomerMenuSnapshot) => void,
+  timeoutMs = 15_000,
 ): () => void {
   let active = true;
+  let settled = false;
+  const timer = setTimeout(() => {
+    if (!active || settled) return;
+    settled = true;
+    publish({ items: [], loading: false, error: 'Menu request timed out. Check your connection and retry.', source, deliveryEnabled: null });
+  }, timeoutMs);
   publish({ items: [], loading: true, error: null, source });
   void Promise.resolve().then(load).then(result => {
-    if (active) publish({ ...result, loading: false, error: null });
+    if (active && !settled) { settled = true; clearTimeout(timer); publish({ ...result, loading: false, error: null }); }
   }).catch(() => {
-    if (active) publish({ items: [], loading: false, error: 'Menu could not be loaded. Please retry.', source, deliveryEnabled: null });
+    if (active && !settled) { settled = true; clearTimeout(timer); publish({ items: [], loading: false, error: 'Menu could not be loaded. Please retry.', source, deliveryEnabled: null }); }
   });
-  return () => { active = false; };
+  return () => { active = false; clearTimeout(timer); };
 }

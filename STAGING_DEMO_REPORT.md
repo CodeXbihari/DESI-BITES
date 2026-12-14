@@ -48,3 +48,36 @@ The expanded hosted run used genuine sessions for the existing six staging demo 
 Stage 1 Android debug build succeeded. Owner/delivery screens were not accepted on emulator when an Android security warning appeared; it was not bypassed. Physical protected-device acceptance remains unverified.
 
 Synthetic qa3-restaurant is enabled for staging quote testing at 3 km / ₹200 / ₹0. The separate desi-bites-staging shop remains disabled. Hosted quote tests passed 6/6 with no order, payment or notification. Production is unchanged and NO-GO. See DAY_3_CONTINUATION_REPORT.md.
+
+## December 6 final device/API update
+
+The approved Stage 1 physical build loaded the current staging Metro bundle and the existing synthetic owner session rendered the owner dashboard with the server-verified role. During this final test an unexpected Truecaller missed-call overlay covered the screen; I stopped before switching roles. The emulator was in Expo Go, not Stage 1. Delivery login/dashboard/logout therefore remain unverified on Android. No Android security warning was bypassed, no order/payment was created, and production was not touched. Temporary USB Metro mappings created for the test were removed; the pre-existing 8091 mapping was preserved.
+
+The owner payment-ledger request was reproduced with a genuine synthetic owner session and returned HTTP 404 because `desii-razorpay` is not deployed in staging. Payment, reconciliation and refund acceptance remain blocked until Day 5 setup. Client error mapping now produces a clear service-not-deployed message instead of the generic Supabase Functions error; the message was not reverified on-device. No database mutation occurred.
+
+Natural expiry of a provider-issued staging token is verified at +120.249 seconds: the original JWT received PostgREST 401 and returned no profile rows; Auth returned 403. Explicit refresh afterward issued a usable session. The earlier +30.208-second own-profile read returned HTTP 200; the exact clock-skew tolerance is not documented. See `RLS_VERIFICATION_REPORT.md` for exact timestamps and timing evidence.
+
+
+## Day 4 native acceptance update — December 6, 2026 (IST)
+
+The authorized physical phone and emulator both had `com.desi.app.stage1` foregrounded. Physical Stage 1 signed into the existing synthetic Customer 1 and rendered customer Profile/Home; the Home accessibility tree and screenshot show actual fetched synthetic menu rows and prices. Owner and Delivery Agent 2 protected dashboards were already verified on the Stage 1 emulator with server-verified role banners. The Stage 1 build type builds as `:app:assembleStage1`; resulting APK is a debug development artifact, not release-signed. Hosted quote checks 6/6 passed; no order or payment occurred. Physical sign-out was not confirmed in this run. Full interaction/ordering remains open.
+
+## Day 4 cart persistence follow-up — December 7, 2026
+
+Cart persistence now uses per-account local storage with ownership/version validation and unit coverage. The Stage 1 Android bundle launched but could not advance past the splash screen because the emulator failed DNS resolution for the staging Supabase hostname. Therefore no add/quantity/remove/relaunch acceptance is recorded. Existing hosted demo/RLS evidence was not rerun or invalidated; no accounts or database rows were changed.
+
+## Device/network update — 7 December 2026 (IST)
+
+Stage 1 application-level access recovered after a non-wiping emulator cold restart: the existing synthetic owner session reached a “Server verified” owner dashboard, and customer UI rendered synthetic menu data. This is not a customer-role sign-in proof. Native cart add, quantity update and removal were observed. Process restart led to an Android chooser between two Desi Bites apps; interaction stopped, so persisted cart restoration is not confirmed. No order or backend mutation was created. Existing six-account hosted checks remain prior evidence and were not rerun here.
+
+## Day 5 staging read-only checks — 7 December 2026
+
+Auth health returned 200; current staging function inventory contains only widget-auth v9 and send-sms v5. Read-only notification query confirms no Cron, pg_net, dispatch secret, device token, queue or sent delivery. No hosted account/order changes were made. The emulator cart interaction worked; restart chooser remains unresolved.
+
+## Day 5 authenticated customer recheck — 7 December 2026
+
+Using the local owner-only fixture for Customer 1, a genuine Supabase Auth session passed provider user lookup, `desii_provision_identity`, own-profile access, cross-account profile isolation, no staff membership, and denial of the owner-only delivery-team RPC. The authenticated payment function verified the token and returned 404 for a deliberately nonexistent quote; no Razorpay API request, quote, payment, or order was created. The customer test session was signed out locally and no token/password was logged. On Android, Stage 1 opened to the pre-existing synthetic OWNER dashboard; it was not used as customer evidence. Customer protected UI login/navigation remains unverified on device.
+
+## Updated device authentication diagnostic — 9 December 2026
+
+The latest Stage1Standalone package was installed in place on the authorized physical Android target. ADB reported success; installation did not clear app data. The staging login picker appeared. The embedded public project URL and publishable key match `.env.staging` (only boolean match results were inspected). A device-browser request to the Auth health path showed a secure connection and the expected no-API-key response for an anonymous diagnostic request. This establishes device DNS/TLS/HTTP reachability, not successful login. No password was changed and no current-build sign-in result has been received.

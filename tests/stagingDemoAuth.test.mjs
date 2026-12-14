@@ -48,5 +48,7 @@ test('staging demo owner enters protected workspace only after server membership
  assert.match(route,/EXPO_PUBLIC_STAGING_DEMO_AUTH !== '1' \|\| !user/);
  assert.match(route,/createAdminApi\(user\.uid\)\.access\(\)/);
  assert.match(route,/access\.uid === user\.uid && access\.role === 'owner'/);
- assert.match(route,/if \(adminUid && user\?\.uid === adminUid\)/);
+ assert.match(route,/if \(route === 'owner' && adminUid && user\?\.uid === adminUid\)/);
+ assert.match(route,/ownerPending = stagingDemo && \(!ownerCheckCurrent \|\| ownerRoleCheck\.status === 'pending'\)/);
+ assert.match(route,/verificationFailed: !!user && \(\!\!staff\.error/);
 });

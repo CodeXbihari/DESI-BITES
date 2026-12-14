@@ -126,3 +126,24 @@ test('synchronous loader failures are published as errors and cleanup is idempot
   assert.ok(states.at(-1).error);
   cleanup(); cleanup();
 });
+
+test('a permanently stalled native menu request reaches a retryable timeout state', async () => {
+  const states = [];
+  const cleanup = startCustomerMenuRequest(() => new Promise(() => {}), 'production', state => states.push(state), 5);
+  assert.equal(states[0].loading, true);
+  await new Promise(resolve => setTimeout(resolve, 15));
+  assert.equal(states.at(-1).loading, false);
+  assert.match(states.at(-1).error, /timed out/);
+  cleanup();
+});
+
+test('late native menu success after timeout cannot replace the retryable error', async () => {
+  const pending = deferred(), states = [];
+  const cleanup = startCustomerMenuRequest(() => pending.promise, 'production', state => states.push(state), 5);
+  await new Promise(resolve => setTimeout(resolve, 15));
+  const timedOut = states.at(-1);
+  pending.resolve({ items: catalog, source: 'production' });
+  await setImmediate();
+  assert.equal(states.at(-1), timedOut);
+  cleanup();
+});

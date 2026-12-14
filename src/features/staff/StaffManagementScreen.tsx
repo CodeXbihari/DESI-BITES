@@ -11,8 +11,7 @@ type Api = ReturnType<typeof createStaffApi>;
 export function StaffManagementScreen({ api, members, orders, onRefresh }: {
   api: Api; members: StaffMember[]; orders: AdminEntity<AdminOrder>[]; onRefresh: () => void;
 }) {
-  const [phoneNumber, setPhoneNumber] = useState('');
-  const [pin, setPin] = useState('');
+  const [accountUid, setAccountUid] = useState('');
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -20,9 +19,8 @@ export function StaffManagementScreen({ api, members, orders, onRefresh }: {
   async function add() {
     if (busy) return; setBusy(true); setMessage(''); setFailed(false);
     try {
-      if (!api.upsertByPhone) throw new Error('Phone and PIN delivery setup is unavailable in this build.');
-      await api.upsertByPhone(`+91${phoneNumber}`, pin, name.trim());
-      setPhoneNumber(''); setPin(''); setName(''); setMessage('Delivery agent added. Share the phone number and PIN with the agent privately.'); onRefresh();
+      await api.upsert(accountUid.trim(), name.trim(), true);
+      setAccountUid(''); setName(''); setMessage('Delivery access granted to the verified email account.'); onRefresh();
     }
     catch (error) { setFailed(true); setMessage(error instanceof Error ? error.message : 'Staff account could not be saved.'); }
     finally { setBusy(false); }
@@ -41,24 +39,20 @@ export function StaffManagementScreen({ api, members, orders, onRefresh }: {
   });
   return <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
     <Text style={styles.title}>Staff and delivery</Text>
-    <Text style={styles.note}>Create a unique six-digit PIN for each delivery agent and share it privately. PINs are stored as salted hashes.</Text>
+    <Text style={styles.note}>Agents must create an account and verify their email first. Add their account UID to grant delivery access; they sign in with email OTP.</Text>
     {message ? <StaffNotice message={message} error={failed} /> : null}
     <AdminPanel><Text style={styles.heading}>Grant delivery access</Text>
-      <StaffField label="Agent phone number" value={phoneNumber} onChangeText={value => setPhoneNumber(value.replace(/\D/g, '').slice(-10))} keyboardType="phone-pad" maxLength={10} editable={!busy} />
-      <StaffField label="Unique six-digit PIN" value={pin} onChangeText={value => setPin(value.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" secureTextEntry maxLength={6} editable={!busy} />
+      <StaffField label="Verified account UID" value={accountUid} onChangeText={setAccountUid} autoCapitalize="none" maxLength={128} editable={!busy} />
       <StaffField label="Staff name" value={name} onChangeText={setName} maxLength={80} editable={!busy} />
-      <AdminButton label={busy ? 'Saving…' : 'Add delivery agent'} disabled={busy || phoneNumber.length !== 10 || pin.length !== 6 || name.trim().length < 2} onPress={() => void add()} tone="primary" />
+      <AdminButton label={busy ? 'Saving…' : 'Grant delivery access'} disabled={busy || accountUid.trim().length < 20 || name.trim().length < 2} onPress={() => void add()} tone="primary" />
     </AdminPanel>
     <Text style={styles.heading}>Delivery team</Text>
     {members.length ? members.map(member => <AdminPanel key={member.uid}>
-      <View style={styles.row}><View style={styles.memberCopy}><Text style={styles.heading}>{member.data.displayName}</Text><Text style={styles.note}>{member.data.phoneNumber} · {member.data.active ? 'Active' : 'Inactive'}</Text><Text selectable numberOfLines={1} ellipsizeMode="middle" style={styles.uid}>UID {member.uid}</Text></View>
+      <View style={styles.row}><View style={styles.memberCopy}><Text style={styles.heading}>{member.data.displayName}</Text><Text style={styles.note}>{member.data.email ?? member.data.phoneNumber ?? 'Contact unavailable'} · {member.data.active ? 'Active' : 'Inactive'}</Text><Text selectable numberOfLines={1} ellipsizeMode="middle" style={styles.uid}>UID {member.uid}</Text></View>
         <AdminButton compact label={member.data.active ? 'Deactivate' : 'Activate'} disabled={busy} onPress={() => void run(() => api.setActive(member.uid, !member.data.active), member.data.active ? 'Staff access revoked.' : 'Staff access restored.')} />
-        <AdminButton compact label="Remove" disabled={busy} onPress={() => void run(() => {
-          if (!api.removeByPhone || !member.data.phoneNumber) throw new Error('Delivery agent credentials are unavailable for removal.');
-          return api.removeByPhone(member.data.phoneNumber);
-        }, 'Delivery staff and PIN login removed.')} />
+        <AdminButton compact label="Remove" disabled={busy} onPress={() => void run(() => api.remove(member.uid), 'Delivery access removed.')} />
       </View>
-    </AdminPanel>) : <AdminPanel><AdminEmptyState title="No delivery staff yet" detail="Add a delivery agent with their phone number and a unique six-digit PIN." /></AdminPanel>}
+    </AdminPanel>) : <AdminPanel><AdminEmptyState title="No delivery staff yet" detail="Ask the agent to verify an email account, then grant delivery access using their account UID." /></AdminPanel>}
     <Text style={styles.heading}>Ready delivery orders</Text>
     {eligible.length ? eligible.map(item => <AdminPanel key={item.id}>
       <Text style={styles.heading}>Order #{item.id}</Text><Text style={styles.note}>{item.data.addressSnapshot?.area}, {item.data.addressSnapshot?.city} · {item.data.delivery ? 'Previous agent inactive' : 'Unassigned'}</Text>

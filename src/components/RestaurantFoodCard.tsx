@@ -5,7 +5,7 @@ import { asCartProduct, type SearchMenuItem } from '../data/searchMenuData';
 import { homeTheme as theme } from '../theme/homeTheme';
 
 export function RestaurantFoodCard({ item }: { item: SearchMenuItem }) {
-  const { cart, addToCart, updateQuantity } = useApp();
+  const { cart, cartReady, addToCart, updateQuantity } = useApp();
   const quantity = cart.find(entry => entry.product.id === item.id)?.quantity ?? 0;
   return <View style={styles.card} testID={`food-card-${item.id}`}>
     <View style={styles.photo}>
@@ -17,11 +17,11 @@ export function RestaurantFoodCard({ item }: { item: SearchMenuItem }) {
       <View style={styles.bottom}>
         <Text style={styles.price}>₹{item.price}</Text>
         {!item.available ? <Text style={styles.unavailable}>Unavailable</Text> : quantity === 0 ?
-          <TouchableOpacity style={styles.add} onPress={() => addToCart(asCartProduct(item))} accessibilityRole="button" accessibilityLabel={`Add ${item.name}`}><Text style={styles.buttonText}>Add ＋</Text></TouchableOpacity> :
+          <TouchableOpacity style={styles.add} disabled={!cartReady} onPress={() => addToCart(asCartProduct(item))} accessibilityRole="button" accessibilityLabel={`Add ${item.name}`} accessibilityState={{ disabled: !cartReady }}><Text style={styles.buttonText}>Add ＋</Text></TouchableOpacity> :
           <View style={styles.stepper}>
-            <TouchableOpacity style={styles.step} onPress={() => updateQuantity(item.id, quantity - 1)} accessibilityRole="button" accessibilityLabel={`Remove one ${item.name}`}><Text style={styles.buttonText}>−</Text></TouchableOpacity>
+            <TouchableOpacity style={styles.step} disabled={!cartReady} onPress={() => updateQuantity(item.id, quantity - 1)} accessibilityRole="button" accessibilityLabel={`Remove one ${item.name}`} accessibilityState={{ disabled: !cartReady }}><Text style={styles.buttonText}>−</Text></TouchableOpacity>
             <Text style={styles.quantity} accessibilityLabel={`${quantity} in cart`}>{quantity}</Text>
-            <TouchableOpacity style={styles.step} onPress={() => updateQuantity(item.id, quantity + 1)} accessibilityRole="button" accessibilityLabel={`Add one ${item.name}`}><Text style={styles.buttonText}>+</Text></TouchableOpacity>
+            <TouchableOpacity style={styles.step} disabled={!cartReady} onPress={() => updateQuantity(item.id, quantity + 1)} accessibilityRole="button" accessibilityLabel={`Add one ${item.name}`} accessibilityState={{ disabled: !cartReady }}><Text style={styles.buttonText}>+</Text></TouchableOpacity>
           </View>}
       </View>
     </View>

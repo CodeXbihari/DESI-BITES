@@ -9,7 +9,7 @@ import { homeTheme as theme } from '../theme/homeTheme';
 export function CustomerAccountStatus() {
   const account = useCustomerAccount();
   return <View style={styles.status}>
-    <Text style={styles.muted}>{account.source === 'demo' ? 'Local demo profile and addresses · saved for this app session' : 'Local emulator profile and addresses'}</Text>
+    <Text style={styles.muted}>{account.source === 'demo' ? 'Local demo profile and addresses · saved for this app session' : 'Your saved profile and addresses'}</Text>
     {!account.uid ? <Text>Sign in to manage your profile and addresses.</Text> : account.loading ?
       <><ActivityIndicator color={theme.primary} /><Text>Loading profile and addresses…</Text></> : account.error ?
       <><Text accessibilityRole="alert">{account.error}</Text><TouchableOpacity accessibilityRole="button" onPress={() => void account.retry()}><Text style={styles.link}>Retry loading</Text></TouchableOpacity></> :

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, AppState, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import * as Location from 'expo-location';
 import type { Fulfillment } from '../../backend/types';
 import { LOCATION_MAP_PROVIDER_NOTICE } from './locationContracts';
@@ -13,6 +13,7 @@ export function ForegroundLocationShare({ uid, orderId, kind, enabled = true, es
   const generation = useRef(0), active = useRef(false), updating = useRef(false), background = useRef(false);
   const canShareDuringNavigation = kind === 'delivery' && canUseDeliveryLocationService;
   const [shared, setShared] = useState(false), [running, setRunning] = useState(false), [working, setWorking] = useState(false), [message, setMessage] = useState('');
+  const [backgroundUnavailable, setBackgroundUnavailable] = useState(false);
   const stop = useCallback(async () => {
     const current = ++generation.current;
     subscription.current?.remove(); subscription.current = null; setRunning(false);
@@ -26,6 +27,27 @@ export function ForegroundLocationShare({ uid, orderId, kind, enabled = true, es
     background.current = false;
     if (generation.current === current) setMessage('Location sharing stopped.');
   }, [kind, orderId, uid]);
+  const requestBackgroundAccess = useCallback(async () => {
+    if (!canShareDuringNavigation || Platform.OS !== 'android') return false;
+    const current = await Location.getBackgroundPermissionsAsync();
+    if (current.granted) return true;
+    const proceed = await new Promise<boolean>(resolve => {
+      let resolved = false;
+      const finish = (value: boolean) => { if (resolved) return; resolved = true; resolve(value); };
+      Alert.alert(
+        'Keep delivery updates active in Maps?',
+        'Android needs background location access so Desi Bites can share your position with this order’s customer and shop owner while you use Mappls. Sharing remains limited to this active delivery and can be stopped here.',
+        [
+          { text: 'Not now', style: 'cancel', onPress: () => finish(false) },
+          { text: 'Continue', onPress: () => finish(true) },
+        ],
+        { cancelable: true, onDismiss: () => finish(false) },
+      );
+    });
+    if (!proceed) return false;
+    const permission = await Location.requestBackgroundPermissionsAsync();
+    return permission.granted;
+  }, [canShareDuringNavigation]);
   const watch = useCallback(async () => {
     const current = ++generation.current;
     const permission = await Location.requestForegroundPermissionsAsync();
@@ -35,6 +57,9 @@ export function ForegroundLocationShare({ uid, orderId, kind, enabled = true, es
       if (generation.current === current) setMessage('Turn on location services and try sharing again.');
       return;
     }
+    const backgroundPermission = await requestBackgroundAccess();
+    if (generation.current !== current) return;
+    setBackgroundUnavailable(canShareDuringNavigation && !backgroundPermission);
     const module = Platform.OS === 'web' ? await import('./locationApi.web') : await import('./locationApi.native');
     if (generation.current !== current) return;
     const client = api.current ??= module.createLocationApi(uid);
@@ -44,7 +69,7 @@ export function ForegroundLocationShare({ uid, orderId, kind, enabled = true, es
       active.current = true; setShared(true);
     }
     try {
-      if (canShareDuringNavigation) {
+      if (canShareDuringNavigation && backgroundPermission) {
         await startDeliveryLocationService(uid, orderId);
         if (generation.current !== current) { await stopDeliveryLocationService(uid, orderId).catch(() => {}); return; }
         background.current = true;
@@ -61,7 +86,9 @@ export function ForegroundLocationShare({ uid, orderId, kind, enabled = true, es
         }
         updating.current = true;
         void client.update(orderId, kind, { latitude, longitude, accuracyM: accuracy }).then(() => {
-          if (generation.current === current) setMessage('Sharing your current location while this screen is open.');
+          if (generation.current === current) setMessage(backgroundUnavailable
+            ? 'Location updates are active only while this screen is open. Background access is off.'
+            : 'Sharing your current location while this screen is open.');
         }).catch(() => {
           if (generation.current === current) {
             void stop().then(() => {
@@ -72,13 +99,16 @@ export function ForegroundLocationShare({ uid, orderId, kind, enabled = true, es
       });
       if (generation.current !== current) { watcher.remove(); return; }
       subscription.current = watcher;
-      setRunning(true); setMessage('Waiting for a usable GPS reading.');
+      setRunning(true);
+      setMessage(canShareDuringNavigation && !backgroundPermission
+        ? 'Location sharing works while Desi Bites stays open. Allow background location to keep sharing while Mappls is open.'
+        : 'Waiting for a usable GPS reading.');
     } catch (error) {
       if (generation.current !== current) return;
       await stop();
       throw error;
     }
-  }, [canShareDuringNavigation, estimatedPickupAt?.nanoseconds, estimatedPickupAt?.seconds, kind, orderId, stop, uid]);
+  }, [backgroundUnavailable, canShareDuringNavigation, estimatedPickupAt?.nanoseconds, estimatedPickupAt?.seconds, kind, orderId, requestBackgroundAccess, stop, uid]);
 
   useEffect(() => {
     let alive = true;

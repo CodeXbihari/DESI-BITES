@@ -119,3 +119,107 @@ Genuine JWT role checks remain blocked: user confirms no existing staging sessio
 - [ ] Persisted orders, kitchen, assignment, payment, notification, release signing, provenance, backup and rollback acceptance.
 
 These results do not establish production readiness. See DAY_3_CONTINUATION_REPORT.md.
+
+## Final verification update — December 6, 2026
+
+- [x] Natural-expiry check with the original provider-issued JWT: at +120.249 s PostgREST returned HTTP 401 and no profile rows; Auth returned HTTP 403. The same expired token was not refreshed before these checks. Explicit refresh afterward succeeded and the new token read only its own profile.
+- [ ] Explain or formally accept the unquantified short clock-skew window: the same token read one own-profile row at +30.208 s. Supabase documents clock drift of tens of seconds, but no exact acceptance leeway was observed.
+- [x] Reproduce and classify the owner payment error: staging `desii-razorpay` is not deployed; owner payment-ledger invocation returns HTTP 404. Client error mapping now produces a specific unavailable-service message and regression coverage passes; the message was not reverified on-device.
+- [ ] Delivery-agent protected UI on Android: stopped because the phone showed an unexpected Truecaller overlay and the emulator was in Expo Go. No warning was bypassed.
+- [ ] Enable and verify a recoverable backup path and isolated restore; current physical backup lists are empty and PITR is disabled.
+- [ ] Record Git revision provenance for deployed app/functions; current platform metadata exposes function versions/build digests but no corresponding Git SHAs.
+- [ ] Resolve or disposition 16 moderate npm audit entries; current high and critical counts are both zero.
+
+Final automated verification: app/backend **302 passed / 0 failed / 3 skipped**; Functions **116 passed / 0 failed**; ESLint, both TypeScript checks, staging environment guard, staging web export and Stage 1 Android build passed. Day 3 CONDITIONAL PASS; Day 4 NOT ELIGIBLE; production NO-GO.
+
+
+## Day 4 continuation evidence — December 6, 2026 (IST)
+
+Verified in the current staging scope: role-routing regressions; physical Stage 1 synthetic customer sign-in and fetched native menu rendering; emulator owner and delivery protected dashboards; hosted quote rules (6/6); existing six-account hosted identity/RLS suite (55/55); app tests 326/0/3 skipped, Functions 116/0, lint, both TypeScript checks, staging guard, two web exports and Stage 1 debug build. These checks do not complete cart interactions, persisted orders, kitchen transition, delivery assignment/status, realtime tracking, payment or notification workflows. Mark those unchecked until an end-to-end fixture run proves them. Scoped Day 4 workflow evidence is 6/13 (46%); see the denominator in `DAY_4_IMPLEMENTATION_REPORT.md`. Production remains NO-GO.
+
+## Day 4 continuation update — December 7, 2026
+
+- [x] Cart snapshot persistence implemented per signed-in account, bounded/validated, with restore gating and four passing unit tests.
+- [ ] Native cart add, quantity, remove, and relaunch behavior remains unverified because the emulator cannot resolve the staging Supabase hostname.
+- [x] Complete app/backend suite: 330 passed, zero failed, three documented skips; Functions suite: 116 passed, zero failed.
+- [x] ESLint, both TypeScript checks, staging configuration guard, both staging web exports, Stage 1 Android debug build and whitespace diff check passed.
+- [ ] Staging Razorpay function/secrets inventory, sandbox checkout and payment confirmation remain unverified; CLI inventory failed with TransportError.
+- [ ] Notification dispatcher is not ready for synthetic-only deployment: source lacks a synthetic recipient/device allowlist and points at production Firebase project ID. No notification was sent.
+- [ ] Order persistence and all owner kitchen/delivery assignment/status/tracking steps remain unverified; no order was created. COD remains explicitly excluded.
+- [ ] Backup/PITR restore rehearsal and historical deployed source SHA remain open.
+
+Day 4 remains 6/13 workflows verified (46%). Overall MVP estimate, using the 22 P0/P1 rows in the project checklist and counting only fully verified rows, is 5/22 (23%); this is an evidence ratio, not implementation-completeness or production-readiness.
+
+## Verification update — 7 December 2026 (IST)
+
+Native Stage 1 staging customer-home menu rendering and cart add/quantity/remove behavior were observed on the emulator using synthetic menu data. Cart restoration after process restart is **not verified** because Android presented an ambiguous app chooser and interaction stopped. Customer-role login was not verified in that emulator session. No order/payment/notification workflow is marked complete. Automated checks: 337 app/backend passed, 3 documented skips; 116 Functions passed. Keep existing open P0/P1 items open.
+
+## Day 5 evidence update — 7 December 2026
+
+Keep the payment, FCM delivery, complete order lifecycle, persistence-after-restart, owner workflow and delivery workflow rows open. Local Razorpay logic/tests and notification-isolation tests are not hosted payment/notification acceptance. Staging readiness check confirms no Cron, FCM registration, queue or deployed payment/notification function. The 16-moderate dependency advisory audit and backup/PITR gates remain open. Existing verified count remains 5/22; Day 4 workflow count remains 6/13.
+
+## Day 5 final checklist evidence — 7 December 2026
+
+- [x] Razorpay staging function deployed v2; unauthenticated action (401), disallowed Origin (403), bad webhook HMAC (401), and signed no-op handler (200) checked.
+- [x] Synthetic Customer 1 backend sign-in, identity mapping, own-profile RLS, cross-profile isolation, customer-without-staff membership, and owner-operation denial checked.
+- [x] Authoritative staging quote validation: 6/6 passed. Staging totals: 15 quotes, 0 orders, 0 payment intents, 0 webhook events.
+- [ ] Provider sandbox payment, success/failure/cancel, real Razorpay webhook/deduplication, refund/reconciliation, and secure order persistence remain unverified. Test key rotation is unconfirmed; Razorpay dashboard webhook and `DESII_WEB_ORIGIN` are pending.
+- [ ] Restaurant acceptance/kitchen status, delivery assignment/pickup/completion, customer tracking/history, and device customer-role navigation remain unverified.
+- [ ] FCM dispatch remains blocked: no separate staging Firebase project credentials, allowlists, device token, dispatch function, Cron or pg_net. No push sent.
+
+## Authoritative Day 5 staging checklist — 8 December 2026 (IST)
+
+- [x] Standalone Stage 1 APK rebuilt and launched on Android emulator without observed SIGSEGV or security-warning bypass.
+- [x] Native Razorpay Test Mode successful mock-bank payment for ₹200; backend verified payment and created staging order.
+- [x] Customer active order/history and owner dashboard display the same paid synthetic order.
+- [x] Owner acceptance and kitchen progression through Preparing, Packed and Food ready; owner assigned order to active synthetic delivery agent.
+- [x] Synthetic delivery agent signed in, received server-verified role access, saw and accepted assignment.
+- [x] Delivery agent marked Picked up → Out for Delivery → Delivered; agent history and customer order history showed terminal state and paid total.
+- [x] Order mapper regression tests support the staging Razorpay schema while COD migration remains excluded.
+- [ ] Live Realtime propagation while the customer order screen remains open and GPS location synchronization.
+- [ ] Razorpay failure/cancel, duplicate callback, refund and reconciliation tests.
+- [ ] Valid Razorpay Test Mode webhook delivery. Current dashboard URL appears to contain encoded trailing `Copy webhook URL` text; exact corrected URL is listed in `DAY_5_BLOCKER_REGISTER.md`.
+- [ ] Staging notifications, backup/PITR restore evidence and source deployment provenance.
+
+Do not count the new API checks as checkout/order-lifecycle completion. Production remains NO-GO.
+
+## Final verification continuation — 8 December 2026 (IST)
+
+- [x] Staging Razorpay Test Mode dashboard contains the exact webhook URL and the five handler-supported events; no edit was required.
+- [x] Exact staging endpoint rejects an unsigned/invalid-signature probe with HTTP 401.
+- [x] `desii-razorpay` is active staging v2; the verified Supabase config sets `verify_jwt=false` for the webhook route, while app calls verify their session in-function.
+- [x] App/backend 349 passed, Functions 116 passed, lint, app/Functions TypeScript, 17 focused integration-unit tests and diff check passed.
+- [x] Standalone Android build and process-level emulator launch passed without observed fatal crash.
+- [ ] Valid Razorpay signature, actual provider webhook, duplicate replay and database idempotency remain unverified. Dashboard secret-to-staging secret match is not proven.
+- [ ] Failed/cancelled/timeout payment, refund, reconciliation, duplicate capture and client-disconnect recovery remain unverified.
+- [ ] Live Realtime propagation, GPS synchronization, native Mappls turn-by-turn, FCM delivery states and physical-device workflows remain unverified.
+- [ ] Three opt-in import reconciliation checks target production and remain intentionally skipped under the no-production-traffic restriction.
+# Day 5 verification delta — 2026-12-08
+
+- [x] Read-only staging Razorpay function state and secret names verified (no values exposed).
+- [x] Emulator Stage 1 home/synthetic menu observed without modifying existing cart/payment state.
+- [ ] Provider-signed webhook replay and secret correspondence verified.
+- [ ] Database event idempotency/concurrency, payment recovery, refund and reconciliation verified.
+- [ ] Browser checkout: `DESII_WEB_ORIGIN` missing.
+- [ ] Physical Android workflows: no physical device connected.
+# Day 5 final gate — 9 December 2026
+
+- [x] Test Mode webhook configuration, URL, Enabled state and five events verified.
+- [ ] Compare webhook signing secret to staging secret (masked; not verifiable from UI).
+- [ ] Replay a genuine existing event and verify event-ledger persistence.
+- [ ] Repeat event and verify DB/business idempotency/concurrency.
+- [ ] Failed/cancelled/delayed/refund/reconciliation/recovery paths verified in current staging run.
+- [ ] Browser checkout — no authorized `DESII_WEB_ORIGIN`.
+- [x] Stage1Standalone build succeeded; [ ] current Android device authorization/UI flow pending.
+- [x] App/backend 349 pass, Functions 116 pass, ESLint, TypeScript and build checks pass; 3 production-only reconciliation tests intentionally skipped.
+- [ ] Fresh npm audit — registry DNS failure; last successful report remains the 16-moderate snapshot.
+
+9 Dec recheck: web export and Stage1Standalone build passed again; ADB still reports the USB device unauthorized. The fresh npm audit and hosted webhook replay remain blocked by DNS/browser access. No new Day 5 end-to-end checkpoint is counted.
+
+Further 9 Dec status: webhook replay/signature ledger **BLOCKED**; transaction/refund matrix **BLOCKED** pending explicit approval; browser checkout **BLOCKED** pending exact origin; Android workflows **BLOCKED** pending USB authorization; fresh advisory audit **BLOCKED** by DNS; full semantic worktree review **INCOMPLETE**. Score remains 14/40.
+
+Final follow-up (9 Dec): [x] safe staging auth error classification and regression tests (3/3); [x] read-only Razorpay Test Mode webhook URL/event configuration inspected; [x] synthetic local webhook fixtures (2/2). [ ] hosted Auth response and demo session; [ ] signed webhook delivery/replay and DB idempotency; [ ] payment/refund/order lifecycle; [ ] updated APK/device workflows; [ ] browser checkout origin; [ ] full 183-entry semantic review. No production test or transaction occurred.
+
+Post-fix: [x] app test suite 354 passed, 0 failed, 3 skipped; [x] lint/typecheck; [x] staging APK built with diagnostic message mapping. [ ] install/test updated APK on device (stopped when foreground app was WhatsApp).
+
+Android auth diagnostics update: [x] ADB authorized; [x] latest staging APK reinstalled in place preserving app data; [x] staging Supabase HTTPS health response reached from device; [x] project URL/public key presence verified in bundle without disclosure. [ ] determine current-build sign-in category; [ ] successful session/logout/persistence/protected route.

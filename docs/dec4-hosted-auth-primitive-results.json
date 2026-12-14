@@ -1,0 +1,13 @@
+{
+  "project": "wfjsjsmbesykvvbcsqft",
+  "realSmsSent": false,
+  "realOtpVerificationTested": false,
+  "nativeSession": true,
+  "repeatIdentityStable": true,
+  "unassignedUserHasNoShopMembership": true,
+  "refresh": true,
+  "logoutRevokesRefresh": true,
+  "anonymousProvisioningDenied": true,
+  "authFixtureRemoved": true,
+  "primitiveTestPassed": true
+}

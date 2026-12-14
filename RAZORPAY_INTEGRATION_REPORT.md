@@ -89,3 +89,34 @@ Using the existing staging secrets, the deployed function accepted the test-pref
 The paid-order RPC rejected the still-pending intent with `23514` (`Verified payment required`), and the synthetic customer had zero visible orders. Customer access to the owner payment ledger returned 403; invalid payment callback signature returned 401. The synthetic owner read one pending payment through the ledger. No payment, customer order, refund, provider webhook event, or webhook-driven reconciliation was performed.
 
 The earlier user instruction explicitly waived test credential rotation as a prerequisite for this staging session; no rotation was performed. Values remain server-side and were not printed. This waiver applies only to sandbox testing. The Test Mode webhook still needs dashboard configuration using the same staging signing secret and the deployed URL.
+
+## Final verification continuation — 8 December 2026 (IST)
+
+- Test Mode dashboard now visibly shows the endpoint exactly `https://wfjsjsmbesykvvbcsqft.supabase.co/functions/v1/desii-razorpay/webhook`, enabled with the five supported payment/refund events. No edit was needed. The Secret detail remains masked and unchanged. This verifies dashboard configuration only; it does not verify Razorpay delivery or that the entered signing secret matches staging.
+- Staging `desii-razorpay` is ACTIVE v2, `verify_jwt=false`; in-function app actions still require a bearer session verified through `desii_session_uid`. Webhook HMAC is checked over raw bytes. An unsigned/invalid HMAC POST to the exact endpoint returned HTTP 401, confirming rejection. No valid signature, resend, database event, or idempotency path was exercised.
+- Therefore historical malformed-URL/401 cause is unresolved. The exact current dashboard URL is correct; the 401 response is consistent with the function's invalid-signature gate, but no provider request headers or matching-secret evidence establish that as the actual past cause.
+- Existing successful ₹200 sandbox payment/order evidence remains from the prior continuation. This turn initiated no payment, refund, or order. Fail/cancel, pending timeout, refund synchronization, reconciliation, duplicate/out-of-order webhook and lost-client-response behavior remain not verified.
+- Staging secret-name inventory contained `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, and `RAZORPAY_WEBHOOK_SECRET`; no values are included here. `DESII_WEB_ORIGIN` was not present.
+
+The prior sanitized path containing the encoded copy-button suffix explains its 401: it did not match the function's exact `/webhook` route and fell through to app-action authentication, which rejects a request without a Bearer session. The current saved endpoint is exact. A separate deliberate invalid-signature probe to the exact route returned the expected 401 from the HMAC gate. A valid provider-signed delivery/replay and proof that the dashboard secret matches the staging secret remain unverified.
+# 2026-12-08 final verification delta
+
+- Staging Edge Function inventory: `desii-razorpay` ACTIVE v2, same deployed bundle SHA recorded above. Test-secret names are present; secret values were not read. `DESII_WEB_ORIGIN` is absent.
+- No Razorpay API call, real signed provider webhook, resend/replay, refund, reconciliation or authenticated checkout was executed this pass. Browser automation host unavailable; therefore provider-secret equivalence and DB idempotency are unverified. Existing invalid-signature rejection remains unchanged historical evidence.
+- Focused local tests for signature verification and order-receipt lookup: 6/6 passed. They are unit-level evidence only.
+- Existing ₹200 cart estimate was observed on emulator and left unchanged; no second payment/order was attempted. Status remains **PARTIAL**.
+# Final verification delta — 9 December 2026
+
+- Dashboard visibly confirms Test Mode and the enabled webhook endpoint `https://wfjsjsmbesykvvbcsqft.supabase.co/functions/v1/desii-razorpay/webhook` with `payment.failed`, `payment.captured`, `order.paid`, `refund.processed`, and `refund.failed`. The saved secret is masked; exact equality with staging `RAZORPAY_WEBHOOK_SECRET` is unverified.
+- Dashboard detail panel exposed settings only; no attempt history or replay control was available in that view. No provider event was sent or replayed.
+- Read-only staging counts: orders 1; intents 2 (paid 1, pending 1); webhook events 0; duplicate captures 0; refunds 0. One order is completed and paid. This is not evidence of webhook-based order creation.
+- Local review: raw request bytes are HMAC-checked before parse; webhook requests and app requests use distinct auth paths; transaction and unique-event conflict handling exist. Hosted valid signature, DB write, duplicate/concurrent replay and out-of-order behavior remain unverified.
+- Current focused Razorpay tests: 6 passed. Full suite and build evidence is recorded in `DAY_5_SANDBOX_CONTINUATION_REPORT.md`. No payment/refund/deployment performed. Status: **PARTIAL**.
+
+Follow-up on 9 December: the six focused tests passed again. Dashboard access through the shared browser host and direct staging DNS were unavailable, so a provider event was not replayed and no hosted signature/ledger/idempotency result was added. No checkout, payment, refund, or deployment was initiated.
+
+The normal npm registry is configured with proxy unset, but registry and Supabase DNS fail in the current environment. Dashboard settings/history could not be freshly inspected; prior Test Mode configuration evidence remains historical. No secret correspondence or provider delivery is claimed.
+
+## Final blocker follow-up — 9 December 2026
+
+Read-only Razorpay dashboard inspection confirms Test Mode, the exact staging webhook URL, and configured events: `payment.failed`, `payment.captured`, `order.paid`, `refund.processed`, `refund.failed`. The dashboard masks its signing secret. Configuration only is verified: no event delivery/replay, matching-secret proof, hosted signature acceptance, ledger write, duplicate prevention, payment, refund, reconciliation or order lifecycle was exercised. Local synthetic HMAC fixtures passed 2/2; they are not hosted/provider evidence.

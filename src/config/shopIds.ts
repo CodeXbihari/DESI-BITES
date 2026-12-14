@@ -1,4 +1,4 @@
-import { stagingShopOverride } from '../staging/shopContext';
+import { stagingShopOverride } from '../staging/shopContext.ts';
 /** Shared identifiers for the current single-shop emulator integration. */
 export const DEMO_SHOP_ID = 'demo-desi-bites';
 

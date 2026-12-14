@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizeIndianPhone, validateOtp, authErrorMessage } from '../src/services/authValidation.ts';
+import { normalizeIndianPhone, normalizeEmail, validateOtp, authErrorMessage } from '../src/services/authValidation.ts';
 
 test('normalizes Indian national and international formats without accepting other countries', () => {
   assert.equal(normalizeIndianPhone('98765 43210'), '+919876543210');
@@ -13,8 +13,13 @@ test('only accepts a complete six-digit code and preserves leading zeros', () =>
   assert.doesNotThrow(() => validateOtp('012345'));
   for (const code of ['', '1234', '12345', '1234567', '123a56', ' 123456']) assert.throws(() => validateOtp(code));
 });
-test('maps Firebase errors to safe actionable messages', () => {
-  assert.match(authErrorMessage({ code: 'auth/invalid-verification-code' }), /incorrect/);
-  assert.match(authErrorMessage({ code: 'auth/network-request-failed' }), /internet/);
+test('normalizes and validates email OTP identifiers',()=>{
+  assert.equal(normalizeEmail('  PUNIT.Example+orders@Example.com  '),'punit.example+orders@example.com');
+  for(const value of ['', 'plain', 'a@b', 'a b@example.com', `${'x'.repeat(250)}@example.com`])assert.throws(()=>normalizeEmail(value));
+});
+test('maps Supabase Auth errors to safe actionable messages', () => {
+  assert.match(authErrorMessage({ code: 'invalid_credentials' }), /incorrect/);
+  assert.match(authErrorMessage({ code: 'over_email_send_rate_limit' }), /Wait/);
+  assert.match(authErrorMessage(new Error('network fetch failed')), /internet/);
   assert.equal(authErrorMessage({ code: 'auth/unknown', message: 'sensitive internal detail' }), 'Authentication failed. Please try again.');
 });

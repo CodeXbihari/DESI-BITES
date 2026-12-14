@@ -6,8 +6,8 @@ export interface NativeStage1Readiness {
   ready: true;
   applicationId: 'com.desi.app.stage1';
   projectId: 'demo-desiibites-stage1';
-  transport: 'usb';
-  host: '127.0.0.1';
+  transport: 'usb' | 'avd';
+  host: '127.0.0.1' | '10.0.2.2';
   authPort: 9099;
   firestorePort: 8080;
   functionsPort: 5001;
@@ -20,15 +20,18 @@ export interface NativeStage1Readiness {
 export function requireNativeStage1(value: unknown): Readonly<NativeStage1Readiness> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Stage 1 native readiness is missing.');
   const d = value as Record<string, unknown>;
+  const validTransport = (d.transport === 'usb' && d.host === '127.0.0.1')
+    || (d.transport === 'avd' && d.host === '10.0.2.2');
   if (d.version !== 1 || d.ready !== true || d.applicationId !== 'com.desi.app.stage1'
-    || d.projectId !== 'demo-desiibites-stage1' || d.transport !== 'usb'
-    || d.host !== '127.0.0.1' || d.authPort !== 9099 || d.firestorePort !== 8080 || d.functionsPort !== 5001
+    || d.projectId !== 'demo-desiibites-stage1' || !validTransport
+    || d.authPort !== 9099 || d.firestorePort !== 8080 || d.functionsPort !== 5001
     || d.authConnected !== true || d.firestoreConnected !== true) {
     throw new Error('Stage 1 native identity, readiness or endpoints are invalid.');
   }
   requireEmulatorTarget({ ...d, mode: 'emulator', development: true }, 'android');
   return Object.freeze({ version: 1, ready: true, applicationId: d.applicationId,
-    projectId: d.projectId, transport: d.transport, host: d.host, authPort: d.authPort,
+    projectId: d.projectId, transport: d.transport === 'avd' ? 'avd' : 'usb',
+    host: d.host === '10.0.2.2' ? '10.0.2.2' : '127.0.0.1', authPort: d.authPort,
     firestorePort: d.firestorePort, functionsPort: d.functionsPort, authConnected: true, firestoreConnected: true });
 }
 

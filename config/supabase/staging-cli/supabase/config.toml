@@ -1,0 +1,23 @@
+# Deliberately separate from the production-linked supabase/config.toml.
+# Target explicitly with --remote=wfjsjsmbesykvvbcsqft only.
+project_id = "desi-bites-staging"
+
+[auth]
+# Widget verification provisions accounts through trusted Admin APIs only.
+enable_signup = false
+
+[auth.sms]
+# Needed for the server-only phone/password exchange; the password is never
+# returned to the app. Real Widget SMS sending has its own disabled server gate.
+enabled = true
+enable_confirmations = true
+otp_length = 6
+otp_expiry = 300
+max_frequency = "60s"
+
+[auth.hook.send_sms]
+# Retain this fail-closed hook to block the unused native SMS route. The Widget
+# flow does not call it and does not require MSG91_OTP_TEMPLATE_ID.
+enabled = true
+uri = "https://wfjsjsmbesykvvbcsqft.supabase.co/functions/v1/desii-send-sms"
+secrets = "env(SEND_SMS_HOOK_SECRET)"

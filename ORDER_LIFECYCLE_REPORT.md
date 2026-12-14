@@ -18,6 +18,17 @@ The customer client uses Supabase RPCs for quote and order confirmation; Razorpa
 
 Order lifecycle is **NOT END-TO-END VERIFIED**. The previous 6/6 quote checks remain quote-only and cannot satisfy order creation, payment, or fulfillment acceptance.
 
+## Verified staging transaction update — 8 December 2026 (IST)
+
+The no-order statements above are historical and superseded by this staging-only transaction:
+
+- Customer 1 completed Razorpay Test Mode mock-bank success for ₹200 INR. The server verified payment and persisted a paid application order with two synthetic menu items and a synthetic delivery address. Customer Active Order/History displayed it as paid.
+- Synthetic Owner 1 used the protected owner UI to accept the order and move it through Preparing → Packed → Food ready. The owner Staff tab assigned it to the existing synthetic delivery agent.
+- Synthetic Delivery Agent 1 authenticated, received server-verified access, saw the assignment and accepted it. No direct table writes were used.
+- Delivery Agent 1 completed the assignment through Picked up → Out for Delivery → Delivered. Delivery History showed Delivered; Customer 1's reopened order history showed `Delivery · Delivered` and `Payment: Paid`. Live Realtime propagation while the customer screen remained open and GPS tracking updates were not verified.
+- **Still unverified:** failure/cancellation, duplicate callback, refund, valid webhook delivery and reconciliation. Sanitized webhook requests show a malformed URL with an encoded trailing “Copy webhook URL” suffix. Correct the dashboard URL before webhook checks.
+- The COD migration remains excluded and unapplied. The client mapper now tolerates absent `payment_method` in the Razorpay-only staging schema; tests cover absent, valid and invalid methods.
+
 ## Verification update — 7 December 2026 (IST)
 
 No order was created and no payment was attempted. The staging Razorpay function is absent, so the authenticated payment/order endpoint cannot be exercised end-to-end. No direct database order insertion or payment-validation bypass was used. Therefore customer order history, owner kitchen transitions, delivery assignment, pickup/delivery status, realtime tracking, duplicate-order behavior and cross-role status consistency remain **unverified**. The COD migration was not inspected for execution, modified or applied. Native cart add/change/remove was verified using a synthetic menu item; cart persistence after restarting the app was not verified because of Android's ambiguous app chooser.
@@ -49,3 +60,29 @@ Order lifecycle remains **NOT END-TO-END VERIFIED**. No real order or payment wa
 - Android: the current Stage 1 app was on the owner account. Switching toward Customer 1 encountered an Expo local runtime warning (`127.0.0.1:8091/... Connection is not secure`); testing stopped without bypassing it. Cart persistence/customer checkout are not verified.
 
 Order lifecycle remains **NOT END-TO-END VERIFIED**.
+
+## Final verification continuation — 8 December 2026 (IST)
+
+- Previously recorded synthetic staging lifecycle evidence (customer order, owner kitchen progression and delivery completion) is retained as historical evidence; this continuation did not repeat or alter that order.
+- No additional payment, order, cancellation, refund, assignment, or delivery transition was created. The prior ₹200 Test Mode order is not duplicated.
+- The exact Razorpay Test Mode webhook URL is present in dashboard settings, but no valid signed event delivery/replay or hosted webhook event row was verified. The deliberate invalid-signature probe returned 401 and did not create event/order/payment records.
+- Current hosted Realtime customer/owner/agent sessions were not available for a new concurrent observation. Realtime subscriptions pass unit tests, but automatic delivery of accepted/preparing/packed/ready/assigned/picked-up/out-for-delivery/delivered changes remains **NOT VERIFIED**.
+- Current GPS push, customer map-marker updates, route/ETA and native Mappls turn-by-turn remain **NOT VERIFIED**. Existing HTTPS route fallback is not native navigation acceptance.
+- Result: lifecycle remains **PARTIAL**, not end-to-end re-verified in this continuation.
+# 2026-12-08 order/payment safety note
+
+- The emulator displayed an existing ₹200 cart estimate (“no payment collected”). It was preserved without checkout. No new quote, provider order, app order, refund or lifecycle transition was created in this pass.
+- Earlier successful lifecycle evidence remains historical; no new live Realtime/customer-owner-agent transition evidence was gathered. Payment recovery, provider replay and DB duplicate handling remain unverified.
+# Final staging ledger check — 9 December 2026
+
+- Read-only aggregate result: 1 application order (`completed`, `paid`); 2 payment intents (one `paid`, one `pending`); 0 webhook events, duplicate captures or refunds.
+- The paid order remains existing historical test data. No order or payment was created or changed. Because the event ledger is empty, there is no current evidence that the Razorpay webhook caused or reconciled that order.
+- No new role-specific order access or Realtime lifecycle test was performed. Payment lifecycle remains **PARTIAL**, not newly end-to-end verified.
+
+Follow-up verification on 9 December added no hosted order evidence: staging hostname resolution and Supabase CLI transport were unavailable, and no payment/refund/order was created. Automated regression suites passed as listed in `DAY_5_SANDBOX_CONTINUATION_REPORT.md`.
+
+Current lifecycle checkpoints: hosted webhook reconciliation/idempotency **BLOCKED** by unavailable dashboard/network; new payment/refund scenarios **BLOCKED** pending explicit transaction approval; device workflows **BLOCKED** pending USB authorization. No order state changed.
+
+## Final blocker follow-up — 9 December 2026
+
+No authenticated session was recovered from the reported demo login failure. Consequently no checkout, quote, payment, order mutation, owner workflow, delivery assignment, tracking, or history path was tested on-device or newly against the host. No existing order/payment was modified. Synthetic webhook fixture tests do not represent an order lifecycle test.

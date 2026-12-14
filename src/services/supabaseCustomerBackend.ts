@@ -1,20 +1,18 @@
 import { createSupabaseSession, subscribeToShopOrders } from '../backend/supabase/client';
-import type { FirebaseTokenUser } from '../backend/supabase/firebaseSession';
+import type { BackendTokenUser } from '../backend/supabase/sessionUser';
 import { createSupabaseRepositories, postgresInstant, unwrap } from '../backend/supabase/repositories';
 import { id, record } from '../backend/validation';
 import { createCustomerOrderApi } from './customerOrders';
 import type { CustomerBackend } from './customerBackend';
 
 export async function createSupabaseCustomerBackend(
-  uid: string, currentUser: () => FirebaseTokenUser | null, shopId: string,
+  uid: string, currentUser: () => BackendTokenUser | null, shopId: string,
 ): Promise<CustomerBackend> {
-  const { client, accessToken } = createSupabaseSession(uid, currentUser);
+  const { client } = createSupabaseSession(uid, currentUser);
   const getUid = () => currentUser()?.uid ?? null;
   const { repository, order, request } = createSupabaseRepositories(client, uid, getUid);
   const shop = await repository.shop.get(shopId);
   if (!shop) throw new Error('The configured shop could not be loaded from Supabase.');
-  if (currentUser()?.phoneNumber) await request(client.rpc('desii_register_phone_account'));
-
   const orders = createCustomerOrderApi(uid, getUid, repository, async (name, input) => {
     const data = record(input);
     if (name === 'createCustomerQuote') {

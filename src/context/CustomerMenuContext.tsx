@@ -22,7 +22,7 @@ export function CustomerMenuProvider({ children, repository, shopId = DEMO_MENU_
   const [state, setState] = useState<Omit<MenuState, 'retry' | 'shopId'>>({ items: [], loading: true, error: null, source: repository?.kind ?? 'demo' });
   useEffect(() => {
     return startCustomerMenuRequest(async () => {
-      if (!__DEV__ && !repository) throw new Error('A production Firebase menu repository is required in release builds.');
+      if (!__DEV__ && !repository) throw new Error('A signed-in Supabase customer session is required to load the production menu.');
       const selected = repository ?? await createRepositories({ authMode: 'mock', platform: Platform.OS === 'android' ? 'android' : 'web', demoMenu: catalogMenuSeed(catalog) });
       const [items, shopState] = await Promise.all([loadCustomerMenu(selected, shopId, key => {
         if (!Object.hasOwn(MENU_IMAGES, key)) throw new Error(`Unknown bundled menu image: ${key}`);

@@ -1,29 +1,15 @@
-import { Platform } from 'react-native';
-import { callSparkAuth } from './sparkAuthClient';
-
-async function appCheckToken() {
-  if (Platform.OS === 'web') return (await import('./sparkRole.web')).getWebAppCheckToken();
-  return (await import('./nativeAppCheck')).getNativeAppCheckToken();
+/**
+ * Phone/PIN Firebase custom-token sign-in is retired. Staff authenticate with
+ * Supabase email OTP and are authorized by the server-side shop membership.
+ */
+export async function manageDeliveryPin(): Promise<never> {
+  throw new Error('Delivery access is managed through the owner membership workflow; PIN-based Firebase sign-in is disabled.');
 }
 
-export async function manageDeliveryPin(input: { operation: 'upsert' | 'remove'; shopId: string; phoneNumber: string; pin?: string; displayName?: string }, idToken: string) {
-  return callSparkAuth<{ uid?: string; removed?: boolean }>(appCheckToken, { action: 'staffPinManage', ...input }, idToken);
+export async function signInDeliveryWithPin(): Promise<never> {
+  throw new Error('Sign in with your verified email using Supabase OTP. Delivery access must already be granted by the shop owner.');
 }
 
-export async function signInDeliveryWithPin(phoneNumber: string, pin: string) {
-  const result = await callSparkAuth<{ customToken?: string }>(appCheckToken, {
-    action: 'staffPinLogin', shopId: process.env.EXPO_PUBLIC_DESII_SHOP_ID, phoneNumber, pin,
-  });
-  if (!result.customToken) throw new Error('Delivery sign-in failed. Please try again.');
-  const auth = await import('./authService');
-  return auth.signInWithCustomToken(result.customToken);
-}
-
-export async function signInOwnerWithPin(phoneNumber: string, pin: string) {
-  const result = await callSparkAuth<{ customToken?: string }>(appCheckToken, {
-    action: 'adminPinLogin', shopId: process.env.EXPO_PUBLIC_DESII_SHOP_ID, phoneNumber, pin,
-  });
-  if (!result.customToken) throw new Error('Admin sign-in failed. Please try again.');
-  const auth = await import('./authService');
-  return auth.signInWithCustomToken(result.customToken);
+export async function signInOwnerWithPin(): Promise<never> {
+  throw new Error('Sign in with your verified email using Supabase OTP. Owner access must already be granted by the project administrator.');
 }

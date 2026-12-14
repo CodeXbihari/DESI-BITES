@@ -80,3 +80,21 @@ test('checkout review requires items and an entered address only for delivery', 
   assert.equal(canReviewCheckout([], 'pickup', ''), false);
   assert.equal(canReviewCheckout([], 'delivery', 'Synthetic test address'), false);
 });
+
+test('negative quantities cannot silently remove an item and unsafe increments are rejected', () => {
+  const cart = addCartItem([], food);
+  assert.equal(setCartQuantity(cart, food.id, -1), cart);
+  const full = [{ product: food, quantity: Number.MAX_SAFE_INTEGER }];
+  assert.equal(addCartItem(full, food), full);
+  assert.deepEqual(setCartQuantity(cart, food.id, 0), []);
+});
+
+test('server-priced carts never advertise an unsupported local coupon discount', () => {
+  const cart = addCartItem([], food);
+  for (const coupon of ['FESTIVE40', 'SPICE20', 'DESIEXPRESS', null]) {
+    const estimate = calculateCartEstimate(cart, coupon, 'delivery', false);
+    assert.equal(estimate.discountPaise, 0);
+    assert.equal(estimate.totalPaise, 12000);
+  }
+  assert.equal(calculateCartEstimate(cart, 'FESTIVE40', 'pickup', true).discountPaise, 4800);
+});

@@ -217,6 +217,10 @@ Deno.serve(async request => {
     let body;
     try { body = JSON.parse(raw); } catch { throw invalid(); }
     if (!body || typeof body !== 'object' || Array.isArray(body)) throw invalid();
+    // Keep only verified-session role provisioning on this legacy endpoint.
+    // Email OTP sessions are issued by Firebase Functions; phone/PIN sign-in
+    // actions are disabled here.
+    if (body.action !== 'provision') throw new Failure(410, 'Phone and PIN sign-in are disabled. Use email OTP.');
     if (body.action === 'adminPinLogin') {
       if (body.shopId !== 'desi-bites-cafe' || typeof body.phoneNumber !== 'string'
         || !/^\+91[6-9][0-9]{9}$/.test(body.phoneNumber)

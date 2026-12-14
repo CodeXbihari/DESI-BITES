@@ -38,3 +38,37 @@ Staging 40/40 application tables have RLS enabled; production 38/38. Staging has
 Six provider-issued staging demo roles were used. Direct inserts into orders were rejected by hosted RLS for both customers, both owners and both delivery agents. The expanded run recorded 53 passed checks; two additional probes need a signed-in Supabase CLI session. The checkpoint 9044eec report records the earlier 49-check run, including production HTTP 401 for a staging JWT. No order row or production write occurred and RLS was not relaxed.
 
 Latest counts: 41 staging / 38 production application tables, with 14/14 public tables RLS-enabled on both projects. Natural JWT expiry and owner/delivery emulator screens remain unverified. See DAY_3_CONTINUATION_REPORT.md.
+
+## Natural JWT expiry evidence — December 6, 2026
+
+The confirmatory staging run used a genuine customer session with `autoRefreshToken: false`; the protected PostgREST and Auth requests used the original signed access token. Signed expiry: **2026-12-05T21:19:12.000Z**. The valid pre-expiry own-profile read at **21:19:12.995Z** returned HTTP 200 and one own profile.
+
+| Request | UTC timestamp | Elapsed after signed exp | Result |
+|---|---:|---:|---|
+| PostgREST own-profile request with original token | 2026-12-05T21:21:12.249Z | +120.249 s | HTTP 401; response body not read as rows; protected row not returned |
+| Supabase Auth `getUser(original token)` | 2026-12-05T21:21:13.383Z | +121.383 s | HTTP 403 |
+| Auth token-endpoint responses after both expired-token probes | 2026-12-05T21:21:13.626Z and 21:21:14.140Z | — | HTTP 200; the script’s explicit refresh succeeded |
+| PostgREST own-profile with refreshed session | 2026-12-05T21:21:14.324Z | — | HTTP 200; only the user’s own profile was visible |
+
+The earlier natural run had signed expiry **2026-12-05T20:17:21.000Z**. PostgREST returned HTTP 200 with the single own-profile row at **20:17:51.208Z** (+30.208 s); Auth rejected the original token with HTTP 403 at **20:17:51.731Z** (+30.731 s). This is not a cross-account exposure. Supabase’s session guidance says server clocks can differ by tens of seconds, but publishes no exact expiration leeway. At +120.249 seconds access was denied, so no prolonged post-expiry authorization was observed; the precise +30-second window remains unquantified.
+
+Available server-side timing from staging API gateway logs: PostgREST 401 `response.origin_time=963 ms`; Auth 403 `212 ms`; refreshed PostgREST 200 `516 ms`. Gateway log `Date` and proxy-latency values were empty for these events, so clock offset cannot be measured from the available record. No JWT, credentials or request body were logged.
+
+Delivery-agent UI remains unverified on device. The owner dashboard was previously accepted, but the physical phone displayed an unexpected Truecaller overlay during this final attempt, and the emulator foreground was Expo Go. Device interaction stopped without role switching.
+
+
+## Day 4 continuation — December 6, 2026 (IST)
+
+The existing `docs/staging-demo-hosted-results.json` records 55 passed and 0 failed hosted staging role/RLS checks for six synthetic accounts. The report includes genuine provider sessions, identity mapping, own/cross-account profile visibility, privilege-write denial, role-scoped reads, and direct order-insert denial. The six quote checks were separately run this continuation and passed; quotes made no orders. No RLS policy was disabled or changed. The 55-check suite was not rerun because its script creates/deletes staging address/identity fixtures and probes production rejection, outside this continuation's no-write/no-production-traffic scope. See `DAY_4_IMPLEMENTATION_REPORT.md`.
+
+## Day 4 continuation — December 7, 2026
+
+The existing 55/55 hosted role/RLS check artifact remains the latest evidence and was not rerun. No new hosted authenticated read/write was performed because staging CLI inventory and Android hostname resolution failed. RLS was not disabled or changed. Current role/RLS isolation remains previously verified, not freshly reverified in this continuation. The current device session yielded no Supabase response, so it adds no new RLS evidence.
+
+## Verification update — 7 December 2026 (IST)
+
+No fresh hosted role/RLS mutation tests were run during this continuation. Previously recorded hosted role/RLS results remain historical evidence and are not represented as rerun. Current staging function inventory and endpoint access were read-only. No order, payment, membership, database fixture, or production record was written. Existing staging guard reports the exact staging Supabase URL, configuration valid, authentication verified false, production release approval false. Continue to require actual authenticated staging sessions for new customer/owner/delivery workflow claims.
+
+## Day 5 scope — 7 December 2026
+
+This continuation made no fresh authenticated role/RLS mutation checks. Prior hosted counts remain historical evidence only. Read-only staging health and notification readiness were queried; no records were written. Payment/order authorization cannot be exercised end-to-end until the staging payment function and approved synthetic checkout flow exist. No policy was loosened.

@@ -101,3 +101,110 @@ PRODUCTION: NO-GO. This continuation performed no production deployment, traffic
 - Audit: 0 critical, 0 high, 16 moderate. Deployed Git revisions are unknown; staging has no payment/notification dispatcher deployment.
 
 Day 4 may proceed with safe protected catalog/cart/quote and shop workflows using existing test identities. Paid orders and notifications remain Day 5 work; MSG91 Email OTP remains Day 6.
+
+## Re-verification — December 6, 2026 (supersedes the prior Day 4 eligibility line)
+
+The staging CLI is authenticated. Fresh role verification completed **55/55** checks; production rejected a genuine staging JWT with HTTP 401. Six quote checks passed, with no orders, payment attempts or notifications. `agent2`'s expired synthetic allowlist was renewed until December 12 UTC; no role or shop setting was changed. Current source/file history remains dirty outside this scoped report.
+
+Natural JWT expiry is still running, and the physical Android warning/owner-delivery screen check remains unaccepted. Backup listing shows no physical backups and PITR is disabled for both projects; no restore was rehearsed. Historical deployed source commits are unknown. The current Stage 1 APK is a debug-signed/debuggable artifact, not a release artifact. Audit remains 0 critical / 0 high / 16 moderate. Production remains NO-GO; **do not start Day 4 until Day 3 closure is reviewed and the remaining acceptance blockers are resolved**. Full evidence: `docs/day3-final-verification-2026-12-06.json`.
+
+### Device and JWT follow-up — December 6
+
+On the current staging Metro bundle, the physical Stage 1 app rendered the synthetic owner dashboard after backend membership verification. The dashboard showed “Server verified” and zero orders; no write was made. Delivery UI remains untested because the foreground changed to Snapchat. A single Edge Function non-2xx banner was observed in the owner screen; its trigger is unknown and remains a blocker. The natural expiry check at +30 seconds showed Auth rejection but one PostgREST own-profile row; a new genuine token probe waits to +120 seconds to account for the documented tens-of-seconds clock-skew risk. The confirmatory result is pending. Latest test results: 299 app/backend pass, 3 skips; 116 Functions pass; lint, both typechecks, staging guard, web export and Stage 1 build pass. Production NO-GO; Day 4 ineligible.
+
+### Final verification — December 6, 2026
+
+- The original staging JWT was denied after +120.249 seconds (PostgREST 401, zero protected rows; Auth 403); refresh afterward worked. The earlier +30.208-second request returned one own-profile row (HTTP 200). Supabase documents possible clock drift of tens of seconds without an exact verifier allowance. No post-expiry data was returned at +120 s.
+- Physical Stage 1 owner UI rendered, but delivery-role interaction stopped when an unexpected Truecaller overlay appeared. The emulator foreground was Expo Go. Delivery-device acceptance remains open.
+- Owner payment service failure reproduced as staging `desii-razorpay` HTTP 404, because that Edge Function is absent in staging. A specific service-not-deployed error and regression coverage are in place; staging payment ledger/refund/reconciliation remain unavailable pending Day 5 integration.
+- Fresh audit: 16 moderate, 0 high, 0 critical. Physical backup list empty and PITR disabled on both projects; no restore test. Deployed source Git SHAs remain unknown.
+- Final checks: 302 app/backend passed, 0 failed, 3 skipped; 116 Functions passed; ESLint, both TypeScript checks, staging guard, staging web export and Stage 1 Gradle build passed.
+
+**Verdicts:** Day 3 CONDITIONAL PASS; Day 4 NOT ELIGIBLE; production NO-GO. The expiry +120 test passed, but device delivery acceptance, precise short-skew explanation, restore rehearsal, advisory disposition and deployment provenance remain release gates. No production change, order, payment, or COD operation occurred.
+
+
+## Day 4 continuation decision — December 6, 2026 (IST)
+
+Day 4 **CONDITIONAL PASS** for routing, staging menu load, protected dashboards, quotes and static/build verification only. Stage 1 debug APK exists at `android/app/build/outputs/apk/stage1/app-stage1.apk`; it is not a signed release. Order persistence, kitchen/delivery transitions, payment, notification, physical logout, restore/PITR and current audit refresh remain unverified. Current tests: root 326 pass/0 fail/3 skip; Functions 116 pass/0 fail. Day 5 **NOT ELIGIBLE** pending closure of ordering/delivery acceptance and scoped fixtures. Production **NO-GO**. No Day 5 work or production promotion began.
+
+## Day 4 continuation — December 7, 2026
+
+- Source checkpoint: local HEAD remains `9fc4658`; the worktree contains broad earlier edits and new cart/docs changes. No commit created because changes are interleaved in shared files and `.git` is read-only in this execution context; no files were reset/discarded.
+- Local verification: 330 app/backend passed, 0 failed, 3 skipped; 116 Functions passed, 0 failed; ESLint, app/Functions TypeScript, staging env guard, both web exports, Stage 1 debug build and `git diff --check` passed.
+- Deployment: none. Supabase CLI staging function/secret listing returned TransportError. No staging secrets were inspected or exposed.
+- Artifact: Stage 1 debug/development build only. No release signing. No production manifest, promotion or deployment.
+- Current verdict: Day 4 CONDITIONAL PASS; Day 5 NOT ELIGIBLE; production NO-GO.
+
+## Release status update — 7 December 2026 (IST)
+
+- Production gate: **NO-GO**; no production endpoint or data was changed.
+- Day 4: **CONDITIONAL PASS**; Day 5: **NOT ELIGIBLE**.
+- Local test evidence: app/backend 337 passed, 0 failed, 3 skipped; Functions 116 passed, 0 failed; lint, app/Functions TypeScript, staging config guard and diff check passed.
+- Native staging cart add/change/remove verified. Relaunch chooser prevents a persistence claim. Payment, notifications and complete ordering remain unverified.
+- Isolated local code checkpoint: `05cf38c`; larger workspace/docs changes remain uncommitted and preserved.
+- Remaining release gates: production auth completion, staging payment/FCM validation, full order lifecycle, current dependency audit, backup/PITR and restore evidence, and source revision provenance.
+
+Latest device build check: Stage 1 offline Gradle build passed (476 actionable tasks). It is not a production-signed APK and does not change the NO-GO release decision.
+
+## Day 5 release gate — 7 December 2026
+
+No candidate promoted. The notification isolation checkpoint remains local-only. Stage 1 build passes but is development/debug signed. Payments/notifications/order lifecycle remain unverified in staging; audit is 16 moderate, zero high/critical; backups/PITR and historical source provenance remain unknown. Day 5 CONDITIONAL PASS, Day 6 implementation not eligible, production NO-GO.
+
+Fresh staging quote checks passed 6/6; aggregate staging orders/payment intents/webhook events are all zero. Demo and non-demo web export checks passed. This remains non-transactional verification; no full order/payment release gate is closed.
+
+## Day 5 verification update — 7 December 2026 (IST)
+
+- Staging-only `desii-razorpay` v2 deployed from `eed9dc1`; Supabase remote bundling and hosted auth/origin/signature probes passed. Function resource ID `4dc430c7-a75b-40c0-80ca-cbe9bd8e7316`, bundle SHA `f5bdec1029c6b62729be1c893975d85d942f83068bb92f6f70fc0037fe3aefb5`, deployed `2026-12-07T15:08:23.300Z` UTC.
+- Current automated: 342 app/backend passed, 3 skipped; 116 Functions passed; lint, both TypeScript checks, staging guard, demo/non-demo web exports and Stage 1 assemble passed.
+- Synthetic customer identity and hosted quote checks passed, but no payment provider call, sandbox checkout, order creation, webhook from Razorpay, refund or order lifecycle was performed. `DESII_WEB_ORIGIN` and Test Mode dashboard webhook configuration remain open; prior test credential rotation is unconfirmed.
+- Notification function and FCM credentials remain absent; the readiness query shows no devices, queued work, Cron or pg_net. No notification was sent.
+
+Day 5: CONDITIONAL PASS. Day 6: NOT ELIGIBLE. Production: NO-GO. No candidate was promoted.
+
+## Release gate update — 8 December 2026 (IST)
+
+- Standalone staging APK build passed and bundle/manifest inspection passed; emulator start **failed** with native Fabric/`react-native-screens` SIGSEGV. Android customer checkout, owner UI, delivery UI and payment remain unverified.
+- Latest local checks: 345 app/backend passed, 0 failed, 3 skipped; 116 Functions passed, 0 failed; ESLint, both TypeScript checks, staging environment guard and standalone build passed.
+- No payment was initiated on device. Provider capture, signed webhook delivery, refund, reconciliation and application order lifecycle remain unverified. Razorpay Test Mode webhook dashboard setup still requires confirmation; browser origin remains unset.
+- No candidate promoted; staging and production remain isolated. Day 4 closure BLOCKED; Day 5 CONDITIONAL PASS; Day 6 NOT ELIGIBLE; production NO-GO.
+
+## Authoritative staging update — 8 December 2026 (IST)
+
+- Stage 1 standalone emulator now opens after the native build variant fix; prior SIGSEGV is not reproduced in the verified run.
+- One ₹200 Razorpay Test Mode payment and paid staging application order are verified, along with customer history, owner kitchen transitions to Food ready, owner assignment and delivery-agent authentication/assignment acceptance.
+- Webhook delivery is blocked by an incorrectly saved URL with a trailing encoded `Copy webhook URL` suffix. Valid webhook, failure/cancel/refund cases and pickup/delivery completion remain open.
+- App/backend 349 passed/0 failed/3 skipped; Functions 116 passed; ESLint, TypeScript and Gradle build passed. No production promotion/deploy. Worktree not checkpointed because broad existing changes remain.
+- Day 5 CONDITIONAL PASS; Day 6 NOT ELIGIBLE; production NO-GO.
+
+## Final verification continuation — 8 December 2026 (IST)
+
+- Automated gate: app/backend **349 pass / 0 fail / 3 skipped**; Functions **116 pass / 0 fail**; ESLint, app/Functions TypeScript and `git diff --check` pass. Three skips are opt-in remote import reconciliation tests that target production; not run.
+- Android: `assembleStage1Standalone` succeeded and APK installed/launched on the Stage 1 emulator. OS foreground/process checks passed and no fatal crash appeared in the inspected logs; this is not a visual workflow or physical-device pass.
+- Payment: Test Mode webhook settings currently contain the exact URL and five expected events; invalid HMAC rejected with 401. Valid Razorpay delivery, secret-match proof, failure/cancel/refund/reconciliation, webhook idempotency and automatic Realtime/GPS/notifications remain unverified.
+- No new orders or payments, production traffic/deployment, COD migration, or notification send occurred. Existing broad dirty worktree remains preserved; no commit was created.
+- **Day 5: CONDITIONAL PASS. Day 6: NOT ELIGIBLE. Production: NO-GO.** Promotion is not eligible until mandatory signed webhook/payment exceptions and protected workflow requirements are demonstrated and reviewed.
+# 2026-12-08 release-gate evidence
+
+- Read-only Supabase staging inventory: `desii-razorpay` ACTIVE v2; required Razorpay secret names exist; `DESII_WEB_ORIGIN` missing. No secret values surfaced.
+- Browser automation host unavailable, so provider dashboard replay could not be attempted. No new provider API request or transaction was made; existing ₹200 cart estimate remained unchanged.
+- Emulator foreground shows Stage 1 customer home and synthetic menu. Physical device absent. Focused local Razorpay signature/order lookup tests: 6 passed, 0 failed.
+- Release decision remains **NO-GO** pending provider-signed webhook plus DB idempotency proof, authenticated payment reliability/refund/reconciliation, browser origin decision, and physical-device acceptance as applicable. No commit: existing workspace is broadly dirty; review/stage only isolated task changes before requesting commit approval.
+# Release gate — 9 December 2026 (IST)
+
+- Dashboard Test Mode configuration is correct: enabled endpoint is the staging function URL with five supported events. The endpoint secret is masked and cannot be proven equal to the staging secret.
+- Staging data baseline: 1 completed paid order, 1 paid and 1 pending payment intent, no webhook event rows, no duplicate captures or refunds. No changes were made.
+- App/backend tests 349 pass/0 fail/3 skipped; Functions 116 pass; lint, app/Functions TS, Stage1Standalone Gradle and diff checks pass. `npm audit` unavailable because npm registry DNS failed.
+- Android build passes; current USB device unauthorized. Browser origin missing. Worktree is 183 entries and remains unstaged.
+- **Day 5 CONDITIONAL PASS · Day 6 NOT ELIGIBLE · Android PARTIAL · Production NO-GO.** No candidate promoted or committed.
+
+Additional 9 Dec pass: npm/staging DNS and Supabase CLI/browser access failed; ADB phone remains unauthorized. Full worktree semantic review remains incomplete. The repository preserves grouped checkpoint counts but no standalone 40-row checklist was found. No new point is counted: 14/40 (35%).
+
+9 Dec recheck: app/backend 349 pass/0 fail/3 skip; Functions 116 pass/0 fail; lint, both typechecks, web export, six focused payment tests, and Stage1Standalone build pass. No webhook/payment/refund/device workflow was newly accepted. Worktree remains unchanged at 183 entries; checkpoint `9783077`; no staging or commit.
+
+### Final blocker follow-up — 9 December 2026
+
+Three staging auth error-classification tests passed and app typecheck passed. Workstation staging health probe remains blocked by DNS; Android hostname ping was DNS/ICMP only. The app error fix has not been rebuilt/installed, and user-reported sign-in failure is unresolved at provider level. Razorpay Test Mode config is read-only verified, but webhook delivery and payment flows remain untested. No new score awarded; preserve 14/40 until the 40-row evidence mapping is restored. Worktree remains uncommitted. **Day 5 CONDITIONAL PASS · Day 6 NOT ELIGIBLE · Android PARTIAL · Production NO-GO.**
+
+Post-fix: app tests 354/0/3, lint/typecheck/diff check pass; Stage1Standalone local build passed (814 tasks, 31 executed). No install because the foreground app was WhatsApp. Device acceptance and staging provider sign-in remain open.
+
+Physical staging diagnostics: latest APK installed with data preserved; staging URL/public key verified in bundle without outputting values; Android TLS/HTTP health response confirmed. The auth failure is still unresolved until the user makes one attempt using the updated diagnostic build. No new score awarded because the original checkpoint item mapping is unavailable.

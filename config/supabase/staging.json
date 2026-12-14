@@ -1,0 +1,8 @@
+{
+  "environment": "staging",
+  "name": "Desi Bites Staging",
+  "projectRef": "wfjsjsmbesykvvbcsqft",
+  "url": "https://wfjsjsmbesykvvbcsqft.supabase.co",
+  "region": "ap-northeast-1",
+  "productionProjectRef": "cxqulxxpaorglpwowaoq"
+}

@@ -41,7 +41,7 @@ test('public environment values cannot override unfinished source acceptance gat
     EXPO_PUBLIC_DESII_BACKEND: 'supabase', EXPO_PUBLIC_DESII_SHOP_ID: 'desi-bites-cafe' });
   assert.equal(check(data, 'supabase_project'), 'PASS');
   assert.equal(data.ready, false);
-  assert.equal(check(data, 'supabase_release_selector'), 'BLOCKED');
+  assert.equal(check(data, 'supabase_release_selector'), 'PASS');
   assert.equal(check(data, 'supabase_auth_bridge'), 'PASS');
   assert.equal(check(data, 'release_gate'), 'BLOCKED');
   assert.equal(check(data, 'android_release_signing'), 'BLOCKED');

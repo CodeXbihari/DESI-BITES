@@ -15,6 +15,10 @@
       "status": "passed"
     },
     {
+      "name": "customer1: direct order insert is rejected by RLS",
+      "status": "passed"
+    },
+    {
       "name": "customer1: menu and scoped order read",
       "status": "passed"
     },
@@ -36,6 +40,10 @@
     },
     {
       "name": "customer2: role escalation and private map denied",
+      "status": "passed"
+    },
+    {
+      "name": "customer2: direct order insert is rejected by RLS",
       "status": "passed"
     },
     {
@@ -63,6 +71,10 @@
       "status": "passed"
     },
     {
+      "name": "owner1: direct order insert is rejected by RLS",
+      "status": "passed"
+    },
+    {
       "name": "owner1: menu and scoped order read",
       "status": "passed"
     },
@@ -71,7 +83,7 @@
       "status": "passed"
     },
     {
-      "name": "owner1: trusted delivery contact without Firebase phone record",
+      "name": "owner1: staff access is scoped to the authorized shop",
       "status": "passed"
     },
     {
@@ -91,6 +103,10 @@
       "status": "passed"
     },
     {
+      "name": "owner2: direct order insert is rejected by RLS",
+      "status": "passed"
+    },
+    {
       "name": "owner2: menu and scoped order read",
       "status": "passed"
     },
@@ -99,7 +115,7 @@
       "status": "passed"
     },
     {
-      "name": "owner2: trusted delivery contact without Firebase phone record",
+      "name": "owner2: staff access is scoped to the authorized shop",
       "status": "passed"
     },
     {
@@ -116,6 +132,10 @@
     },
     {
       "name": "agent1: role escalation and private map denied",
+      "status": "passed"
+    },
+    {
+      "name": "agent1: direct order insert is rejected by RLS",
       "status": "passed"
     },
     {
@@ -140,6 +160,10 @@
     },
     {
       "name": "agent2: role escalation and private map denied",
+      "status": "passed"
+    },
+    {
+      "name": "agent2: direct order insert is rejected by RLS",
       "status": "passed"
     },
     {
@@ -203,6 +227,6 @@
   "ordersCreated": 0,
   "productionMutated": false,
   "productionStagingTokenHttpStatus": 401,
-  "passed": 49,
+  "passed": 55,
   "failed": 0
 }

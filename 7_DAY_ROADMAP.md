@@ -80,3 +80,44 @@ Day 4 priorities:
 5. Keep production NO-GO. Historical deployed revisions and backup/restore evidence remain Day 7 blockers.
 
 Day 5 deployment prerequisites from the actual Function sources—including staging-only secret names, candidate Razorpay webhook URL/events, FCM service account, Vault key and guarded Cron order—are recorded in DAY_3_CONTINUATION_REPORT.md. No secrets or notifications were added during Day 3.
+
+## Day 3 final closeout — December 6, 2026
+
+Day 3 remains **CONDITIONAL PASS**. The original signed JWT was denied by PostgREST at exp +120.249 seconds (401, no profile rows), and Auth denied it at +121.383 seconds (403); refresh afterward restored normal own-profile access. The +30.208-second probe still returned one own-profile row, and the precise clock-skew tolerance is not established. Delivery-agent protected-screen acceptance is still pending because the physical app was covered by an unexpected Truecaller overlay and the emulator was not in Stage 1.
+
+**Day 4 is NOT ELIGIBLE and has not started.** Revisit only after a safe delivery-agent device session is accepted and the short-expiry window is reviewed; then continue synthetic cart, address, owner queue, assignment, status and realtime tests. Do not create real orders/payments.
+
+Day 5 remains Razorpay sandbox and notification dispatcher/Cron/FCM staging setup. Day 6 remains MSG91 Email OTP. Day 7 remains release signing, source provenance, backup/PITR coverage, isolated restore, full device acceptance and controlled promotion review. Production remains **NO-GO**; 16 moderate advisories, missing recoverable backups, unknown deployed Git provenance, and no staging Razorpay/notification function remain open.
+
+
+## Day 4 continuation closeout — December 6, 2026 (IST)
+
+Day 4 is **CONDITIONAL PASS**, limited to protected route regression, native staging catalog render, owner/delivery dashboard role checks, 6/6 hosted quote validations, existing 55/55 role/RLS evidence, test/type/lint/web export and Stage 1 debug build. Day 5 is **NOT ELIGIBLE** until order persistence, owner kitchen, delivery assignment/status and tracking can be safely verified with synthetic fixtures. Then Day 5 may handle Razorpay sandbox/notifications; Day 6 remains MSG91 Email OTP; Day 7 remains release and rollback verification. Production stays NO-GO due absent staging payment/dispatcher functions, incomplete workflow acceptance, advisory refresh, backup/PITR and unknown deployment SHAs. See `DAY_4_IMPLEMENTATION_REPORT.md`.
+
+## Day 4 continuation status — December 7, 2026
+
+Day 4 remains CONDITIONAL PASS at 6/13 verified journeys. Keep Day 5 blocked until staging DNS and CLI access are restored, payment endpoint/secrets are safely verified, notification dispatch is isolated to synthetic recipients, and the order lifecycle path is authorized. Continue with sandbox payment/notifications only after those gates; MSG91 remains Day 6. Production stays NO-GO pending backup/restore, source provenance, fresh dependency assessment, authenticated workflow and release signing evidence.
+
+## Day 4 closeout update — 7 December 2026 (IST)
+
+Day 4 remains **CONDITIONAL PASS** and Day 5 **NOT ELIGIBLE**. Recent native emulator evidence confirms menu rendering and cart add/quantity/remove using synthetic staging data. Cart restart persistence is still open because Android showed an ambiguous app chooser. Keep Day 5 focused on staging-only Razorpay and FCM setup after secure credentials and a dedicated staging Firebase project exist; do not start live payments or production notifications. Preserve Day 6 MSG91 Email OTP and Day 7 final release verification. Production remains **NO-GO** until all critical gates are closed.
+
+## Day 5 closeout — 7 December 2026
+
+Day 5 is CONDITIONAL PASS, not end-to-end acceptance. Keep Day 5 blockers open: staging Razorpay secrets/function and sandbox transaction, separate staging Firebase/FCM/Cron, synthetic order-to-delivery lifecycle, dependency follow-up, recovery evidence and source provenance. Day 6 remains planned only; do not modify authentication today. Day 4 remains CONDITIONAL PASS; production NO-GO.
+# Day 5 gate refresh — 9 December 2026
+
+- Keep Day 5 at **CONDITIONAL PASS**. Staging Razorpay dashboard config is correct, but event replay, valid webhook/database processing and duplicate safety are not proven.
+- Day 6 remains **NOT ELIGIBLE** until Day 5 payment/webhook and Android release gates are resolved.
+- Current test baseline: app/backend 349 pass, 0 fail, 3 skipped; Functions 116 pass; lint, TS and staging Android build pass. Fresh npm audit blocked by registry DNS.
+- Production remains **NO-GO**. Do not promote from staging until signed webhook, payment edge cases, authorized browser origin (if in release scope) and device checks are evidenced.
+
+9 Dec follow-up adds no new verified release criterion. Keep Day 5 CONDITIONAL PASS, Day 6 NOT ELIGIBLE, Android PARTIAL and Production NO-GO until the recorded blockers are cleared.
+
+9 Dec recheck confirms the same gate: automated checks and staging Android build pass, but no additional hosted webhook/payment or authorized-device acceptance was obtained. Keep Day 6 NOT ELIGIBLE and production NO-GO.
+
+## Final Day 5 follow-up — 9 December 2026
+
+Day 5 remains **CONDITIONAL PASS**. Safe auth error classification is implemented locally and covered (3/3); actual demo credentials/session still need staging verification. Razorpay Test Mode webhook configuration is confirmed, but hosted delivery/payment/refund/order tests remain open. Keep Day 6 **NOT ELIGIBLE**, Android **PARTIAL**, and production **NO-GO**. Do not count local fixture tests as hosted integration evidence.
+
+The safe staging sign-in diagnostics now build into the Stage1 APK and pass app tests/typecheck/lint. Device retest remains pending because the phone was in another app; no authenticated workflow is accepted.

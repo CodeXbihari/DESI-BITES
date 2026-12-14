@@ -39,9 +39,16 @@ if (args.length === 1 && args[0] === '--check') {
   if (environment === 'production') throw new Error('Production execution requires separate release approval.');
   const inherited = Object.fromEntries(Object.entries(process.env).filter(([name]) =>
     /^(PATH|HOME|USER|SHELL|TMPDIR|JAVA_HOME|ANDROID_HOME|ANDROID_SDK_ROOT|LANG|LC_.*|TERM)$/.test(name)));
-  const result = spawnSync(process.execPath, [fileURLToPath(new URL('node_modules/expo/bin/cli', root)),
-    ...(args[0] === '--android-build' ? ['run:android', '--variant', 'stage1', ...args.slice(1)] : ['start', '--clear', ...args])], { cwd: root, stdio: 'inherit', env: {
-      ...inherited, ...selected, ...((args[0] === '--android-build' || demoIndex >= 0) ? { DESII_BUILD_TARGET: 'stage1' } : {}), EXPO_NO_DOTENV: '1', NODE_ENV: 'development',
-    } });
+  const stage1Target = args[0] === '--android-build' || args[0] === '--android-standalone-build' || demoIndex >= 0;
+  const childEnv = { ...inherited, ...selected, ...(stage1Target ? { DESII_BUILD_TARGET: 'stage1' } : {}),
+    EXPO_NO_DOTENV: '1', NODE_ENV: 'development' };
+  const result = args[0] === '--android-standalone-build'
+    ? spawnSync(fileURLToPath(new URL('../android/gradlew', import.meta.url)), [':app:assembleStage1Standalone'], {
+      cwd: fileURLToPath(new URL('../android/', import.meta.url)), stdio: 'inherit', env: childEnv,
+    })
+    : spawnSync(process.execPath, [fileURLToPath(new URL('node_modules/expo/bin/cli', root)),
+      ...(args[0] === '--android-build' ? ['run:android', '--variant', 'stage1', ...args.slice(1)] : ['start', '--clear', ...args])], {
+      cwd: root, stdio: 'inherit', env: childEnv,
+    });
   process.exitCode = result.status ?? 1;
 }

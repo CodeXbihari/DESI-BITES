@@ -161,6 +161,8 @@ export function createSupabaseRoleTransport(uid: string, getUser: () => SessionU
     switch (input.op) {
       case 'access':
         return { uid, role: member.role, displayName: member.displayName ?? getUser()?.displayName ?? '', email: member.email, phoneNumber: getUser()?.phoneNumber ?? null,
+          // Delivery users may read the public shop row, but the zones/settings
+          // RPC is intentionally owner-only. Do not route agent access through it.
           shopLocation: (await repository.shop.get(shopId))?.data.shopLocation };
       case 'orders': {
         const [orders, destinations] = await Promise.all([listOrders(shopId, { limit: 100 }, { partner: uid }), deliveryDestinations()]);

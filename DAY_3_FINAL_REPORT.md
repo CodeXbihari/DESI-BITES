@@ -35,6 +35,18 @@ A verified whole-project completion percentage cannot be calculated: no agreed w
 
 Manual next steps: review closure; establish existing supported staging role access without sharing tokens or credentials; identify hosting/release source and production rollback artifacts; arrange recovery rehearsal; separately authorize/configure Day 5/6 prerequisites. No need to re-authorize a production release before it becomes concrete and eligible; existing authorization remains conditional on all gates.
 
+## December 6 re-verification (supersedes earlier pending-session notes)
+
+See [DAY_3_CONTINUATION_REPORT.md](DAY_3_CONTINUATION_REPORT.md) and `docs/day3-final-verification-2026-12-06.json`. Six synthetic staging sessions are now available and **55 hosted role/RLS checks passed**; the six direct order-insert attempts were denied, role checks remained correct after refresh, and production rejected a staging JWT with HTTP 401. Hosted quote checks passed 6/6 with no order/payment creation. One staging delivery demo allowlist had expired; it was renewed for seven days without changing its role or shop membership.
+
+The fresh natural JWT-expiry test is still running. The connected phone's prior warning could not be reproduced because the phone was on Instagram; its Stage 1 install is a debug-signed, debuggable sideload, so the warning's exact cause remains unknown. Owner/delivery protected-screen acceptance is still blocked on safe user interaction. Current local results: app/backend 297 passed, 0 failed, 3 skipped; Functions 116 passed, 0 failed; lint, both typechecks, staging guard and web export passed. `npm audit` still reports 16 moderate advisories and exits nonzero. Production remains **NO-GO**; Day 4 has not started and is not yet eligible.
+
+## Latest update — December 6, 2026
+
+The updated staging bundle was loaded into `com.desi.app.stage1` on the physical phone. The synthetic owner session reached the protected owner dashboard, which showed “OWNER,” “Server verified,” and zero orders. The staging-only router requires a successful backend owner check. No data was changed. One “Edge Function returned a non-2xx status code” banner appeared once and was dismissed; its source remains unknown. Delivery UI was not tested because the phone switched to Snapchat during account switching.
+
+JWT expiry is not yet accepted: at signed `exp` + 30 seconds, Supabase Auth rejected the token while PostgREST returned HTTP 200 with one own-profile row. A fresh staging-only test is waiting until +120 seconds; this reflects Supabase’s documented warning that servers may be out of sync by tens of seconds, but does not assume that is the cause ([Supabase session guidance](https://supabase.com/docs/guides/auth/sessions)). The +120-second run is pending. Latest local checks: app/backend 299 passed, 0 failed, 3 skipped; Functions 116 passed; lint, app/Functions TypeScript, staging config, web export and Stage 1 build passed. Day 3 remains CONDITIONAL PASS; production NO-GO and Day 4 not eligible.
+
 ## Day 3 continuation — December 5, 2026
 
 This section supersedes prior Day 3 counts where they differ; full detail is in DAY_3_CONTINUATION_REPORT.md. Day 3 remains CONDITIONAL PASS and production remains NO-GO. The expanded hosted run had 53 passed checks and two CLI-dependent checks that could not be refreshed. Quote validation passed 6/6; no actual order or payment was created. Current local suites are 296 app/backend passed, 3 skipped, and 116 Functions passed; lint, app/Functions typechecks, staging guard and Stage 1 Android debug build passed. Staging web export passed to /tmp/desii-day3-staging-web; natural-expiry outcome remains pending.

@@ -29,6 +29,7 @@ import type { SearchMenuItem } from './src/data/searchMenuData';
 import { AdminOwnerExperience } from './src/features/admin/AdminOwnerExperience';
 import { StaffProvider, useStaff } from './src/features/staff/StaffContext';
 import { DeliveryDashboardScreen } from './src/features/staff/DeliveryDashboardScreen';
+import { resolveProtectedAppRoute } from './src/features/staff/roleRouting';
 
 import { HomeScreen } from './src/screens/HomeScreen';
 import { OrdersScreen } from './src/screens/OrdersScreen';
@@ -353,6 +354,7 @@ function AppContent() {
   const [isLoading, setIsLoading] = useState(true);
   const [hasCompletedOnboarding, setHasCompletedOnboarding] = useState(false);
   const [adminUid, setAdminUid] = useState<string | null>(null);
+  const [ownerRoleCheck, setOwnerRoleCheck] = useState<{ uid: string; status: 'pending' | 'owner' | 'not-owner' | 'failed' } | null>(null);
   const [navigationReady, setNavigationReady] = useState(false);
   const [customerNotificationOrderId, setCustomerNotificationOrderId] = useState<string | null>(null);
   const [staffNotificationOrderId, setStaffNotificationOrderId] = useState<string | null>(null);
@@ -371,24 +373,55 @@ function AppContent() {
   }, [customerNotificationOrderId, user?.uid, staff.account?.uid, adminUid, navigationReady]);
 
   useEffect(() => { setAdminUid(null); }, [user?.uid]);
-  // Demo accounts authenticate through Supabase Auth, but the staging owner
-  // workspace is only entered after the existing server-side membership check.
-  // Customers and delivery agents continue through their existing routes.
+  // Demo accounts authenticate through Supabase Auth. Keep the customer route
+  // closed until both delivery membership and owner membership have resolved
+  // for the current UID; otherwise an owner can briefly land in customer UI.
   useEffect(() => {
-    if (process.env.EXPO_PUBLIC_STAGING_DEMO_AUTH !== '1' || !user || staff.account?.uid === user.uid) return;
+    if (process.env.EXPO_PUBLIC_STAGING_DEMO_AUTH !== '1' || !user) {
+      setOwnerRoleCheck(null);
+      return;
+    }
+    if (staff.account?.uid === user.uid) {
+      setOwnerRoleCheck({ uid: user.uid, status: 'not-owner' });
+      return;
+    }
+    let active = true;
+    setOwnerRoleCheck({ uid: user.uid, status: 'pending' });
+    const admin = Platform.OS === 'web'
+      ? import('./src/features/admin/adminBackend.web')
+      : import('./src/features/admin/adminBackend.native');
+    void admin.then(({ createAdminApi }) => createAdminApi(user.uid).access()).then(access => {
+      if (!active) return;
+      if (access.uid !== user.uid || access.role !== 'owner') {
+        setOwnerRoleCheck({ uid: user.uid, status: 'failed' });
+        return;
+      }
+      setOwnerRoleCheck({ uid: user.uid, status: 'owner' });
+      setAdminUid(user.uid);
+    }).catch(error => {
+      if (!active) return;
+      const code = (error as { code?: string })?.code;
+      if (typeof __DEV__ !== 'undefined' && __DEV__ && process.env.EXPO_PUBLIC_STAGING_DEMO_AUTH === '1') {
+        console.warn('[staging-owner-check]', { code: typeof code === 'string' ? code.slice(0, 80) : 'unclassified' });
+      }
+      // A server-side permission denial is a completed negative owner check.
+      // Network, session, and other errors fail closed instead of assuming customer.
+      setOwnerRoleCheck({ uid: user.uid,
+        status: code === 'functions/permission-denied' || code === '42501' ? 'not-owner' : 'failed' });
+    });
+    return () => { active = false; };
+  }, [user?.uid, staff.account?.uid]);
+  useEffect(() => {
+    if (!ownerNotificationOrderId || !user || isMockAuth) return;
     let active = true;
     const admin = Platform.OS === 'web'
       ? import('./src/features/admin/adminBackend.web')
       : import('./src/features/admin/adminBackend.native');
     void admin.then(({ createAdminApi }) => createAdminApi(user.uid).access()).then(access => {
       if (active && access.uid === user.uid && access.role === 'owner') setAdminUid(user.uid);
-    }).catch(() => {
-      // A customer or unassigned account is not eligible for the owner route.
-    });
+      else if (active) setOwnerNotificationOrderId(null);
+    }).catch(() => { if (active) setOwnerNotificationOrderId(null); });
     return () => { active = false; };
-  }, [user?.uid, staff.account?.uid]);
-  useEffect(() => {
-    if (ownerNotificationOrderId && user && !isMockAuth) setAdminUid(user.uid);
   }, [ownerNotificationOrderId, user?.uid, isMockAuth]);
 
   useEffect(() => {
@@ -410,11 +443,44 @@ function AppContent() {
     return <SplashScreen />;
   }
 
-  if (staff.account && user?.uid === staff.account.uid) {
+  const stagingDemo = process.env.EXPO_PUBLIC_STAGING_DEMO_AUTH === '1' && !!user;
+  const ownerCheckCurrent = !!user && ownerRoleCheck?.uid === user.uid;
+  const ownerPending = stagingDemo && (!ownerCheckCurrent || ownerRoleCheck.status === 'pending');
+  const route = resolveProtectedAppRoute({
+    initializing: false,
+    uid: user?.uid ?? null,
+    identityVerified: !!user && !isMockAuth,
+    staffPending: !!user && staff.resolving,
+    staffUid: staff.account?.uid,
+    staffVerified: !!staff.account && staff.account.uid === user?.uid,
+    ownerPending,
+    ownerUid: ownerRoleCheck?.uid,
+    ownerVerified: stagingDemo ? ownerRoleCheck?.status === 'owner' : adminUid === user?.uid,
+    verificationFailed: !!user && (!!staff.error || (stagingDemo && ownerRoleCheck?.status === 'failed')),
+  });
+
+  if (route === 'delivery' && staff.account && user?.uid === staff.account.uid) {
     return <SafeAreaProvider><DeliveryDashboardScreen highlightOrderId={staffNotificationOrderId} onLogout={() => { void logout().catch(error => Alert.alert('Sign out failed', authErrorMessage(error))); }} /></SafeAreaProvider>;
   }
 
-  if (adminUid && user?.uid === adminUid) {
+  if (route === 'verifying') {
+    return <SafeAreaProvider><SafeAreaView style={styles.container}>
+      <StatusBar style="dark" /><View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 }}>
+        <ActivityIndicator color={homeTheme.primary} /><Text style={{ marginTop: 12, color: homeTheme.text }}>Verifying your account access…</Text>
+      </View></SafeAreaView></SafeAreaProvider>;
+  }
+
+  if (route === 'denied' && user) {
+    return <SafeAreaProvider><SafeAreaView style={styles.container}>
+      <StatusBar style="dark" /><View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24, gap: 14 }}>
+        <Text accessibilityRole="alert" style={{ color: homeTheme.text, textAlign: 'center' }}>We couldn’t verify your account access. Please sign out and try again.</Text>
+        <TouchableOpacity accessibilityRole="button" onPress={() => { void logout().catch(error => Alert.alert('Sign out failed', authErrorMessage(error))); }}>
+          <Text style={{ color: homeTheme.primary, fontWeight: '700' }}>Sign out</Text>
+        </TouchableOpacity>
+      </View></SafeAreaView></SafeAreaProvider>;
+  }
+
+  if (route === 'owner' && adminUid && user?.uid === adminUid) {
     return <SafeAreaProvider><AdminOwnerExperience key={adminUid} uid={adminUid} notificationOrderId={ownerNotificationOrderId}
       onNotificationOpened={() => setOwnerNotificationOrderId(null)}
       onExit={() => { setOwnerNotificationOrderId(null); setAdminUid(null); }} /></SafeAreaProvider>;

@@ -1,0 +1,64 @@
+{
+  "project": "wfjsjsmbesykvvbcsqft",
+  "realSmsSent": false,
+  "realOtpVerified": false,
+  "sessionSource": "administrator-created isolated fixtures",
+  "results": [
+    {
+      "name": "anonymous access denied",
+      "passed": true
+    },
+    {
+      "name": "customer profile and address isolation",
+      "passed": true
+    },
+    {
+      "name": "customer order scope",
+      "passed": true
+    },
+    {
+      "name": "otherCustomer order scope",
+      "passed": true
+    },
+    {
+      "name": "owner order scope",
+      "passed": true
+    },
+    {
+      "name": "delivery order scope",
+      "passed": true
+    },
+    {
+      "name": "delivery sees only assigned delivery record",
+      "passed": true
+    },
+    {
+      "name": "owner management is restricted to authorized shop",
+      "passed": true
+    },
+    {
+      "name": "customer metadata cannot grant membership",
+      "passed": true
+    },
+    {
+      "name": "cross-customer writes cannot change data",
+      "passed": true
+    },
+    {
+      "name": "direct order writes denied for all app roles",
+      "passed": true
+    },
+    {
+      "name": "revoked delivery membership loses access with existing token",
+      "passed": true
+    },
+    {
+      "name": "session refresh and logout revoke refresh token",
+      "passed": true
+    },
+    {
+      "name": "isolated fixture cleanup",
+      "passed": true
+    }
+  ]
+}

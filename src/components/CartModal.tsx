@@ -9,17 +9,21 @@ import {
   Image,
   TextInput,
   Dimensions,
+  ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useApp } from '../context/AppContext';
+import { useCustomerOrders } from '../context/CustomerOrdersContext';
 import { colors } from '../theme/colors';
 import { homeTheme } from '../theme/homeTheme';
 
 const { height } = Dimensions.get('window');
 
 export const CartModal: React.FC<{ onCheckout: () => void }> = ({ onCheckout }) => {
+  const { paymentRequired } = useCustomerOrders();
   const {
     cart,
+    cartReady,
     isCartOpen,
     setIsCartOpen,
     updateQuantity,
@@ -79,7 +83,12 @@ export const CartModal: React.FC<{ onCheckout: () => void }> = ({ onCheckout }) 
             </TouchableOpacity>
           </View>
 
-          {cart.length === 0 ? (
+          {!cartReady ? (
+            <View style={styles.emptyContainer}>
+              <ActivityIndicator color={homeTheme.primary} accessibilityLabel="Restoring cart" />
+              <Text style={styles.emptyTitle}>Restoring your cart…</Text>
+            </View>
+          ) : cart.length === 0 ? (
             <View style={styles.emptyContainer}>
               <Ionicons name="basket-outline" size={72} color={homeTheme.muted} />
               <Text style={styles.emptyTitle}>Your cart is empty</Text>
@@ -103,7 +112,7 @@ export const CartModal: React.FC<{ onCheckout: () => void }> = ({ onCheckout }) 
                 <View style={styles.freeDeliveryBanner}>
                   <Ionicons name="bicycle" size={18} color={homeTheme.primary} />
                   <Text style={styles.freeDeliveryText}>
-                    {fulfillment === 'pickup' ? 'Pickup — no delivery fee' : 'No delivery charge is configured for this test order'}
+                    {fulfillment === 'pickup' ? 'Pickup — no delivery fee' : 'Delivery eligibility and charges are confirmed at checkout'}
                   </Text>
                 </View>
 
@@ -131,18 +140,22 @@ export const CartModal: React.FC<{ onCheckout: () => void }> = ({ onCheckout }) 
                       <View style={styles.stepper}>
                         <TouchableOpacity
                           style={styles.stepBtn}
+                          disabled={!cartReady}
                           onPress={() =>
                             updateQuantity(item.product.id, item.quantity - 1)
                           }
+                          accessibilityState={{ disabled: !cartReady }}
                         >
                           <Ionicons name="remove" size={14} color={homeTheme.primary} />
                         </TouchableOpacity>
                         <Text style={styles.stepCount}>{item.quantity}</Text>
                         <TouchableOpacity
                           style={styles.stepBtn}
+                          disabled={!cartReady}
                           onPress={() =>
                             updateQuantity(item.product.id, item.quantity + 1)
                           }
+                          accessibilityState={{ disabled: !cartReady }}
                         >
                           <Ionicons name="add" size={14} color={homeTheme.primary} />
                         </TouchableOpacity>
@@ -152,7 +165,7 @@ export const CartModal: React.FC<{ onCheckout: () => void }> = ({ onCheckout }) 
                 </View>
 
                 {/* Coupon Section */}
-                <View style={styles.sectionCard}>
+                {!paymentRequired && <View style={styles.sectionCard}>
                   <Text style={styles.sectionTitle}>Apply Coupon</Text>
                   {appliedCoupon ? (
                     <View style={styles.appliedCouponRow}>
@@ -202,7 +215,7 @@ export const CartModal: React.FC<{ onCheckout: () => void }> = ({ onCheckout }) 
                       </View>
                     </>
                   )}
-                </View>
+                </View>}
 
                 {/* Bill Breakdown */}
                 <View style={styles.sectionCard}>
@@ -211,7 +224,7 @@ export const CartModal: React.FC<{ onCheckout: () => void }> = ({ onCheckout }) 
                     <Text style={styles.billLabel}>Item Total</Text>
                     <Text style={styles.billValue}>₹{cartSubtotal}</Text>
                   </View>
-                  {appliedDiscount > 0 && (
+                  {!paymentRequired && appliedDiscount > 0 && (
                     <View style={styles.billRow}>
                       <Text style={[styles.billLabel, { color: homeTheme.muted }]}>
                         Coupon Discount
@@ -224,7 +237,7 @@ export const CartModal: React.FC<{ onCheckout: () => void }> = ({ onCheckout }) 
                   <View style={styles.billRow}>
                     <Text style={styles.billLabel}>Delivery Fee</Text>
                     <Text style={styles.billValue}>
-                      {deliveryFee === 0 ? 'FREE' : `₹${deliveryFee}`}
+                      {fulfillment === 'delivery' && paymentRequired ? 'At checkout' : deliveryFee === 0 ? 'FREE' : `₹${deliveryFee}`}
                     </Text>
                   </View>
 
@@ -243,6 +256,8 @@ export const CartModal: React.FC<{ onCheckout: () => void }> = ({ onCheckout }) 
                 </View>
                 <TouchableOpacity
                   style={styles.checkoutBtn}
+                  disabled={!cartReady}
+                  accessibilityState={{ disabled: !cartReady }}
                   activeOpacity={0.8}
                   onPress={handleProceedToCheckout}
                 >

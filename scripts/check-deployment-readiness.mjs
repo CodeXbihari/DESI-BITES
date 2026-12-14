@@ -31,8 +31,11 @@ const privatePublicNames = Object.keys(env).filter(name => name.startsWith('EXPO
   && /(?:SERVICE_ROLE|PRIVATE_KEY|KEY_SECRET|AUTH_KEY|TOKEN_AUTH|DISPATCH_KEY|DIGEST_KEY|SERVICE_ACCOUNT|DB_URL)/.test(name));
 check('no_public_server_secrets', privatePublicNames.length === 0,
   'Remove server credential variables from the public namespace. Values are never printed.');
-check('supabase_release_selector', !/__DEV__\s*&&/.test(read('src/config/supabasePreview.ts')),
-  'The backend selector currently limits Supabase to development.');
+const previewSelector = read('src/config/supabasePreview.ts');
+check('supabase_release_selector', previewSelector.includes("EXPO_PUBLIC_DESII_ENVIRONMENT === 'staging'")
+  && previewSelector.includes("EXPO_PUBLIC_STAGING_DEMO_AUTH === '1'")
+  && previewSelector.includes("EXPO_PUBLIC_DESII_BACKEND !== 'supabase'"),
+  'Allow Supabase preview only for development or explicitly isolated staging demo builds.');
 check('release_gate', !/EXPO_PUBLIC_SUPABASE_AUTH_SCHEMA_READY/.test(read('app.config.js')),
   'Acceptance and separate production approval are required before lifting the release gate.');
 check('supabase_auth_bridge', !read('src/backend/supabase/client.ts').includes('createFirebaseAccessToken'),

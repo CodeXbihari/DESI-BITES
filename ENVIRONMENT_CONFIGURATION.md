@@ -16,3 +16,7 @@ Verified staging target: wfjsjsmbesykvvbcsqft. Production: cxqulxxpaorglpwowaoq.
 Frontend receives only intended public project URL/publishable configuration; service-role/provider/signing credentials belong exclusively in secure server configuration. Public configuration does not prove a valid user session. Earlier auth/env changes in the dirty workspace are not promoted. Do not substitute production keys to resolve staging errors.
 
 Provider gates: Day 5 requires independently configured staging Razorpay test-mode and FCM dispatcher/Cron with receipt evidence; Day 6 requires MSG91 verified email sender/domain/DNS/template/channel configuration and secure identity mapping. Existing secrets' correctness/permissions are not certified in this batch. EAS project linkage, production signer and known hosted source revision remain missing release evidence.
+
+## Day 5 environment verification — 7 December 2026
+
+`.env.staging` has only public Supabase client/environment configuration and deployment selectors. `.env.production` is absent locally. Staging Razorpay server variables are not configured in the staging project. Stage 1 Google Services config is a placeholder project; the production config is `desi-bytes-dbc89` and must not be used for staging sends. Server keys/FCM account material belong in staging Edge Function secrets, not Expo `EXPO_PUBLIC_*` values.

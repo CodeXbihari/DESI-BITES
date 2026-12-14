@@ -117,6 +117,7 @@ export interface ShopMembership {
   grantedBy: string;
   grantedAt: Instant;
   displayName?: string;
+  email?: string;
   phoneNumber?: string;
 }
 export type ProfileInput = Pick<CustomerProfile, 'displayName' | 'defaultAddressId'>;

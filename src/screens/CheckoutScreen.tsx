@@ -40,11 +40,12 @@ interface CheckoutScreenProps {
 
 export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfirmed }) => {
   const {
-    cart, updateQuantity, cartSubtotal: subtotal, deliveryFee,
+    cart, cartReady: cartReadyValue = true, updateQuantity, cartSubtotal: subtotal, deliveryFee,
     appliedDiscount: discount, appliedCoupon, applyCoupon, removeCoupon,
     finalTotal: grandTotal, fulfillment, setFulfillment,
     deliveryAddressDraft, cartVersion, cartInstance,
   } = useApp();
+  const cartReady = cartReadyValue !== false;
   const account = useCustomerAccount();
   const { deliveryEnabled, deliveryRadiusMeters, shopId } = useCustomerMenu();
   const orders = useCustomerOrders();
@@ -79,12 +80,12 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
     cart: { uid: account.uid ?? '', version: cartVersion, instance: cartInstance } };
   useEffect(() => { orders.updateDraft(draft); }, [draft.key, orders.updateDraft]);
   useEffect(() => { if (orders.success && seenSuccess.current !== orders.success.id) { seenSuccess.current = orders.success.id; onConfirmed?.(orders.success.id); } }, [orders.success, onConfirmed]);
-  const ready = orders.enabled && !orders.restoring && !['quoting', 'confirming', 'uncertain'].includes(orders.phase)
+  const ready = cartReady && orders.enabled && !orders.restoring && !['quoting', 'confirming', 'uncertain'].includes(orders.phase)
     && canReviewCheckout(cart, fulfillment, deliveryAddressDraft) && (fulfillment === 'pickup'
       || (deliveryEnabled !== false && hasValidDeliveryAddress(account) && (!deliveryRadiusMeters || destination !== null)));
   const items = cart.map(({ product, quantity }) => ({ ...product, quantity }));
   const recoveredQuote = orders.phase === 'uncertain' && (orders.paymentRequired || cashOnDelivery || orders.attempt?.draft.paymentMethod === 'cash_on_delivery') ? orders.attempt?.quote : undefined;
-  const canContinue = (cashOnDelivery ? ready && orders.phase !== 'uncertain' : ready || Boolean(recoveredQuote)) && !paymentBusy;
+  const canContinue = cartReady && (cashOnDelivery ? ready && orders.phase !== 'uncertain' : ready || Boolean(recoveredQuote)) && !paymentBusy;
   async function continueToPayment() {
     if (!canContinue) return;
     const attempt = orders.phase === 'review' && orders.attempt?.draft.key === draft.key ? orders.attempt : undefined;

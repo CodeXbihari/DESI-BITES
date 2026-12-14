@@ -1,33 +1,20 @@
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { id } from '../validation.ts';
-import { createFirebaseAccessToken, type FirebaseTokenUser } from './firebaseSession.ts';
-import { isSparkAuthPreviewEnabled } from '../../config/supabasePreview.ts';
+import { supabaseAuthRuntime } from '../../services/supabaseAuthRuntime';
+import type { BackendTokenUser } from './sessionUser';
 
-export { isSupabasePreviewEnabled } from '../../config/supabasePreview.ts';
+export function isSupabasePreviewEnabled(): boolean { return true; }
+export function isSparkAuthPreviewEnabled(): boolean { return false; }
 
-let orderSubscriptionId = 0;
-
-export function createSupabaseSession(uid: string, currentUser: () => FirebaseTokenUser | null) {
-  const endpoint = process.env.EXPO_PUBLIC_SUPABASE_URL;
-  const key = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-  if (!endpoint || !key?.startsWith('sb_publishable_') || new URL(endpoint).origin !== endpoint
-    || !/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(endpoint)) {
-    throw new Error('Supabase URL and publishable key are required.');
-  }
-  const accessToken = createFirebaseAccessToken(uid, currentUser, isSparkAuthPreviewEnabled()
-    ? async token => { const { provisionSparkRole } = await import('../../services/sparkRole'); await provisionSparkRole(token); }
-    : undefined);
-  const client = createClient(endpoint, key, { accessToken });
-  return { client, accessToken };
+export function createSupabaseSession(uid: string, currentUser: () => BackendTokenUser | null) {
+  const { client, adapter } = supabaseAuthRuntime();
+  if (currentUser()?.uid !== uid || adapter.currentUser()?.uid !== uid) throw new Error('Supabase sign-in changed.');
+  return { client, accessToken: () => adapter.accessToken(uid) };
 }
 
-export function subscribeToShopOrders(
-  client: SupabaseClient,
-  shopId: string,
-  refresh: () => void,
-  failed: (error: Error) => void,
-  mode: 'orders' | 'tracking' = 'orders',
-) {
+let orderSubscriptionId = 0;
+export function subscribeToShopOrders(client: SupabaseClient, shopId: string, refresh: () => void,
+  failed: (error: Error) => void, mode: 'orders' | 'tracking' = 'orders') {
   const filter = `shop_id=eq.${id(shopId)}`;
   let closed = false;
   const onChange = (event: { new: Record<string, unknown> }) => {
@@ -43,8 +30,6 @@ export function subscribeToShopOrders(
       if (status === 'SUBSCRIBED') refresh();
       if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') failed(error ?? new Error('Realtime connection interrupted.'));
     });
-  }).catch(error => {
-    if (!closed) failed(error instanceof Error ? error : new Error('Realtime authorization failed.'));
-  });
+  }).catch(error => { if (!closed) failed(error instanceof Error ? error : new Error('Realtime authorization failed.')); });
   return () => { closed = true; void client.removeChannel(channel); };
 }

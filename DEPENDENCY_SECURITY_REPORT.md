@@ -1,6 +1,6 @@
 # Day 3 dependency security report
 
-Baseline: 41 affected package entries, 26 high and 1 critical. After targeted patches: **18 entries: 17 moderate, 1 high (tar), 0 critical**. These are dependency/advisory entries, not independent demonstrated exploits. Production remains NO-GO while the remaining archive/build risk and other gates are unresolved.
+History: the initial audit found 41 affected entries (26 high and 1 critical); after the first targeted patches, 18 remained (17 moderate and 1 high). The current December 6 audit is **16 moderate, 0 high, 0 critical**. These are package/advisory entries, not independent demonstrated exploits. Production remains NO-GO while the remaining dependency and release gates are unresolved.
 
 ## Changes and compatibility
 
@@ -93,3 +93,43 @@ Terser updated 5.51.2 → 5.51.4 within v5, resolving its moderate entry. Three 
 The 16 remaining entries are not 16 independent vulnerabilities; many propagate from glob/minimatch, uuid or OpenTelemetry. They remain recorded and require upstream-compatible remedies or an explicit evidence-based release risk decision. Build tools can process untrusted archives/patterns and run with developer privileges; they are not automatically harmless because they are outside application business logic. Restrict build inputs to trusted locked dependencies and keep dev servers off public networks. No material risk is accepted merely by this report. Production eligibility also remains blocked by authenticated acceptance, provenance and recovery gaps.
 
 Evidence: docs/day3-final-dependency-evidence.json. Primary tar advisory: https://github.com/advisories/GHSA-7c32-79xj-j3jp. Exact package changes are in package-lock.json. Full new archive compatibility test is tests/archiveCompatibility.test.mjs.
+
+## Final audit and reachability update — December 6, 2026
+
+Fresh read-only `npm audit --json` on the current lockfile reported **16 total moderate package findings; 0 high, 0 critical, 0 low**. The package nodes are: `@expo/fingerprint`, `@google-cloud/pubsub`, `@opentelemetry/core`, `archiver`, `archiver-utils`, `exegesis`, `expo`, `firebase-tools`, `gaxios`, `gcp-metadata`, `glob`, `google-gax`, `minimatch`, `rimraf`, `uuid`, and `zip-stream`.
+
+`npm explain` places the Google/Firebase CLI, archive, glob/minimatch, UUID, gaxios, and OpenTelemetry paths under developer/build tooling (`firebase-tools` and its transitive graph). The Expo/fingerprint entries are in the Expo SDK/development tool graph; that path is installed in the project, but vulnerable-code reachability from the shipped app bundle has not been proved. None of these results proves “safe” or “not exploitable”; archive and pattern-processing build inputs still need trusted-source controls. The archive regression test passed in the full suite. No dependency change or force update was performed during this final verification.
+
+
+## Day 4 refresh status — December 6, 2026 (IST)
+
+A live `npm audit` refresh could not connect to `registry.npmjs.org` (`ENOTFOUND`). Offline mode returned no advisory dataset and is not evidence of zero vulnerabilities. Retain the last available advisory inventory: 16 moderate, 0 high, 0 critical; count not freshly verified. Do not force-upgrade packages. Retry audit when registry DNS/network is available and assess reachability for every moderate entry.
+
+## Day 4 continuation — December 7, 2026
+
+`npm audit --json` was retried; the registry lookup failed with `getaddrinfo ENOTFOUND registry.npmjs.org`. No fresh advisory data was returned and no dependency was changed. The last available report remains **16 moderate, 0 high, 0 critical**. Do not treat this as a current registry-backed audit. No force update was run. Re-run when registry access is restored and assess whether advisories are reachable in shipped runtime versus development/build tooling.
+
+## Audit freshness update — 7 December 2026 (IST)
+
+A fresh `npm audit` could not complete: registry DNS could resolve in direct host diagnostics, but TLS to `registry.npmjs.org` reset the connection. No dependency changes were made. The last retained advisory snapshot is **16 moderate, 0 high, 0 critical** and is stale; do not treat it as a current audit. All local app/backend and Functions tests, lint, and TypeScript checks passed after the notification isolation change. The staging dispatcher now defaults deny unless environment, Supabase project, Firebase project, synthetic recipient UIDs and device-token hashes agree; seven targeted isolation tests pass. Deno is unavailable locally, so full Deno runtime compilation was not verified. No staging function deployment occurred.
+
+## Fresh audit — 7 December 2026
+
+`npm audit` now completes: **16 moderate, 0 high, 0 critical**. `npm audit --omit=dev`: **3 moderate, 0 high, 0 critical**. Most findings are in the `firebase-tools` development CLI dependency tree; the remaining counted production dependencies are the Expo/fingerprint/minimatch tooling chain. Expo 58.1.1 and @expo/fingerprint 0.22.0 are the latest registry versions observed; applicable minimatch/glob patched releases are not available within currently required major ranges. The Firebase CLI latest queried version is 15.38.1, but its dependency ranges include affected majors and a safe fix was not demonstrated. No overrides/force updates were made. Moderate advisories remain open pending reachability review and compatible upstream fixes.
+
+## Day 5 payment security follow-up — 7 December 2026
+
+The updated Razorpay Edge Function was deployed only to staging as v2. It requires a `rzp_test_` key ID before provider actions, verifies app sessions through the staging PostgREST identity RPC, validates payment state server-side, and checks exact raw-body webhook HMAC. Hosted probes rejected unauthenticated requests (401), unauthorized Origin (403), and bad HMAC (401); a signed unsupported no-op event returned 200. No payment-provider API request was made. Previously exposed test credentials are not confirmed rotated, and no live credentials were inspected or used. No new dependency was added. The new recovery helper's 5 tests pass; app/backend 342 passed (3 skipped), Functions 116 passed, ESLint and both TypeScript checks passed. Production remains NO-GO.
+# Audit refresh — 9 December 2026
+
+`npm audit --omit=dev --audit-level=high` could not reach `registry.npmjs.org` (`ENOTFOUND`). No dependency change was made. The latest successful audit remains the earlier snapshot of 16 moderate, 0 high and 0 critical; it is not current evidence for today. Keep dependency risk open until a fresh registry-backed audit and reachability review can run.
+
+Retry — 9 December 2026: `npm ping` and `npm audit` again fail resolving `registry.npmjs.org`. No fresh advisory data or package change resulted; historical counts remain stale.
+
+## Retry — 9 December 2026
+
+The audit command was retried and again failed resolving `registry.npmjs.org`; no fresh advisory data was obtained and no dependency was changed. Retain the historical count as stale and keep the security audit open.
+
+## Final blocker follow-up — 9 December 2026
+
+A fresh registry-backed audit remains unavailable: workstation DNS resolution to `registry.npmjs.org` failed (`ENOTFOUND`). No advisory refresh or dependency modification was performed. The earlier moderate/high/critical snapshot remains stale and must not be treated as current.

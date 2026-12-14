@@ -127,3 +127,142 @@ Detailed evidence: DAY_3_CONTINUATION_REPORT.md.
 - B19 provenance/promotion: deployed source SHAs unknown; no production promotion is eligible.
 
 Day 3 verdict CONDITIONAL PASS; production NO-GO.
+
+## Day 3 final re-verification — December 6, 2026
+
+Supersedes the prior note that no authenticated staging sessions existed. Current evidence: `docs/day3-final-verification-2026-12-06.json`.
+
+| Issue | Updated status |
+|---|---|
+| Six demo staging identities / role isolation | 55 hosted checks passed, 0 failed; all six direct order inserts denied; production rejects staging JWT (401). One expired synthetic agent allowlist was renewed seven days without role/shop changes. |
+| Natural JWT expiry/refresh | OPEN: genuine token test is waiting for signed expiry; Auth endpoint rejection and post-refresh profile access remain unverified until it completes. |
+| Android warning and protected staff UI | OPEN: debug-signed/debuggable Stage 1 APK and ADB verification are evidenced, but warning was not visible; exact cause and owner/delivery UI are not accepted. Do not bypass the warning. |
+| Schema and seed | VERIFIED: staging 41 application tables, RLS 14/14, 8 synthetic menu rows; quote checks 6/6; 0 orders/payments/refunds/notifications. `desi-bites-staging` remains closed. |
+| COD migration | EXCLUDED and pending on both projects; untouched and unapplied. |
+| Dependency audit | OPEN: 0 critical, 0 high, 16 moderate. No force updates. |
+| Backups and source provenance | OPEN: CLI lists no physical backups, PITR disabled, restore untested; historical staging/production Git revisions unknown. |
+| Payments and notifications | OPEN for Day 5; staging Razorpay/dispatcher functions absent; no transaction or push receipt was tested. |
+
+**Day 3 remains CONDITIONAL PASS while the natural expiry check and device acceptance are pending. Production remains NO-GO. Day 4 has not begun and is not eligible yet.**
+
+## December 6 final device/expiry update
+
+| Issue | Latest evidence | Status |
+|---|---|---|
+| Stage 1 owner route | Updated staging bundle opened owner dashboard on physical device only after server returned matching UID + owner role; zero-order dashboard rendered. | Verified for owner UI. |
+| Delivery route | Phone switched to Snapchat during account switch; no delivery session/screen acceptance. | OPEN; needs user-controlled Stage 1 return. |
+| Owner Edge Function banner | One “Edge Function returned a non-2xx status code” banner appeared and was dismissed; request source not established. | OPEN; investigate before Day 4 closure. |
+| Natural JWT expiry | At exp + 30 s, Auth rejected token but PostgREST returned HTTP 200 with one own-profile row. A new genuine staging session will be checked at exp + 120 s. | OPEN; confirming probe pending. |
+| Android security warning | Stage 1 opened and no warning appeared in this run; original warning wording/root cause remains unconfirmed. | OPEN for exact prior warning. |
+
+The latest automated result is 299 app/backend passed, 0 failed, 3 skipped; 116 Functions tests passed. Day 3 remains CONDITIONAL PASS; production NO-GO; Day 4 is not eligible.
+
+## December 6 final re-verification
+
+| Issue | Evidence | Current status |
+|---|---|---|
+| JWT expiry grace | Original signed staging JWT was accepted by PostgREST at exp + 30.208 s (HTTP 200; one own profile row), then denied at exp + 120.249 s (HTTP 401; no rows). Auth rejected the expired token with HTTP 403. Explicit refresh succeeded; the new token read the owner’s own profile (HTTP 200). Supabase documents possible clock drift of tens of seconds but does not state an exact verifier grace. | No access after +120 s observed. Exact +30 s tolerance remains unexplained; preserve as a reviewed release limitation and do not weaken auth/RLS. |
+| Delivery screen on Android | Physical Stage 1 owner screen rendered, then an unexpected Truecaller call overlay covered the app. Emulator foreground was Expo Go. No delivery login/dashboard taps were made. | OPEN; rerun only when Stage 1 is foregrounded without overlays. |
+| Owner payment banner | Staging Edge invocation log recorded `/functions/v1/desii-razorpay` HTTP 404 (26 ms) at `2026-12-05T20:26:13.335Z`. A genuine synthetic owner’s read-only `ownerPaymentLedger` call reproduced HTTP 404 at `2026-12-06T09:43:42.154Z`. Staging has no `desii-razorpay` function deployment. | Generic error now maps to an explicit “service not deployed” message; regression tests added. Payment ledger/reconciliation/refunds remain unavailable in staging until Day 5 setup. |
+| Dependency advisories | Fresh `npm audit`: 16 moderate; 0 high, 0 critical. Findings are chiefly transitive Expo and developer/CLI dependency chains; shipped-bundle reachability is not proven. | OPEN for compatible upstream fixes or documented risk decision; no force updates. |
+| Backup and recovery | `supabase backups list` returned zero physical backups for staging and production; PITR is disabled on both. No restore was performed. | P0 release blocker; enable eligible recovery coverage and rehearse only into an isolated project. |
+| Deployed source provenance | Current function versions/digests and migration inventories were retrieved, but Supabase metadata does not map them to a Git SHA. Historical staging/production commits remain unknown. | OPEN; do not promote until artifact/source provenance is recorded. |
+
+After the targeted error-message tests and full verification, results are 302 app/backend passed, 0 failed, 3 skipped; 116 Functions passed; ESLint, app/Functions TypeScript, staging guard, staging web export and Stage 1 Android build passed. Day 3 remains CONDITIONAL PASS; Day 4 is NOT ELIGIBLE; production is NO-GO.
+
+
+## Day 4 continuation — December 6, 2026 (IST)
+
+- Routing race: current resolver remains fail-closed; dedicated routing tests and the complete 329-test root suite pass (326 pass, 0 fail, 3 skip). Protected owner/delivery dashboards were rendered on Stage 1 emulator with server-verified role labels.
+- Native menu blank state: confirmed authorization-row/full-contact contract mismatch and absent curated item IDs for staging. Public membership validation and fetched-row fallback are implemented in the current dirty worktree; phone Stage 1 Home now renders fetched synthetic items.
+- Owner payment non-2xx: staging `desii-razorpay` HTTP 404 because the function is absent. The client displays an explicit unavailable-service error with regression coverage. Payment/refund/reconcile remains OPEN for Day 5.
+- Still OPEN: persisted order/history, kitchen changes, agent assignment/status, tracking, payment and notification delivery; physical logout acceptance; 16 moderate advisories (latest audit refresh blocked by DNS); no recoverable backup/PITR; unknown deployed Git SHAs.
+- Verification: hosted staging quote checks 6/6, zero order/payment writes; existing hosted role/RLS record 55/55. See `DAY_4_IMPLEMENTATION_REPORT.md`.
+
+## Day 4 continuation update — December 7, 2026
+
+| ID | Priority | Current evidence | Status / next action |
+|---|---|---|---|
+| B05 | P0 | Stage 1 app could not resolve staging Supabase DNS; CLI function/secret inventory returned TransportError. No payment or order attempted. | OPEN: restore staging connectivity, verify function and sandbox secrets, then perform authorized sandbox-only tests. |
+| B08 | P1 | Dispatcher source reads a global queue and targets Firebase project `desi-bytes-dbc89`; no synthetic-only UID/device filter found. | OPEN / deployment unsafe for staging test scope until isolation is implemented and verified. No push sent. |
+| B15 | P0 | No backup/PITR evidence; no isolated restore. | OPEN: prepare and run isolated staging restore drill only. |
+| B19 | P1 | Historical staging/production deployed source SHAs remain unknown. | OPEN: collect provider deployment records; future manifests require clean reviewed tree. |
+| B20 | P0/P1 security | Fresh `npm audit` failed with `ENOTFOUND`; latest available snapshot remains 16 moderate, 0 high, 0 critical. | OPEN: retry when npm registry is reachable; do not force upgrade. |
+| B21 | P0 | Android cart/checkout acceptance blocked by staging host DNS failure; no complete order lifecycle. | OPEN: restore emulator DNS, verify cart relaunch, then authorized non-order quote and role workflows. |
+
+The cart persistence source gap is implemented and covered by four passing tests, but device acceptance remains open. No prior issue is closed by these updates.
+
+## Verification update — 7 December 2026 (IST)
+
+- **Open — Android relaunch target ambiguity:** after force-stopping Stage 1 without clearing data, the deep link opened Android's “Open with” chooser for two similarly named Desi Bites apps. The operator stopped; do not select until the correct Stage 1 package/handler is identified. Cart persistence across restart remains unverified.
+- **Open — staging payment:** no active `desii-razorpay` function or required Razorpay staging secrets; no test payment run.
+- **Open — staging notifications:** the local dispatcher now fails closed with staging Firebase/project and synthetic user/device allowlists, but staging Firebase project credentials and restriction secrets are absent; no deploy/send.
+- **Open — registry/security refresh:** npm registry TLS reset prevented a fresh audit; 16 moderate / 0 high / 0 critical is the last snapshot, not current evidence.
+- **Open — production recovery/provenance:** backup/PITR evidence and historical deployed Git SHA remain unavailable; no restore or production operation occurred.
+
+Latest app/backend tests: 337 passed, 0 failed, 3 skipped; Functions: 116 passed, 0 failed.
+
+## Day 5 verified blockers — 7 December 2026
+
+- P0: Staging `desii-razorpay` and payment secrets are absent; no sandbox payment, webhook, refund or reconciliation has been tested.
+- P0: No approved hosted order creation/lifecycle test has run. COD remains excluded/unapplied.
+- P1: Staging notification readiness has no cron/http extensions, dispatcher key, device tokens, queued events or active worker. Dedicated staging Firebase app/service account are missing.
+- P1: Stage 1 Android chooser between two Desi Bites app handlers prevents verifying cart restoration after restart.
+- P1: Fresh audit reports 16 moderate advisories, 0 high, 0 critical (3 moderate with `--omit=dev`). No safe compatible targeted fix was established.
+- P1: Backup/PITR and isolated restore remain unverified; historical deployed revision provenance unknown.
+
+Fresh staging Auth health is HTTP 200; prior DNS failure is no longer reproduced from the host. See `DAY_5_BLOCKER_REGISTER.md`.
+# Day 5 continuation findings — 8 December 2026 (IST)
+
+- **P0 / Open — Stage 1 native startup crash:** standalone APK closes at launch. Native crash log identifies SIGSEGV during Fabric registration of `RNSFormSheetHostProps` from `react-native-screens`. Tried 4.31.0; same crash. Restored 4.30.1. This blocks all Android workflow checks. Next: reproduce against a minimal SDK 58 app with the exact dependency lock and file a focused compatibility fix after isolating RN/screens codegen.
+- **P0 / Open — Razorpay Test Mode webhook and full lifecycle:** no dashboard configuration/delivery evidence; no captured sandbox payment, app order, refund, restaurant or delivery lifecycle.
+- **P0 / Open — Owner membership UI discrepancy:** prior hosted membership RLS check passed, but owner Android UI error was not retested due startup crash. Keep backend RLS enabled; compare client request headers/session only after app launches.
+- Metro warning diagnosis: the Stage 1 development client attempted to fetch the runtime from local HTTP (`127.0.0.1:8091`); ADB reverse existed. The standalone bundle avoids Metro but its native crash prevents launch. Do not bypass TLS warnings.
+
+## Day 5 follow-up — authoritative status, 8 December 2026 (IST)
+
+- **Resolved in staging — standalone native crash:** standalone native dependencies now follow the release fallback to match `RelWithDebInfo`; latest APK opens on emulator without observed SIGSEGV.
+- **Resolved in staging — customer order mapper:** absent `orders.payment_method` caused paid orders to fail client validation because COD is excluded. Mapper now omits the optional method only when the column is absent; explicit invalid values still fail. Regression tests added.
+- **Verified — owner protected route:** current owner sign-in displays server-verified access and loads order data. The previous membership error did not reproduce; its historical cause remains unknown.
+- **Open P0 — pickup/final delivery:** agent sees the assigned paid order and accepts it. Pickup/out-for-delivery/delivered remain unverified.
+- **Open P0 — Razorpay webhook:** sanitized staging request logs show malformed URL with an encoded `Copy webhook URL` suffix and 401 responses; correct dashboard endpoint and verify signed delivery.
+- **Open P0 — payment cases:** Test Mode success/order persistence verified; failed/cancelled/duplicate/refund and reconciliation paths are not. No real funds involved.
+
+## Final verification continuation — 8 December 2026 (IST)
+
+- **Webhook saved URL — RESOLVED in Test Mode configuration:** dashboard now displays exact staging URL and expected event list; no edit required. The earlier “Copy webhook URL” suffix report is not reflected in the current URL field.
+- **Webhook URL 401 — RESOLVED (URL); signed delivery OPEN P0:** prior malformed path with encoded copy-button suffix failed the exact `/webhook` route match and fell through to Bearer-protected app auth, producing 401. Current Test Mode URL is exact. Invalid HMAC at the correct route also returns expected 401. Valid Razorpay event/replay and signing-secret match remain unverified.
+- **Payment exception coverage — OPEN P0:** no new failed/cancelled/refund/reconciliation/retry scenario ran. Existing successful ₹200 flow remains prior evidence.
+- **Realtime/GPS/FCM — OPEN P1:** automated contract tests pass, but hosted concurrent Realtime, device GPS/map, and push delivery remain unverified.
+- **Android crash — RESOLVED for emulator process launch:** new staging standalone build installs and stays foreground/alive without observed fatal log; UI acceptance and physical device remain unverified.
+# Day 5 blocker update — 2026-12-08
+
+- **Open / release blocker:** genuine signed Razorpay webhook replay and resulting staging database mutation have not been demonstrated. Browser automation host was unavailable; function secret values cannot be read back. No claim that configured Razorpay secret matches the Test Mode dashboard secret.
+- **Open:** no authenticated provider checkout/reliability/refund test; `DESII_WEB_ORIGIN` absent.
+- **Open:** physical-device test unavailable; only emulator attached. Existing ₹200 cart left untouched.
+- **No fix required from evidence gathered:** staging function remains active v2; local signature/order lookup tests pass 6/6. Do not treat these unit tests as hosted integration coverage.
+# 9 December release-gate findings
+
+- **P0 open — webhook acceptance/replay:** Test Mode configuration is correct, but no valid event delivery was observed. The staging event table is empty; secret equality and duplicate processing are unverified.
+- **P0 open — payment reliability:** no new failure/cancel/refund/reconciliation tests; do not use the existing ₹200 payment again.
+- **P1 open — browser checkout:** staging origin missing.
+- **P1 open — Android acceptance:** current USB target unauthorized; build success is not device acceptance.
+- **Audit caveat:** latest `npm audit` failed at registry DNS (`ENOTFOUND`). Prior 16 moderate, 0 high/critical is not a fresh audit.
+- No application code fix was warranted by the checks completed. No hosted write or deployment occurred.
+
+9 Dec recheck: ADB device inventory confirms `unauthorized`; exact staging origin is still not established; browser-control and staging API DNS/transport are unavailable in this run. npm audit cannot refresh because registry DNS fails. Automated tests/builds passed; no defect was changed or hidden.
+
+Worktree risk note: `.supabase-cutover/` is an untracked 4,737-file snapshot excluding its nested `node_modules`, with an ignored `.env` and Firebase client configs. A key-name scan found no server-secret assignments in that `.env`; no dedicated secret scanner/history scan was available. Keep it excluded from release candidates. Day 6 auth sources and a production auth SQL draft remain unexecuted.
+
+### Final blocker follow-up — 9 December 2026
+
+- **Open — staging demo Auth:** user reports sign-in failed. Root cause for poor diagnostics confirmed in `src/staging/demoLoginEntry.tsx`: every Supabase Auth error was converted to the same generic text. Added fixed, non-sensitive error categories and regression tests (3 passed). The actual provider error is unknown because workstation DNS fails before HTTP; do not infer that the password is definitely wrong.
+- **Open — Android role acceptance:** device is now ADB-authorized and staging picker was previously shown, but the current foreground app is WhatsApp. No more device interactions until the user returns the phone to Stage 1. Latest error-mapper change is not on installed APK.
+- **Open — payment/webhook:** read-only Test Mode config and URL/events confirmed; no signed delivery, ledger write, idempotency, payment or refund evidence. Local fixture tests are not hosted verification.
+- Production remains NO-GO; no staging/production traffic changes.
+
+The diagnostic UI change is included in a successful staging APK build, but not installed. Full app suite 354/0/3, lint and typecheck pass. Do not close the underlying staging sign-in issue until a new authenticated attempt returns a classified cause.
+
+### Staging demo auth follow-up — 9 December 2026
+
+The prior generic message is fixed in the latest installed APK. ADB-authorized Stage 1 app was reinstalled in place with data preserved. Android secure-browser health check reached Supabase Auth and received its expected missing-apikey JSON; app bundle contains matching staging URL and publishable key. Network DNS/TLS and absent client key are ruled out. The actual sign-in cause remains open until one attempt on this APK yields the new safe category; do not assume invalid password or reset credentials.

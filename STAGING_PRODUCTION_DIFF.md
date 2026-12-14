@@ -85,3 +85,42 @@ Latest aggregate evidence is in DAY_3_CONTINUATION_REPORT.md. Staging has 41 app
 The current three staging-only versions are 20261204000100, 20261205000300, and 20261205000400. The older docs/day3-hosted-comparison.json snapshot predates the last entry; use docs/day3-continuation-database-comparison.json for the latest aggregate. No migration batch was applied during this continuation.
 
 Only synthetic staging qa3-restaurant was enabled for controlled quote testing, with the user-provided coordinates, 3 km radius, ₹200 minimum and free delivery. The separate staging shop remains disabled; production was not changed. Six hosted quote checks passed without creating orders or payments. Historical deployed frontend and Function Git revisions remain unknown. No production promotion is eligible.
+
+## December 6 deployed metadata refresh
+
+| Surface | Staging (`wfjsjsmbesykvvbcsqft`) | Production (`cxqulxxpaorglpwowaoq`) |
+|---|---|---|
+| Recorded migrations | 22; staging-only `20261204000100`, `20261205000300`, `20261205000400` | 19; the three staging-only migrations are absent |
+| Functions | `desii-send-sms` v5 (digest `ab35c46dee67…`); `desii-widget-auth` v9 (`c1f25c09d1db…`); Razorpay is not deployed | `desii-notification-dispatch` v7 (`b11eb502fbb6…`); `desii-firebase-auth` v8 (`ff290e340a96…`); `desii-razorpay` v7 (`8db0bbd8cf69…`) |
+| Physical backup list | 0 available | 0 available |
+| PITR | Disabled in the recorded project backup configuration | Disabled in the recorded project backup configuration |
+
+Supabase’s current function metadata provides deployment version and an `ezbr_sha256` build digest, but no Git commit field; neither deployed Git SHA can be verified or matched to this workspace. The Expo app configuration has no EAS project ID, update URL/channel, or runtime version, so a deployed frontend artifact revision cannot be tied to a Git source revision either. Staging and production remain separate projects. COD version `20261202000500` remains local-only/unapplied in both projects and was not inspected, changed or executed. No production changes or deployment occurred.
+
+
+## Day 4 continuation — December 6, 2026 (IST)
+
+No production request, write, deploy or credential change occurred in this continuation. Staging-only demo/non-demo web exports and a local Stage 1 debug APK were produced; no hosted staging function deployment was made. Historical deployed frontend/function Git SHAs remain unknown, so staging-to-production source equivalence and promotion eligibility remain unproven. Staging payment function is absent; production status is unchanged.
+
+## Day 4 continuation — December 7, 2026
+
+No staging deployment or production operation occurred. Staging-only Supabase function/secret inventory could not complete (`TransportError`), and emulator requests could not resolve the staging hostname. No new component or migration is eligible for promotion. Historical deployed source revisions remain unknown; do not infer revisions from local Git HEAD or function versions. Production remains untouched and NO-GO.
+
+## Deployment/inventory update — 7 December 2026 (IST)
+
+Read-only staging Supabase inventory shows active functions `desii-widget-auth` v9 and `desii-send-sms` v5; no staging `desii-razorpay` or notification dispatcher. Required staging Razorpay and FCM isolation secrets are absent (only names checked, no values read). Production was not contacted or changed. No source SHA provenance was available for deployed functions. The local staging notification isolation change is checkpointed at `05cf38c` and has not been deployed. COD migration remains local-only/unapplied per prior migration inventory. Current production equivalence is not established; no promotion is approved.
+
+## Day 5 inventory — 7 December 2026
+
+Staging Supabase inventory confirms only `desii-widget-auth` v9 and `desii-send-sms` v5 active; payment and notification dispatcher absent. No production inventory or endpoint was accessed in this continuation. Read-only staging migration ledger leaves COD 20261202000500 local-only/unapplied. Host Auth health passed. No source revision matching deployed function versions is known; `05cf38c` is local notification-isolation source and not deployed.
+# Release-gate refresh — 9 December 2026
+
+No source, schema, function or traffic was deployed to production. Read-only Supabase CLI operations explicitly targeted staging `wfjsjsmbesykvvbcsqft`; the Razorpay dashboard was in Test Mode. The 183-entry worktree remains uncommitted, and deployed source provenance is still not newly established. Production stays **NO-GO**.
+
+9 Dec follow-up: current Supabase CLI inventory failed with `TransportError` and direct staging DNS failed. Deployed source/provenance was not refreshed; no environment or database changed.
+
+9 Dec verification recheck: current Supabase CLI inventory returned `TransportError`, and direct staging DNS resolution failed. Thus this session did not refresh deployed staging function inventory or production comparison. No deployment or data change occurred; provenance uncertainty remains.
+
+## Final blocker follow-up — 9 December 2026
+
+No staging or production deployment was performed. Local changes include staging demo error classification and tests, but no revised APK or hosted function/schema rollout. Current source provenance for hosted environments remains unknown. The Day 5 review identified demo-auth UI bundled through a shared application entrypoint as a production release concern; this requires a separately reviewed environment-specific entrypoint before any production release. Production remains NO-GO.

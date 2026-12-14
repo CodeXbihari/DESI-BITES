@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { homeTheme as theme } from '../theme/homeTheme';
 import type { Order } from '../types';
-import { configuredCafeCoordinates, googleMapsDirectionsUrl } from '../features/maps/coordinates';
+import { configuredCafeCoordinates, googleMapsDirectionsUrl, mapplsBikingUrl, validCoordinates } from '../features/maps/coordinates';
 import { DeliveryMap } from '../features/maps/DeliveryMap';
 
 const steps = [
@@ -19,7 +19,8 @@ export function CustomerTrackingScreen({ order, onBack }: { order?: Order; onBac
   const activeStep = order ? steps.findIndex(step => step.status === order.status) : -1;
   const point = order?.fulfillment === 'pickup' ? configuredCafeCoordinates() : order?.deliveryCoordinates;
   const destinationAddress = order?.fulfillment === 'pickup' ? undefined : order?.deliveryAddress;
-  const mapsUrl = googleMapsDirectionsUrl(point, destinationAddress);
+  const mapplsUrl = Platform.OS === 'android' && point && validCoordinates(point) ? mapplsBikingUrl(point) : undefined;
+  const mapsUrl = mapplsUrl ?? googleMapsDirectionsUrl(point, destinationAddress);
   const embeddedMapEnabled = Platform.OS === 'android'
     && process.env.EXPO_PUBLIC_MAPPLS_ANDROID_ENABLED === '1'
     && Boolean(point);
@@ -27,8 +28,22 @@ export function CustomerTrackingScreen({ order, onBack }: { order?: Order; onBac
   async function openDestinationInMaps() {
     if (!mapsUrl) return;
     setMapsError('');
+    if (mapplsUrl && point) {
+      try {
+        await Linking.openURL(mapplsBikingUrl(point, true));
+        return;
+      } catch {
+        // Continue with Mappls universal link if the app is not installed.
+        try {
+          await Linking.openURL(mapplsUrl);
+          return;
+        } catch {
+          // Google Maps remains the last-resort fallback below.
+        }
+      }
+    }
     try {
-      await Linking.openURL(mapsUrl);
+      await Linking.openURL(googleMapsDirectionsUrl(point, destinationAddress) ?? mapsUrl);
     } catch {
       setMapsError('Maps could not be opened. Use the delivery address shown below.');
     }
@@ -69,7 +84,7 @@ export function CustomerTrackingScreen({ order, onBack }: { order?: Order; onBac
                   style={[styles.mapsButton, !mapsUrl && styles.mapsButtonDisabled]}
                 >
                   <Ionicons name="navigate-outline" size={19} color={theme.background} />
-                  <Text style={styles.mapsButtonText}>Open in Maps</Text>
+                  <Text style={styles.mapsButtonText}>{mapplsUrl ? 'Open in Mappls' : 'Open in Maps'}</Text>
                 </Pressable>
                 {mapsError ? <Text accessibilityRole="alert" style={styles.mapsError}>{mapsError}</Text> : null}
               </View>
@@ -85,7 +100,7 @@ export function CustomerTrackingScreen({ order, onBack }: { order?: Order; onBac
                   style={[styles.mapsButton, !mapsUrl && styles.mapsButtonDisabled]}
                 >
                   <Ionicons name="navigate-outline" size={19} color={theme.background} />
-                  <Text style={styles.mapsButtonText}>Open in Maps</Text>
+                  <Text style={styles.mapsButtonText}>{mapplsUrl ? 'Open in Mappls' : 'Open in Maps'}</Text>
                 </Pressable>
                 {mapsError ? <Text accessibilityRole="alert" style={styles.mapsError}>{mapsError}</Text> : null}
               </View>

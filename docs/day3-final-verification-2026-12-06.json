@@ -1,0 +1,303 @@
+{
+  "observedOn": "2026-12-06 Asia/Kolkata",
+  "observedAtUtc": "2026-12-05T20:40:01Z",
+  "branch": "repair/supabase-verification-dec15",
+  "startingCheckpoint": "3072516",
+  "productionMutated": false,
+  "codMigrationApplied": false,
+  "supabaseCli": {
+    "version": "3.5.0",
+    "authenticated": true,
+    "projects": [
+      {
+        "ref": "wfjsjsmbesykvvbcsqft",
+        "name": "Desi Bites Staging",
+        "status": "ACTIVE_HEALTHY"
+      },
+      {
+        "ref": "cxqulxxpaorglpwowaoq",
+        "name": "Desii bites",
+        "status": "ACTIVE_HEALTHY"
+      }
+    ]
+  },
+  "hostedDatabase": {
+    "staging": {
+      "publicTables": 14,
+      "privateTables": 27,
+      "publicRlsEnabled": 14,
+      "publicPolicies": 14,
+      "indexes": 78,
+      "triggers": 10,
+      "applicationFunctions": 45,
+      "recordedMigrations": 22,
+      "stagingOnlyMigrations": [
+        "20261204000100",
+        "20261205000300",
+        "20261205000400"
+      ],
+      "menuRows": 8,
+      "publishedAvailableMenuRows": 6,
+      "orders": 0,
+      "paymentIntents": 0,
+      "paymentRefunds": 0,
+      "paymentWebhookEvents": 0,
+      "notificationOutbox": 0,
+      "notificationDeliveries": 0,
+      "shops": {
+        "qa3-restaurant": {
+          "acceptsOrders": true,
+          "deliveryEnabled": true,
+          "radiusMeters": 3000,
+          "minimumPaise": 20000,
+          "feePaise": 0
+        },
+        "desi-bites-staging": {
+          "acceptsOrders": false,
+          "deliveryEnabled": false
+        }
+      },
+      "edgeFunctions": [
+        "desii-send-sms v5",
+        "desii-widget-auth v9"
+      ]
+    },
+    "production": {
+      "publicTables": 14,
+      "privateTables": 24,
+      "publicRlsEnabled": 14,
+      "publicPolicies": 14,
+      "indexes": 73,
+      "triggers": 10,
+      "applicationFunctions": 43,
+      "recordedMigrations": 19,
+      "shops": 1,
+      "menuRows": 122,
+      "orders": 2,
+      "paymentIntents": 2,
+      "paymentRefunds": 0,
+      "paymentWebhookEvents": 0,
+      "notificationOutbox": 0,
+      "notificationDeliveries": 0,
+      "edgeFunctions": [
+        "desii-firebase-auth v8",
+        "desii-razorpay v7",
+        "desii-notification-dispatch v7"
+      ]
+    },
+    "codMigration": {
+      "version": "20261202000500",
+      "localFilePresent": true,
+      "stagingApplied": false,
+      "productionApplied": false,
+      "touched": false
+    },
+    "applicationSchemaConstraintCounts": {
+      "scope": [
+        "public",
+        "desii_private"
+      ],
+      "staging": {
+        "check": 80,
+        "foreignKey": 46,
+        "primaryKey": 41,
+        "unique": 16
+      },
+      "production": {
+        "check": 76,
+        "foreignKey": 43,
+        "primaryKey": 38,
+        "unique": 15
+      }
+    }
+  },
+  "hostedRoleAndEnvironmentChecks": {
+    "project": "wfjsjsmbesykvvbcsqft",
+    "passed": 55,
+    "failed": 0,
+    "sixRolesAuthenticated": true,
+    "directOrderInsertDenied": "6/6",
+    "roleAccessAfterRefresh": "passed for customer, owner, and delivery accounts",
+    "allowlistExpiryNegativeCheck": "passed; original active expiry restored",
+    "expiredSyntheticAgentAllowlistRenewedThrough": "2026-12-12T19:10:36.044159Z",
+    "productionRejectsStagingJwtHttpStatus": 401,
+    "logoutRefreshRevocation": "6/6 passed",
+    "ordersCreated": 0,
+    "realOtpSent": false,
+    "tokensLogged": false
+  },
+  "hostedQuoteChecks": {
+    "passed": 6,
+    "failed": 0,
+    "ordersCreated": 0,
+    "paymentsAttempted": 0
+  },
+  "ownerFunctionError": {
+    "project": "wfjsjsmbesykvvbcsqft",
+    "function": "desii-razorpay",
+    "action": "ownerPaymentLedger",
+    "firstObservedAtUtc": "2026-12-05T20:26:13.335Z",
+    "firstObservedHttpStatus": 404,
+    "firstObservedExecutionTimeMs": 26,
+    "reproducedAtUtc": "2026-12-06T09:43:42.154Z",
+    "reproducedHttpStatus": 404,
+    "rootCause": "Razorpay Edge Function is not deployed to staging",
+    "databaseMutation": false,
+    "clientErrorMappingRegressionTests": 3,
+    "updatedUiMessageReverifiedOnDevice": false
+  },
+  "naturalJwtExpiry": {
+    "status": "confirmatory-probe-completed",
+    "firstRun": {
+      "stagingTokenIssuedAt": "2026-12-05T19:17:21.241Z",
+      "signedTokenExpiresAt": "2026-12-05T20:17:21.000Z",
+      "postgrestRequestAt": "2026-12-05T20:17:51.208Z",
+      "postgrestElapsedAfterExpirySeconds": 30.208,
+      "postgrestStatus": 200,
+      "postgrestVisibleOwnProfileRows": 1,
+      "authGetUserRequestAt": "2026-12-05T20:17:51.731Z",
+      "authGetUserStatus": 403,
+      "result": "original JWT still read only its own profile at +30.208 seconds; exact clock-skew allowance is not documented"
+    },
+    "confirmatoryRun": {
+      "stagingTokenIssuedAt": "2026-12-05T20:19:12.938Z",
+      "signedTokenExpiresAt": "2026-12-05T21:19:12.000Z",
+      "postExpiryClockSkewMarginSeconds": 120,
+      "scheduledObservationAt": "2026-12-05T21:21:12.000Z",
+      "postgrestRequestAt": "2026-12-05T21:21:12.249Z",
+      "postgrestElapsedAfterExpirySeconds": 120.249,
+      "postgrestStatus": 401,
+      "protectedProfileRowsReturned": 0,
+      "authGetUserRequestAt": "2026-12-05T21:21:13.383Z",
+      "authGetUserElapsedAfterExpirySeconds": 121.383,
+      "authGetUserStatus": 403,
+      "explicitRefreshRequestAt": ["2026-12-05T21:21:13.626Z", "2026-12-05T21:21:14.140Z"],
+      "explicitRefreshStatus": 200,
+      "refreshedProfileRequestAt": "2026-12-05T21:21:14.324Z",
+      "refreshedProfileStatus": 200,
+      "refreshedSessionAccepted": true,
+      "serverOriginTimeMs": {"expiredPostgrest401": 963, "expiredAuth403": 212, "refreshedPostgrest200": 516},
+      "serverDateHeaderRecorded": false,
+      "gatewayProxyLatencyRecorded": false,
+      "status": "completed; same original JWT used through expired REST and Auth probes; refresh occurred afterward"
+    },
+    "documentedClockSkew": "Supabase session documentation states server clocks can be out of sync by tens of seconds; exact verifier tolerance is not published",
+    "productionTouched": false
+  },
+  "android": {
+    "connectedDeviceProduct": "RMX5268IN",
+    "androidVersion": "16",
+    "androidApi": 36,
+    "stage1Package": "com.desi.app.stage1",
+    "installedVersion": "1.0.0",
+    "installedAppDebuggable": true,
+    "apkV2SignatureVerified": true,
+    "apkSigner": "Android Debug test certificate",
+    "apkSha256": "36aea5a0094c8e4604f1dd6134bc20382aeeb15d0a56c58eef5bef6c1a735a0f",
+    "apkBuildCommand": "./gradlew --offline --no-daemon :app:assembleStage1",
+    "apkBuild": "BUILD SUCCESSFUL after final error-handling change; 476 tasks actionable, 33 executed, 443 up-to-date",
+    "cleartextTrafficEnabledInStage1": true,
+    "adbInstallVerificationEnabled": true,
+    "securityWarningReproduced": false,
+    "ownerDeliveryProtectedUiAccepted": false,
+    "reason": "Stage 1 owner screen loaded, then a Truecaller missed-call overlay appeared; device interaction stopped without role switching or security-warning approval. Emulator foreground was Expo Go.",
+    "physicalStage1OpenedByUser": true,
+    "demoOwnerSignIn": "succeeded with provider-issued Supabase session; mapped profile UID qa3-owner",
+    "ownerProtectedUiAcceptance": "passed on physical device: backend-verified synthetic owner route opened AdminOwnerExperience; header showed OWNER and Server verified; dashboard read 0 orders; no order/payment mutation",
+    "deliveryProtectedUiAcceptance": "not tested; unexpected Truecaller overlay appeared on physical device and emulator was in Expo Go; no role switch or UI interaction performed",
+    "exactPriorSecurityWarningCause": "unconfirmed; this open showed no warning",
+    "temporaryUsbMetroReverse8081": "removed; pre-existing mapping 8091 left unchanged",
+    "temporaryUsbMetroReverse8082": "removed; pre-existing mapping 8091 left unchanged",
+    "stage1CurrentBundleLoadedFromLocalMetro": true,
+    "ownerScreenTransientError": "reproduced as ownerPaymentLedger call to missing staging desii-razorpay function; HTTP 404; client error mapping now returns an explicit service-not-deployed error and regression tests cover it; on-device display was not reverified",
+    "ownerRouteFixStatus": "staging-only AppContent role gate, server owner membership required; current Metro bundle loaded and owner screen acceptance passed",
+    "metroServer": "stopped after device check"
+  },
+  "automatedChecks": {
+    "appBackendTests": {
+      "total": 305,
+      "passed": 302,
+      "failed": 0,
+      "skipped": 3
+    },
+    "functionsTests": {
+      "total": 116,
+      "passed": 116,
+      "failed": 0,
+      "skipped": 0
+    },
+    "eslint": "passed after final owner payment error mapping change",
+    "appTypeScript": "passed after final owner payment error mapping change",
+    "functionsTypeScript": "passed",
+    "stagingEnvironmentGuard": "passed; configurationValid true, authenticationVerified false, productionReleaseApproved false",
+    "webExport": "passed to /tmp/desii-day3-final-web after staging owner route change",
+    "androidStage1DebugBuild": "BUILD SUCCESSFUL after final owner payment error mapping; 476 actionable tasks, 33 executed, 443 up-to-date",
+    "gitDiffCheck": "passed",
+    "npmAudit": {
+      "exitCode": 1,
+      "critical": 0,
+      "high": 0,
+      "moderate": 16,
+      "low": 0
+    }
+  },
+  "backupStatus": {
+    "staging": {
+      "walGEnabled": true,
+      "pointInTimeRecoveryEnabled": false,
+      "listedPhysicalBackups": 0
+    },
+    "production": {
+      "walGEnabled": true,
+      "pointInTimeRecoveryEnabled": false,
+      "listedPhysicalBackups": 0
+    },
+    "restoreTested": false,
+    "safeIsolatedRestoreProcedureDocumented": true,
+    "evidence": "supabase backups list returned zero physical backups on both projects; PITR disabled"
+  },
+  "sourceProvenance": {
+    "historicalStagingGitRevision": "unknown",
+    "historicalProductionGitRevision": "unknown",
+    "edgeFunctionVersionsObserved": true,
+    "gitRevisionFromPlatformMetadata": "not provided",
+    "stagingFunctions": ["desii-send-sms v5 digest ab35c46dee67", "desii-widget-auth v9 digest c1f25c09d1db"],
+    "productionFunctions": ["desii-notification-dispatch v7 digest b11eb502fbb6", "desii-firebase-auth v8 digest ff290e340a96", "desii-razorpay v7 digest 8db0bbd8cf69"],
+    "deployedGitSha": "not exposed by Supabase function metadata",
+    "frontendArtifactRevision": "unknown; app config has no EAS project ID, update URL/channel or runtime version"
+  },
+  "productionEmailIdentityMigration": "not applied or verified",
+  "reportingNotes": [
+    "The initial agent2 hosted check failed because its synthetic staging allowlist had expired; it was renewed for seven days without changing role or shop settings.",
+    "The earlier unclassified provider sign-in retry did not recur; all six current synthetic accounts signed in and passed their hosted role/RLS checks.",
+    "The previous all-schema constraint totals are not directly comparable to the new public/desii_private-only counts above.",
+    "Physical Stage 1 was opened without a visible security warning. A synthetic owner signed in successfully, but the app showed customer home and no Shop administration entry. A staging-flagged owner route now checks backend owner membership; owner route and delivery UI still need device acceptance. The phone later moved to a messaging app, so device interaction stopped; the temporary USB Metro 8081 reverse was removed.",
+    "After loading the updated Stage 1 bundle over USB Metro, the existing synthetic owner session opened the protected owner dashboard with server verification; no shop writes were performed. One non-2xx Edge Function banner appeared once and was dismissed. The phone switched to Snapchat during account switching, so delivery screen acceptance remains pending."
+  ],
+  "git": {
+    "branch": "repair/supabase-verification-dec15",
+    "startingCheckpoint": "b87cbf1",
+    "latestScopedCheckpoint": "9fc4658",
+    "latestCommit": "fix(staging): clarify unavailable Razorpay endpoint",
+    "committedFiles": [
+      "src/backend/supabase/roleTransport.ts",
+      "tests/backend/paymentFunctionResponse.test.mjs",
+      "docs/day3-verification-checkpoint-2026-12-06.md"
+    ],
+    "pushed": false,
+    "preExistingAndUnrelatedWorkspaceChangesLeftUnstaged": true
+  },
+  "releaseDecision": {
+    "day3": "CONDITIONAL PASS",
+    "production": "NO-GO",
+    "day4Eligible": false,
+    "openGates": [
+      "delivery-agent protected UI device acceptance",
+      "review exact short clock-skew behavior at +30 seconds; +120 second rejection is verified",
+      "moderate dependency advisory reachability",
+      "PITR/backup restore evidence",
+      "deployment source provenance",
+      "staging Razorpay and notification configuration for later Day 5 acceptance"
+    ]
+  }
+}
