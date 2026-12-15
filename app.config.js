@@ -54,7 +54,8 @@ module.exports = ({ config }) => {
     if (!hasAndroid) throw new Error('Production Android builds require the registered google-services.json file.');
     const nativeFirebase = JSON.parse(fs.readFileSync(androidConfig, 'utf8'));
     if (nativeFirebase.project_info?.project_id !== 'desi-bytes-dbc89') throw new Error('google-services.json must belong to the configured Desi Bytes production project.');
-    if (!process.env.EXPO_PUBLIC_GOOGLE_MAPS_ANDROID_API_KEY) throw new Error('Production Android builds require a restricted Google Maps Android key.');
+    // Android navigation and embedded maps use Mappls. Google Maps is used only
+    // for web links, so a Google Android key must not block Android builds.
   }
   if ((production || webProduction) && (process.env.EXPO_PUBLIC_AUTH_MODE === 'mock' || process.env.EXPO_PUBLIC_ADMIN_PREVIEW === '1')) {
     throw new Error('Production builds cannot include mock authentication or the Admin preview.');

@@ -241,7 +241,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
             {/* Outlined Button: "Create an account" */}
             {audience === 'customer' ? <TouchableOpacity
               style={styles.createAccountButton}
-              onPress={() => setIsRegisterMode(!isRegisterMode)}
+              onPress={() => { setIsRegisterMode(!isRegisterMode); setErrorMessage(''); }}
               activeOpacity={0.8}
             >
               <Ionicons

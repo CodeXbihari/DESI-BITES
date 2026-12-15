@@ -20,6 +20,7 @@ test('normalizes and validates email OTP identifiers',()=>{
 test('maps Supabase Auth errors to safe actionable messages', () => {
   assert.match(authErrorMessage({ code: 'invalid_credentials' }), /incorrect/);
   assert.match(authErrorMessage({ code: 'over_email_send_rate_limit' }), /Wait/);
+  assert.match(authErrorMessage({ code: 'otp_disabled' }), /Create an account/);
   assert.match(authErrorMessage(new Error('network fetch failed')), /internet/);
   assert.equal(authErrorMessage({ code: 'auth/unknown', message: 'sensitive internal detail' }), 'Authentication failed. Please try again.');
 });

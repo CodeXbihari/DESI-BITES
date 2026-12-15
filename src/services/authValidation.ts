@@ -29,6 +29,7 @@ export function authErrorMessage(error: unknown): string {
     invalid_credentials: 'That code is incorrect or expired. Check it and try again.',
     email_address_not_authorized: 'Email delivery is not configured for this address yet.',
     email_provider_disabled: 'Email sign-in is not enabled for this Supabase project.',
+    otp_disabled: 'No email account is registered for this address. For a new customer, choose “Create an account” first. Shop staff must use an owner-provisioned account.',
     user_banned: 'This account is disabled. Contact support.',
     validation_failed: 'Check the email address and verification code, then try again.',
   };
