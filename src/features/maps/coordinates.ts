@@ -28,3 +28,31 @@ export function googleMapsDirectionsUrl(point?: Coordinates, address?: string): 
   if (!destination) return undefined;
   return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination)}`;
 }
+
+export type DirectionsPlatform = 'android' | 'ios' | 'web';
+
+export function directionsUrlCandidates(platform: DirectionsPlatform, point?: Coordinates, address?: string): string[] {
+  const validPoint = point && validCoordinates(point) ? point : undefined;
+  const destination = validPoint ? `${validPoint.latitude},${validPoint.longitude}` : address?.trim();
+  if (!destination) return [];
+  const google = googleMapsDirectionsUrl(validPoint, destination);
+  if (platform === 'android') return [
+    ...(validPoint ? [mapplsBikingUrl(validPoint, true), mapplsBikingUrl(validPoint)] : []),
+    ...(google ? [google] : []),
+  ];
+  if (platform === 'ios') {
+    const apple = `https://maps.apple.com/?daddr=${encodeURIComponent(destination)}&dirflg=d`;
+    return [apple, ...(google ? [google] : [])];
+  }
+  return google ? [google] : [];
+}
+
+export async function openDirectionsInMaps(
+  platform: DirectionsPlatform, point: Coordinates | undefined, address: string | undefined,
+  openUrl: (url: string) => Promise<void>,
+): Promise<boolean> {
+  for (const url of directionsUrlCandidates(platform, point, address)) {
+    try { await openUrl(url); return true; } catch { /* Try the next installed-map/web fallback. */ }
+  }
+  return false;
+}

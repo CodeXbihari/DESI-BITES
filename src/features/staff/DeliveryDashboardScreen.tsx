@@ -8,7 +8,7 @@ import type { StaffOrder } from './staffApi.web';
 import { staffPaymentStatusLabel } from './staffContracts';
 import { ForegroundLocationShare } from '../location/ForegroundLocationShare';
 import { NotificationSettings } from '../../components/NotificationSettings';
-import { configuredCafeCoordinates, googleMapsDirectionsUrl, mapplsBikingUrl, type Coordinates } from '../maps/coordinates';
+import { configuredCafeCoordinates, openDirectionsInMaps, type Coordinates } from '../maps/coordinates';
 import { DeliveryMap } from '../maps/DeliveryMap';
 
 const tabs = [
@@ -66,16 +66,13 @@ function OrderCard({ order, uid, pending, highlightedOrderId, shopLocation, onAd
   const delivering = delivery.status === 'picked_up' || delivery.status === 'out_for_delivery';
   const pickup = approachingPickup ? shopLocation ?? configuredCafeCoordinates() : undefined;
   const point = pickup ?? (delivering ? order.destination : undefined);
-  const route = point ? mapplsBikingUrl(point) : delivering && place
-    ? googleMapsDirectionsUrl(undefined, `${place.addressLine}, ${place.area}, ${place.city} ${place.pincode}`)
-    : undefined;
+  const address = delivering && place ? `${place.addressLine}, ${place.area}, ${place.city} ${place.pincode}` : undefined;
+  const canOpenRoute = Boolean(point || address?.trim());
   async function openDirections() {
-    if (!route) return;
-    if (point && Platform.OS === 'android') {
-      try { await Linking.openURL(mapplsBikingUrl(point, true)); return; }
-      catch { /* Use the Mappls HTTPS link when its Android app is unavailable. */ }
-    }
-    await Linking.openURL(route).catch(onRouteError);
+    if (!canOpenRoute) return;
+    const platform = Platform.OS === 'android' ? 'android' : Platform.OS === 'ios' ? 'ios' : 'web';
+    const opened = await openDirectionsInMaps(platform, point, address, url => Linking.openURL(url));
+    if (!opened) onRouteError();
   }
   function requestAdvance() {
     if (!(codCashDue && delivery?.status === 'out_for_delivery')) { onAdvance(false); return; }
@@ -93,7 +90,7 @@ function OrderCard({ order, uid, pending, highlightedOrderId, shopLocation, onAd
       <Text style={staffStyles.text}>{place ? `${place.addressLine}, ${place.area}, ${place.city} ${place.pincode}` : 'Delivery address unavailable'}</Text></View>
     <View style={styles.block}>{order.data.items.map((item, index) => <Text key={`${item.menuItemId}-${index}`} style={staffStyles.text}>{item.quantity} × {item.nameSnapshot}</Text>)}</View>
     {point ? <DeliveryMap point={point} label={pickup ? 'Restaurant pickup map' : 'Customer drop-off map'} /> : null}
-    {route ? <StaffButton label={point ? 'Open in Mappls' : 'Open delivery directions'} onPress={() => void openDirections()} /> : null}
+    {canOpenRoute ? <StaffButton label="Open in navigation app" onPress={() => void openDirections()} /> : null}
     <View style={[staffStyles.row, styles.spread]}><Text style={staffStyles.label}>₹{(order.data.totalPaise / 100).toFixed(2)} · {codCashDue ? 'Cash due' : order.data.payment.method === 'cash_on_delivery' ? 'Cash collected' : staffPaymentStatusLabel(order.data.payment.status)}</Text>{action[delivery.status] ? <StaffButton primary label={codCashDue && delivery.status === 'out_for_delivery' ? 'Collect cash & complete' : action[delivery.status]!} onPress={requestAdvance} busy={pending === order.id} disabled={pending !== null} /> : null}</View>
     {['picked_up', 'out_for_delivery'].includes(delivery.status) ? <ForegroundLocationShare uid={uid} orderId={order.id} kind="delivery" /> : null}
   </View>;
