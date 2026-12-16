@@ -96,7 +96,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }
         {/* Top Header Bar with Skip Pill */}
         <View style={styles.topBar}>
           <View style={styles.brandBadge}>
-            <Text style={styles.brandBadgeText}>DESI EXPRESS</Text>
+            <Text style={styles.brandBadgeText}>DESI BITES</Text>
           </View>
           <TouchableOpacity
             style={styles.skipButton}

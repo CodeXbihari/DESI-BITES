@@ -45,7 +45,7 @@ test('production builds fail closed without owner shop identity and mandatory we
   });
 });
 
-test('production Android build requires matching registered Firebase file and restricted Maps key', async () => {
+test('production Android build requires the matching registered Firebase project without a Google Maps key', async () => {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'desii-prod-config-'));
   const filename = path.join(dir, 'google-services.json');
   try {
@@ -53,9 +53,8 @@ test('production Android build requires matching registered Firebase file and re
       await writeFile(filename, JSON.stringify({ project_info: { project_id: 'other-project' } }));
       assert.throws(() => configure({ config: {} }), /must belong to the configured Desi Bytes production project/);
       await writeFile(filename, JSON.stringify({ project_info: { project_id: 'desi-bytes-dbc89' } }));
-      assert.throws(() => configure({ config: {} }), /restricted Google Maps Android key/);
-      process.env.EXPO_PUBLIC_GOOGLE_MAPS_ANDROID_API_KEY = 'test-restricted-maps-key';
-      assert.throws(() => configure({ config: {} }), /identity migration and RLS acceptance checks pass/);
+      process.env.EXPO_PUBLIC_SUPABASE_AUTH_SCHEMA_READY = '1';
+      assert.doesNotThrow(() => configure({ config: {} }));
     });
   } finally { await rm(dir, { recursive: true, force: true }); }
 });

@@ -28,6 +28,7 @@ import { hasValidDeliveryAddress } from '../services/customerAccount';
 import { canReviewCheckout } from '../services/cart';
 import { useCustomerMenu } from '../context/CustomerMenuContext';
 import { openRazorpayCheckout } from '../services/razorpayCheckout';
+import { supportContactMessage } from '../services/supportContact';
 import { RusticPaymentScreen } from './RusticPaymentScreen';
 import { isSupabasePreviewEnabled } from '../config/supabasePreview';
 import { readDeliveryLocation } from '../features/maps/currentLocation';
@@ -206,7 +207,7 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
                 onPress={() =>
                   Alert.alert(
                     'Help & Support',
-                    'Toll Free: 1800-DESI-EXP\nWhatsApp: +91 98765 43210'
+                    supportContactMessage()
                   )
                 }
                 activeOpacity={0.7}
@@ -242,7 +243,7 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
               <Ionicons name="restaurant" size={20} color="#FFF0D7" />
             </View>
             <View style={styles.restaurantInfo}>
-              <Text style={styles.restaurantName}>Desi Bytes</Text>
+              <Text style={styles.restaurantName}>Desi Bites</Text>
               <View style={styles.restaurantMetaRow}>
               <Text style={styles.timeText}>{cashOnDelivery ? 'Pay cash when your delivery arrives' : orders.paymentRequired ? 'Secure online payment required' : 'Checkout review · no payment collected'}</Text>
               </View>
@@ -294,9 +295,12 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
                 </View>
 
                 {/* Price */}
-                <Text style={styles.itemPrice}>
-                  {orders.paymentRequired ? 'See trusted quote' : `₹${((Math.round(item.price * 100) * item.quantity) / 100).toFixed(2)}`}
-                </Text>
+                <View style={styles.itemPriceWrap}>
+                  <Text style={styles.itemPrice} numberOfLines={1}>
+                    ₹{((Math.round(item.price * 100) * item.quantity) / 100).toFixed(2)}
+                  </Text>
+                  {orders.paymentRequired ? <Text style={styles.itemPriceNote}>estimate</Text> : null}
+                </View>
               </View>
             ))}
 
@@ -388,7 +392,7 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
           <View style={styles.billCard}>
             <View style={styles.billRow}>
               <Text style={styles.billLabel}>Subtotal</Text>
-              <Text style={styles.billValue}>{orders.paymentRequired ? 'Calculated in quote' : `₹${subtotal}`}</Text>
+              <Text style={styles.billValue}>₹{subtotal.toFixed(2)}</Text>
             </View>
             <View style={styles.billRow}>
               <Text style={styles.billLabel}>Delivery</Text>
@@ -409,7 +413,7 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
 
             <View style={styles.totalRow}>
               <Text style={styles.totalLabel}>Estimated total</Text>
-              <Text style={styles.totalValue}>{orders.paymentRequired ? 'Shown in trusted quote' : `₹${grandTotal}`}</Text>
+              <Text style={styles.totalValue}>₹{grandTotal.toFixed(2)}</Text>
             </View>
           </View>
 
@@ -739,14 +743,15 @@ const styles = StyleSheet.create({
     borderBottomColor: 'rgba(123, 50, 31, 0.12)',
   },
   itemThumb: {
-    width: 52,
-    height: 52,
+    width: 44,
+    height: 44,
     borderRadius: 8,
-    marginRight: 10,
+    marginRight: 8,
     backgroundColor: '#F0D8BB',
   },
   itemDetails: {
     flex: 1,
+    minWidth: 0,
   },
   itemName: {
     fontSize: 14,
@@ -765,11 +770,11 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(123, 50, 31, 0.35)',
     borderRadius: 8,
     backgroundColor: '#FFF8EC',
-    marginRight: 12,
+    marginRight: 6,
     overflow: 'hidden',
   },
   stepperBtn: {
-    width: 26,
+    width: 24,
     height: 28,
     justifyContent: 'center',
     alignItems: 'center',
@@ -780,17 +785,27 @@ const styles = StyleSheet.create({
     color: CHECKOUT_THEME.primaryMaroon,
   },
   stepperQty: {
-    width: 20,
+    width: 18,
     textAlign: 'center',
     fontSize: 13,
     fontWeight: '800',
     color: CHECKOUT_THEME.textDarkBrown,
   },
+  itemPriceWrap: {
+    width: 70,
+    flexShrink: 0,
+    alignItems: 'flex-end',
+  },
   itemPrice: {
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: '800',
     color: CHECKOUT_THEME.textDarkBrown,
-    minWidth: 44,
+    width: '100%',
+    textAlign: 'right',
+  },
+  itemPriceNote: {
+    fontSize: 9,
+    color: CHECKOUT_THEME.textMutedBrown,
     textAlign: 'right',
   },
   emptyCartText: {

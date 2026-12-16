@@ -73,6 +73,6 @@ export async function createSupabaseCustomerBackend(
     return unwrap(response);
   }, quoteId => `supabase_order_${id(quoteId)}`, shopId, shop.data.cashOnDeliveryEnabled === true);
 
-  return { repository, account: { repository, getUid }, orders, shopId,
+  return { repository, account: { repository, getUid }, orders, shopId, shop,
     subscribeToOrders: onChange => subscribeToShopOrders(client, shopId, onChange, onChange) };
 }

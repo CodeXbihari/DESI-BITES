@@ -13,6 +13,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
+import { supportContactMessage } from '../services/supportContact';
 import {
   TRACKING_THEME,
   TRACKING_HEADER_IMAGE,
@@ -100,7 +101,7 @@ export const OrderTrackingScreen: React.FC<OrderTrackingScreenProps> = ({
                 onPress={() =>
                   Alert.alert(
                     'Order Help & Support',
-                    `Order ID: ${orderId}\nToll Free: 1800-DESI-EXP\nWhatsApp: +91 98765 43210`
+                    supportContactMessage(`Order ID: ${orderId}`)
                   )
                 }
                 activeOpacity={0.7}

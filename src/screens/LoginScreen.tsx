@@ -12,6 +12,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   ActivityIndicator,
+  Linking,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -25,6 +26,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { authErrorMessage } from '../services/authValidation';
 import type { AuthIdentifierType } from '../services/authTypes';
+import { SUPPORT_EMAIL, SUPPORT_PHONE } from '../services/supportContact';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
@@ -258,20 +260,13 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
             {/* Legal Terms & Privacy Footer */}
             <View style={styles.termsContainer}>
               <Text style={styles.termsText}>
-                By continuing you agree to the{' '}
+                Account and data information: {' '}
                 <Text
                   style={styles.termsLink}
                   onPress={() => setShowTermsModal(true)}
                 >
-                  Terms
+                  View details
                 </Text>{' '}
-                and{' '}
-                <Text
-                  style={styles.termsLink}
-                  onPress={() => setShowTermsModal(true)}
-                >
-                  Privacy Policy
-                </Text>
                 .
               </Text>
             </View>
@@ -307,21 +302,17 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
               </TouchableOpacity>
             </View>
             <Text style={styles.modalDesc}>
-              लॉगिन या ऑर्डर से संबंधित किसी भी सहायता के लिए हमारी ग्राहक सेवा 24/7 उपलब्ध है:
+              सहायता के लिए संपर्क करें। Support hours may vary; availability is not guaranteed.
             </Text>
             <View style={styles.contactDetailsBox}>
-              <View style={styles.contactRow}>
+              <TouchableOpacity style={styles.contactRow} onPress={() => void Linking.openURL(`tel:${SUPPORT_PHONE.replace(/\s/g, '')}`)} accessibilityRole="link">
                 <Ionicons name="call-outline" size={17} color={LOGIN_THEME.deepMaroon} />
-                <Text style={styles.contactText}>टोल फ्री: 1800-DESI-EXP</Text>
-              </View>
-              <View style={styles.contactRow}>
-                <Ionicons name="chatbubbles-outline" size={17} color={LOGIN_THEME.deepMaroon} />
-                <Text style={styles.contactText}>व्हाट्सएप: +91 98765 43210</Text>
-              </View>
-              <View style={styles.contactRow}>
+                <Text style={styles.contactText}>{SUPPORT_PHONE}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.contactRow} onPress={() => void Linking.openURL(`mailto:${SUPPORT_EMAIL}`)} accessibilityRole="link">
                 <Ionicons name="mail-outline" size={17} color={LOGIN_THEME.deepMaroon} />
-                <Text style={styles.contactText}>ईमेल: support@desiexpress.in</Text>
-              </View>
+                <Text style={styles.contactText}>{SUPPORT_EMAIL}</Text>
+              </TouchableOpacity>
             </View>
             <TouchableOpacity
               style={styles.modalActionBtn}
@@ -343,7 +334,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
         <View style={styles.modalBackdrop}>
           <View style={[styles.modalCard, { maxHeight: '78%' }]}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Terms & Privacy Policy</Text>
+              <Text style={styles.modalTitle}>Account and data information</Text>
               <TouchableOpacity
                 onPress={() => setShowTermsModal(false)}
                 style={styles.modalCloseBtn}
@@ -353,15 +344,14 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
             </View>
             <ScrollView style={{ maxHeight: 250, marginVertical: 12 }}>
               <Text style={styles.termsModalContent}>
-                Welcome to Desi Express. By using this service, you agree to our terms of fresh food preparation, guaranteed delivery within 12 minutes, and strict data privacy.{'\n\n'}
-                Your verified email is used to protect your account and provide order updates. A mobile number may be collected separately for delivery contact. We do not sell or distribute personal customer details to third parties.
+                The app uses your email address for one-time-code sign-in. If you place an order, your account and order details are processed by the app backend; payments are handled through Razorpay. This summary is not a complete Privacy Policy or Terms and Conditions. Full policies and verified restaurant contact details have not yet been supplied.
               </Text>
             </ScrollView>
             <TouchableOpacity
               style={styles.modalActionBtn}
               onPress={() => setShowTermsModal(false)}
             >
-              <Text style={styles.modalActionBtnText}>स्वीकार करें (Accept)</Text>
+              <Text style={styles.modalActionBtnText}>Close</Text>
             </TouchableOpacity>
           </View>
         </View>

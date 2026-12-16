@@ -9,6 +9,11 @@ export interface SupabaseAppUser extends AuthUser {
   authProvider: 'supabase';
 }
 
+function authRequestFailure(error: unknown, fallback: string) {
+  const code = (error as { code?: unknown } | null)?.code;
+  return Object.assign(new Error(fallback), typeof code === 'string' ? { code } : {});
+}
+
 export function createSupabaseAuthAdapter(client: SupabaseClient, clearStoredSession: () => Promise<void> = async () => {}) {
   let current: SupabaseAppUser | null = null;
   let revision = 0;
@@ -125,13 +130,13 @@ export function createSupabaseAuthAdapter(client: SupabaseClient, clearStoredSes
           ...(options.displayName.trim() ? { data: { display_name: options.displayName.trim().slice(0, 80) } } : {}),
         },
       });
-      if (error) throw new Error('A verification code could not be requested. Check the email or try again later.');
+      if (error) throw authRequestFailure(error, 'A verification code could not be requested. Check the email or try again later.');
       return {
         channel: 'email',
         resend: async () => {
           if (attempt !== loginAttempt) throw new Error('Sign-in changed. Request a new code.');
           const result = await client.auth.signInWithOtp({ email, options: { shouldCreateUser: false } });
-          if (result.error) throw new Error('A new verification code could not be sent. Try again later.');
+          if (result.error) throw authRequestFailure(result.error, 'A new verification code could not be sent. Try again later.');
         },
         confirm: async code => {
           validateOtp(code);

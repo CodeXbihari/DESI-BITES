@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Modal, Platform } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Modal, Platform, Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../context/AuthContext';
 import { useApp } from '../context/AppContext';
@@ -10,6 +10,7 @@ import { colors } from '../theme/colors';
 import { homeTheme } from '../theme/homeTheme';
 import { customerEmulatorEnabled } from '../config/customerEmulator';
 import { NotificationSettings } from '../components/NotificationSettings';
+import { supportContactMessage } from '../services/supportContact';
 
 interface ProfileScreenProps {
   onReplayOnboarding?: () => void;
@@ -51,7 +52,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
           <Text style={styles.avatarText}>{displayName?.slice(0, 2).toUpperCase() || 'DB'}</Text>
         </View>
         <View style={styles.profileInfo}>
-          <Text style={styles.userName}>{displayName || 'Desi Bytes Member'}</Text>
+          <Text style={styles.userName}>{displayName || 'Desi Bites Member'}</Text>
           <Text style={styles.userPhone}>{user?.email ?? user?.phoneNumber}</Text>
           <View style={styles.clubBadge}>
             <Ionicons name="sparkles" size={12} color={homeTheme.gold} />
@@ -156,18 +157,10 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
             </>
           )}
 
-          <TouchableOpacity style={styles.menuRow}>
+          <TouchableOpacity style={styles.menuRow} onPress={() => Alert.alert('Customer Support', supportContactMessage())} accessibilityRole="button">
             <View style={styles.menuLeft}>
               <Ionicons name="help-buoy-outline" size={20} color={homeTheme.text} />
-              <Text style={styles.menuTitle}>24x7 Customer Support</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={18} color={homeTheme.muted} />
-          </TouchableOpacity>
-
-          <TouchableOpacity style={styles.menuRow}>
-            <View style={styles.menuLeft}>
-              <Ionicons name="shield-checkmark-outline" size={20} color={homeTheme.text} />
-              <Text style={styles.menuTitle}>Freshness & Quality Guarantee</Text>
+              <Text style={styles.menuTitle}>Customer Support</Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color={homeTheme.muted} />
           </TouchableOpacity>
@@ -190,7 +183,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
 
         {/* Version info */}
         <View style={styles.footerInfo}>
-          <Text style={styles.versionText}>Desi Mart App v1.0.0 (Expo Prototype)</Text>
+          <Text style={styles.versionText}>Desi Bites</Text>
           <Text style={styles.madeWithText}>Crafted with ❤️ for Android & iOS</Text>
         </View>
       </ScrollView>

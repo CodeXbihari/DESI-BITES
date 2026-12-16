@@ -59,7 +59,7 @@ export const CheckoutModal: React.FC = () => {
           <View style={styles.header}>
             <View>
               <Text style={styles.headerTitle}>Review & Pay</Text>
-              <Text style={styles.headerSubtitle}>Desi Mart Express Checkout</Text>
+              <Text style={styles.headerSubtitle}>Desi Bites Checkout</Text>
             </View>
             <TouchableOpacity
               style={styles.closeBtn}

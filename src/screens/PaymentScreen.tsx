@@ -13,6 +13,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
+import { supportContactMessage } from '../services/supportContact';
 import {
   PAYMENT_THEME,
   PAYMENT_HEADER_IMAGE,
@@ -118,7 +119,7 @@ export const PaymentScreen: React.FC<PaymentScreenProps> = ({
                 onPress={() =>
                   Alert.alert(
                     'Help & Support',
-                    'Toll Free: 1800-DESI-EXP\nWhatsApp: +91 98765 43210'
+                    supportContactMessage()
                   )
                 }
                 activeOpacity={0.7}
