@@ -38,18 +38,29 @@ check('supabase_release_selector', previewSelector.includes("EXPO_PUBLIC_DESII_E
   && previewSelector.includes("EXPO_PUBLIC_STAGING_DEMO_AUTH === '1'")
   && previewSelector.includes("EXPO_PUBLIC_DESII_BACKEND !== 'supabase'"),
   'Allow Supabase preview only for development or explicitly isolated staging demo builds.');
-check('release_gate', !/EXPO_PUBLIC_SUPABASE_AUTH_SCHEMA_READY/.test(read('app.config.js')),
-  'Acceptance and separate production approval are required before lifting the release gate.');
+const appConfig = JSON.parse(read('app.json')).expo;
+const productionBuild = JSON.parse(read('eas.json')).build?.production;
+check('supabase_auth_schema_ready', env.EXPO_PUBLIC_SUPABASE_AUTH_SCHEMA_READY === '1'
+  && /EXPO_PUBLIC_SUPABASE_AUTH_SCHEMA_READY !== '1'/.test(read('app.config.js')),
+  'Apply and verify the production email identity schema/RLS acceptance before setting the production build flag.');
+check('release_gate', false,
+  'This read-only checker never grants production approval; approve only the reviewed immutable manifest and listed operations.');
 check('supabase_auth_bridge', !read('src/backend/supabase/client.ts').includes('createFirebaseAccessToken'),
   'Replace the Firebase identity bridge with Supabase Auth and verified identity mapping.');
 const androidGradle = readOptional('android/app/build.gradle');
 check('android_native_project_present', Boolean(androidGradle),
-  'Generate the Android native project from the Expo config before checking Android release signing.');
-check('android_release_signing', Boolean(androidGradle)
-  && !/release\s*\{[\s\S]*?signingConfig signingConfigs\.debug/.test(androidGradle),
-  'Configure and verify production Android signing.');
+  'Generate the Android native project from the Expo config.');
+check('eas_project_linked', typeof appConfig.extra?.eas?.projectId === 'string'
+  && /^[0-9a-f-]{36}$/i.test(appConfig.extra.eas.projectId),
+  'Link the existing Expo project and record its project ID in app.json.');
+check('android_production_profile', productionBuild?.channel === 'production'
+  && productionBuild?.distribution === 'store' && productionBuild?.android?.buildType === 'app-bundle',
+  'Configure the Android production profile for the production channel and store App Bundle.');
+check('android_release_signing', env.DESII_EAS_ANDROID_SIGNING_VERIFIED === '1',
+  'After linking EAS, inspect the production Android keystore with eas credentials and record verification for this read-only check.');
 console.log(JSON.stringify({ repository: fileURLToPath(root), environment: target ?? 'unset',
   ready: results.every(result => result.status === 'PASS'), checks: results,
   limitations: ['Static checks only; no provider, RLS, device or payment execution is claimed.',
+    'EAS cloud signing credentials require separate verification.',
     'The intentionally excluded migration is neither inspected nor applied.'] }, null, 2));
 if (results.some(result => result.status !== 'PASS')) process.exitCode = 1;

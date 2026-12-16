@@ -9,6 +9,7 @@ export interface CustomerMenuSnapshot {
   deliveryEnabled?: boolean | null;
   deliveryRadiusMeters?: number;
   menuVersion?: number;
+  stale?: boolean;
 }
 
 // The provider's effect owns this request and returns its cleanup function.

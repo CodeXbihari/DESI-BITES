@@ -1,11 +1,14 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { Asset } from 'expo-asset';
 import { Platform } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import catalog from '../data/restaurantMenu.json';
 import { MENU_IMAGES } from '../data/menuImages';
 import { createRepositories } from '../backend/createRepositories';
 import { catalogMenuSeed, DEMO_MENU_SHOP, loadCustomerMenu, loadCustomerShopState, type CustomerMenuRepository } from '../services/customerMenu';
 import { startCustomerMenuRequest, type CustomerMenuSnapshot } from '../services/customerMenuRequest';
+import { readCustomerMenuCache, writeCustomerMenuCache } from '../services/customerMenuCache';
+import type { Entity, Shop } from '../backend/types';
 
 interface MenuState extends CustomerMenuSnapshot {
   retry: () => void;
@@ -15,22 +18,54 @@ const Context = createContext<MenuState | null>(null);
 
 // An emulator bootstrap can supply an already-authenticated, isolated repository.
 // This provider never initializes Firebase or redirects an existing Auth session.
-export function CustomerMenuProvider({ children, repository, shopId = DEMO_MENU_SHOP }: {
-  children: React.ReactNode; repository?: CustomerMenuRepository; shopId?: string;
+export function CustomerMenuProvider({ children, repository, shopId = DEMO_MENU_SHOP, initialShop }: {
+  children: React.ReactNode; repository?: CustomerMenuRepository; shopId?: string; initialShop?: Entity<Shop>;
 }) {
   const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState<Omit<MenuState, 'retry' | 'shopId'>>({ items: [], loading: true, error: null, source: repository?.kind ?? 'demo' });
   useEffect(() => {
-    return startCustomerMenuRequest(async () => {
+    let active = true;
+    let settled = false;
+    const imageKeysByUri = new Map<string, string>();
+    const resolveImage = (key: string) => {
+      if (!Object.hasOwn(MENU_IMAGES, key)) throw new Error(`Unknown bundled menu image: ${key}`);
+      const uri = Asset.fromModule(MENU_IMAGES[key]).uri;
+      imageKeysByUri.set(uri, key);
+      return uri;
+    };
+    const source = repository?.kind ?? 'demo';
+    const publish = (next: CustomerMenuSnapshot) => {
+      if (!next.loading) settled = true;
+      setState(current => {
+        if (next.loading && current.items.length) return { ...next, items: current.items, stale: true };
+        if (next.error && current.items.length) return { ...next, items: current.items, stale: true };
+        return { ...next, stale: false };
+      });
+    };
+    if (repository?.kind === 'production') {
+      void readCustomerMenuCache(AsyncStorage, shopId, resolveImage).then(items => {
+        if (!active || settled || !items?.length) return;
+        setState(current => current.items.length ? current : { ...current, items, stale: true });
+      });
+    }
+    const stopRequest = startCustomerMenuRequest(async () => {
       if (!__DEV__ && !repository) throw new Error('A signed-in Supabase customer session is required to load the production menu.');
       const selected = repository ?? await createRepositories({ authMode: 'mock', platform: Platform.OS === 'android' ? 'android' : 'web', demoMenu: catalogMenuSeed(catalog) });
-      const [items, shopState] = await Promise.all([loadCustomerMenu(selected, shopId, key => {
-        if (!Object.hasOwn(MENU_IMAGES, key)) throw new Error(`Unknown bundled menu image: ${key}`);
-        return Asset.fromModule(MENU_IMAGES[key]).uri;
-      }), loadCustomerShopState(selected, shopId)]);
+      const [items, shopState] = await Promise.all([
+        loadCustomerMenu(selected, shopId, resolveImage),
+        initialShop?.id === shopId ? Promise.resolve({
+          deliveryEnabled: initialShop.data.deliveryEnabled,
+          menuVersion: initialShop.data.menuVersion,
+          ...(initialShop.data.deliveryRadiusMeters === undefined ? {} : { deliveryRadiusMeters: initialShop.data.deliveryRadiusMeters }),
+        }) : loadCustomerShopState(selected, shopId),
+      ]);
+      if (selected.kind === 'production') {
+        void writeCustomerMenuCache(AsyncStorage, shopId, items, uri => imageKeysByUri.get(uri));
+      }
       return { items, source: selected.kind, ...shopState };
-    }, repository?.kind ?? 'demo', setState);
-  }, [repository, shopId, attempt]);
+    }, source, publish);
+    return () => { active = false; stopRequest(); };
+  }, [repository, shopId, initialShop, attempt]);
   useEffect(() => {
     if (!repository) return;
     let active = true;

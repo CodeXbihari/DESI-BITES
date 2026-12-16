@@ -2,6 +2,7 @@ import postgres from 'npm:postgres@3.4.7';
 import { createHash } from 'node:crypto';
 import { verifyRazorpaySignature } from './signatures.mjs';
 import { findProviderOrderByReceipt, ProviderOrderLookupError } from './orderLookup.mjs';
+import { razorpayKeyMatchesProject } from '../_shared/razorpayCredentials.ts';
 
 const env = (name: string) => Deno.env.get(name);
 const idPattern = /^[A-Za-z0-9_-]{1,128}$/;
@@ -32,8 +33,8 @@ function credentials() {
   const publicKey = env('RAZORPAY_KEY_ID');
   const apiSecret = env('RAZORPAY_KEY_SECRET');
   const webhookSecret = env('RAZORPAY_WEBHOOK_SECRET');
-  if (!publicKey?.startsWith('rzp_test_') || !apiSecret || !webhookSecret) {
-    throw new RequestError(503, 'Razorpay sandbox is not configured.');
+  if (!razorpayKeyMatchesProject(env('SUPABASE_URL'), publicKey) || !apiSecret || !webhookSecret) {
+    throw new RequestError(503, 'Razorpay is not configured for this environment.');
   }
   return { publicKey, apiSecret, webhookSecret };
 }

@@ -4,13 +4,13 @@ import { createSupabaseAuthAdapter } from '../src/services/supabaseAuthCore.ts';
 const session = { user:{id:'11111111-1111-4111-8111-111111111111',email:'punit@example.com',email_confirmed_at:'2026-12-05T00:00:00Z'},access_token:'synthetic-session',refresh_token:'synthetic-refresh' };
 const flush=async()=>{for(let i=0;i<5;i++) await new Promise(resolve=>setImmediate(resolve));};
 function harness() {
-  let callback, active=null, verificationError=null, mapping;
+  let callback, active=null, verificationError=null, requestError=null, mapping;
   const calls=[];
   const client={
     auth:{
       getSession:async()=>({data:{session:active},error:null}),
       onAuthStateChange:fn=>{callback=fn;return {data:{subscription:{unsubscribe(){calls.push('unsubscribe');}}}};},
-      signInWithOtp:async input=>{calls.push(input);return {error:null};},
+      signInWithOtp:async input=>{calls.push(input);return {error:requestError};},
       verifyOtp:async input=>{calls.push(input);active=verificationError?null:session;return {data:{session:active},error:verificationError};},
       signOut:async()=>{active=null;callback?.('SIGNED_OUT',null);return {error:null};},
       stopAutoRefresh:()=>calls.push('stop-refresh'),
@@ -23,10 +23,25 @@ function harness() {
   const values=[],errors=[];adapter.observeAuth(user=>values.push(user),error=>errors.push(error));
   return {adapter,calls,values,errors,client,
     failVerify:()=>{verificationError={code:'otp_expired'};},
+    failRequest:error=>{requestError=error;},
     map:fn=>{mapping=fn;},
     emit:(event,value)=>{active=value;callback(event,value);},
   };
 }
+test('email signup failures preserve safe Supabase error codes for actionable UI messages',async()=>{
+  const h=harness();await flush();h.failRequest({code:'email_address_not_authorized',message:'sensitive provider detail'});
+  await assert.rejects(h.adapter.requestOtp('new@example.com',{allowSignup:true,displayName:'New Customer'}),error=>{
+    assert.equal(error.code,'email_address_not_authorized');
+    assert.doesNotMatch(error.message,/sensitive provider detail/);
+    return true;
+  });
+});
+test('email resend failures preserve provider error codes',async()=>{
+  const h=harness();await flush();
+  const pending=await h.adapter.requestOtp('punit@example.com',{allowSignup:false,displayName:''});
+  h.failRequest({code:'over_email_send_rate_limit',message:'provider detail'});
+  await assert.rejects(pending.resend(),error=>error.code==='over_email_send_rate_limit');
+});
 test('email is normalized and signup permission is explicit; resend uses Supabase Auth',async()=>{
   const h=harness();await flush();
   const pending=await h.adapter.requestOtp(' PUNIT@Example.com ',{allowSignup:false,displayName:''});

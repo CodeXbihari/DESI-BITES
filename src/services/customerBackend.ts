@@ -1,11 +1,13 @@
 import type { CustomerOrderApi } from './customerOrders';
 import type { AccountBinding } from './customerAccount';
 import type { Repositories } from '../backend/repositories';
+import type { Entity, Shop } from '../backend/types';
 export interface CustomerBackend {
   account: AccountBinding;
   orders: CustomerOrderApi;
   repository: Repositories;
   shopId: string;
+  shop: Entity<Shop>;
   subscribeToOrders?: (refresh: () => void) => () => void;
 }
 export async function loadCustomerBackend(_uid: string): Promise<CustomerBackend> {

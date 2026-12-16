@@ -52,7 +52,7 @@ export function HomeScreen({ bottomContentInset = 0, onOpenMenu, onOpenProfile, 
     <ScrollView testID="home-content" style={styles.scroll} contentContainerStyle={{ paddingBottom: bottomContentInset + 12 }} showsVerticalScrollIndicator={false}>
       <Header variant="home" onOpenProfile={onOpenProfile} onOpenSearch={onOpenSearch} />
       <CustomerMenuStatus />
-      {!loading && !error && menuItems.length > 0 && <>
+      {menuItems.length > 0 && <>
       <View style={styles.banner} onLayout={event=>setBannerWidth(event.nativeEvent.layout.width)}>
         <ScrollView ref={bannerRef} horizontal pagingEnabled nestedScrollEnabled directionalLockEnabled={false} showsHorizontalScrollIndicator={false} onMomentumScrollEnd={event => setActiveBanner(Math.round(event.nativeEvent.contentOffset.x / event.nativeEvent.layoutMeasurement.width))}>
           {bannerItems.map(item => {
