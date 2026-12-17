@@ -4,7 +4,7 @@ Updated 17 December 2026 (IST). No production app release or store promotion has
 
 ## Recheck — 17 December 2026
 
-The 7 December checklist below is historical. Production email OTP login, owner provisioning, and protected owner dashboard access were verified on the production-configured Android QA build; evidence is recorded in `docs/production-auth-live-verification-2026-12-17.md`. An EAS production AAB exists, but it has not been submitted to Google Play. The new ₹7/km delivery-pricing migration is local only and must be validated and applied before a build using that pricing is released. Production Razorpay live mode, backup/PITR recovery, and several staging acceptance checks remain unresolved. `productionReleaseApproved` remains false, and overall status remains **NO-GO**.
+The 7 December checklist below is historical. Production email OTP login, owner provisioning, and protected owner dashboard access were verified on the production-configured Android QA build; evidence is recorded in `docs/production-auth-live-verification-2026-12-17.md`. The ₹7/km delivery-pricing migration was applied to production on 17 December; deployment checks and its internal APK are recorded in `docs/production-delivery-pricing-live-rollout-2026-12-17.md`. The APK has not been submitted to Google Play. Production Razorpay live mode, backup/PITR recovery, and several staging acceptance checks remain unresolved. `productionReleaseApproved` remains false, and overall status remains **NO-GO**.
 
 ## Required before promotion
 
@@ -18,11 +18,11 @@ The 7 December checklist below is historical. Production email OTP login, owner 
 - [ ] Resolve the ambiguous Android app chooser; verify cart persistence and account-switch isolation on a correctly identified Stage 1 app and physical Android device.
 - [ ] Refresh/review dependency advisories and resolve critical/high exploitable issues; current audit has 16 moderate and zero high/critical, including 3 moderate in the omit-dev view.
 - [ ] Confirm production backups/PITR and complete isolated restore rehearsal; retain rollback artifacts.
-- [ ] Validate the distance-pricing migration and confirm the production shop coordinates; apply the migration before releasing a build that requires distance-based delivery quotes.
+- [x] Confirm production shop coordinates, apply the distance-pricing migration, and verify its production function permissions and migration ledger entry.
 - [ ] Confirm Mappls/navigation, FCM, payment, order and notification configuration in a release-signed Android build.
 - [ ] Review database schema/migration compatibility; keep COD migration explicitly excluded until separately approved.
 - [ ] Obtain explicit approval naming the exact production manifest, operations, smoke tests and rollback plan.
 
 ## Current exclusions and isolation
 
-Production project is `cxqulxxpaorglpwowaoq`; staging is `wfjsjsmbesykvvbcsqft`. No production service was changed for the ₹7/km pricing work in this continuation. COD migration `20261202000500` remains local-only/unapplied. The authentication verification above does not verify Razorpay live payments.
+Production project is `cxqulxxpaorglpwowaoq`; staging is `wfjsjsmbesykvvbcsqft`. Only delivery quote pricing functions were changed for the 17 December rollout; COD migration `20261202000500` remains local-only/unapplied. The authentication verification above does not verify Razorpay live payments.
