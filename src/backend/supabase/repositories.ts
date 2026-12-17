@@ -108,12 +108,14 @@ export function createSupabaseRepositories(client: SupabaseClient, uid: string, 
     } },
     menu: {
       async list(shopId, categoryId) {
-        let query = client.from('menu_items').select('*').eq('shop_id', id(shopId)).eq('published', true);
+        // Keep the customer catalog response limited to fields used by the
+        // validated menu mapper; these rows are fetched during login startup.
+        let query = client.from('menu_items').select('id,name,category_id,price_paise,image_asset_key,description,availability_note,is_veg,available,published,sort_order,revision,created_at,updated_at').eq('shop_id', id(shopId)).eq('published', true);
         if (categoryId) query = query.eq('category_id', id(categoryId));
         return (await request(query.order('sort_order').order('id').limit(1000)) ?? []).map(toMenu);
       },
       async categories(shopId) {
-        const rows = await request(client.from('menu_categories').select('*').eq('shop_id', id(shopId)).eq('is_active', true).order('sort_order').order('id').limit(100));
+        const rows = await request(client.from('menu_categories').select('id,name,sort_order,is_active,image_asset_key,created_at,updated_at').eq('shop_id', id(shopId)).eq('is_active', true).order('sort_order').order('id').limit(100));
         return (rows ?? []).map(toCategory);
       },
       async ownerList(shopId) {

@@ -46,7 +46,7 @@ test('schema configuration does not grant production approval or claim remote si
   assert.equal(check(data, 'supabase_auth_schema_ready'), 'PASS');
   assert.equal(check(data, 'supabase_auth_bridge'), 'PASS');
   assert.equal(check(data, 'release_gate'), 'BLOCKED');
-  assert.equal(check(data, 'eas_project_linked'), 'BLOCKED');
+  assert.equal(check(data, 'eas_project_linked'), 'PASS');
   assert.equal(check(data, 'android_production_profile'), 'PASS');
   assert.equal(check(data, 'android_release_signing'), 'BLOCKED');
 });

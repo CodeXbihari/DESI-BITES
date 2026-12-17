@@ -24,8 +24,9 @@ const methods = [
   { id: 'bank', title: 'Net Banking', subtitle: 'Pay from your bank account', icon: 'business-outline' },
 ] as const;
 
-export function RusticPaymentScreen({ amount, busy, recovering, error, onBack, onPay }: {
+export function RusticPaymentScreen({ amount, breakdown, busy, recovering, error, onBack, onPay }: {
   amount: number;
+  breakdown?: { subtotalPaise: number; discountPaise: number; deliveryFeePaise: number };
   busy: boolean;
   recovering?: boolean;
   error: string | null;
@@ -70,6 +71,12 @@ export function RusticPaymentScreen({ amount, busy, recovering, error, onBack, o
                 <Image source={art.wallet} style={styles.wallet} resizeMode="contain" />
               </View>
             </View>
+            {breakdown ? <View style={styles.breakdown}>
+              <View style={styles.breakdownRow}><Text style={styles.breakdownLabel}>Subtotal</Text><Text style={styles.breakdownValue}>₹{(breakdown.subtotalPaise / 100).toFixed(2)}</Text></View>
+              {breakdown.discountPaise > 0 ? <View style={styles.breakdownRow}><Text style={styles.breakdownLabel}>Discount</Text><Text style={styles.breakdownValue}>−₹{(breakdown.discountPaise / 100).toFixed(2)}</Text></View> : null}
+              <View style={styles.breakdownRow}><Text style={styles.breakdownLabel}>Delivery</Text><Text style={styles.breakdownValue}>{breakdown.deliveryFeePaise === 0 ? 'FREE' : `₹${(breakdown.deliveryFeePaise / 100).toFixed(2)}`}</Text></View>
+              <Text style={styles.breakdownNote}>Final amount calculated by the shop server.</Text>
+            </View> : null}
 
             {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
             <Pressable accessibilityRole="button" accessibilityState={{ disabled: busy, busy }}
@@ -138,6 +145,11 @@ const styles = StyleSheet.create({
   amountCopy: { flex: 1, paddingRight: 8 },
   amountLabel: { color: palette.brown, fontWeight: '700', fontSize: 14 },
   amount: { color: palette.maroon, fontWeight: '900', fontSize: 35 },
+  breakdown: { gap: 5, borderRadius: 12, padding: 12, backgroundColor: '#FFF4E0', borderWidth: 1, borderColor: palette.goldCream },
+  breakdownRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 12 },
+  breakdownLabel: { color: palette.brown, fontSize: 13 },
+  breakdownValue: { color: palette.brown, fontSize: 13, fontWeight: '700' },
+  breakdownNote: { color: palette.brown, fontSize: 11, marginTop: 3 },
   wallet: { width: '34%', aspectRatio: 255 / 148, borderRadius: 6 },
   sectionHeading: { flexDirection: 'row', alignItems: 'center', gap: 10, marginVertical: 5 },
   sectionTitle: { color: palette.brown, textAlign: 'center', fontSize: 17, fontWeight: '800' },

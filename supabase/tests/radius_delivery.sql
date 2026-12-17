@@ -40,17 +40,20 @@ begin
   exception when sqlstate 'P3003' then null;
   end;
   q := public.desii_create_quote_with_destination('qa-radius',items,'home',12.943876491090993,77.51384859428826);
-  if (q->>'totalPaise')::int is distinct from 20000 or (q->>'deliveryFeePaise')::int is distinct from 0 then
-    raise exception 'Eligible delivery did not use the approved price and fee';
+  if (q->>'totalPaise')::int is distinct from 22099 or (q->>'deliveryFeePaise')::int is distinct from 2099 then
+    raise exception 'Eligible delivery did not charge ₹7 per kilometre pro-rated by distance';
   end if;
 end $$;
 
 select set_config('request.jwt.claims',
   '{"iss":"https://securetoken.google.com/desi-bytes-dbc89","aud":"desi-bytes-dbc89","sub":"qa-radius-pickup"}',true);
 do $$
+declare
+  q jsonb;
 begin
-  if (public.desii_create_quote('qa-radius','[{"menuItemId":"qa-dish","quantity":1}]','pickup')->>'totalPaise')::int is distinct from 10000 then
-    raise exception 'Delivery policy changed pickup pricing';
+  q := public.desii_create_quote('qa-radius','[{"menuItemId":"qa-dish","quantity":1}]','pickup');
+  if (q->>'totalPaise')::int is distinct from 10000 or (q->>'deliveryFeePaise')::int is distinct from 0 then
+    raise exception 'Pickup must remain free of delivery charges';
   end if;
 end $$;
 rollback;

@@ -1,4 +1,4 @@
-import { createClient, processLock, type SupabaseClient } from '@supabase/supabase-js';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { requireSupabaseEnvironment } from '../config/supabaseEnvironment.ts';
 import { createSupabaseAuthAdapter, type SupabaseAppUser } from './supabaseAuthCore.ts';
 
@@ -16,7 +16,7 @@ export function supabaseAuthRuntime() {
     const storageKey = `desii-${target.environment}-auth-v2`;
     const client = createClient(target.endpoint, target.key, { auth: {
       storage, storageKey, autoRefreshToken: true, persistSession: true,
-      detectSessionInUrl: false, lock: processLock,
+      detectSessionInUrl: false,
     } });
     runtime = { client, adapter: createSupabaseAuthAdapter(client, async () => {
       await storage.removeItem(storageKey);

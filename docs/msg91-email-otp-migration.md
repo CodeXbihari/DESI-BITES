@@ -50,3 +50,7 @@ The COD migration remains excluded and unapplied. Do not run a command that appl
 - Production is not ready for sign-in cutover until its identity SQL is reviewed/applied, SMTP/template is configured, legacy users are mapped safely, and real customer/owner/delivery RLS tests pass.
 - Staging SQL is prepared but not applied here. The current backend will reject email sessions until it is applied.
 - FCM continues to use Firebase Messaging separately; push delivery still requires its existing server-side FCM dispatcher configuration.
+
+## Production recheck — 16 December 2026
+
+The statements above describe the earlier preparation pass. A read-only check of production now confirms that `desii_private.auth_identity_map` exists with RLS enabled and no client policies, the verified Supabase subject and provisioning functions exist, authenticated users can call the provisioning RPC, and anonymous users cannot. The identity SQL is present in production even though it is intentionally outside the tracked migration ledger. This confirms schema presence only: SMTP settings, actual OTP inbox delivery, new-customer sign-in, existing-account mapping, session refresh/logout, and customer/owner/delivery RLS acceptance have not been verified in production. Do not reapply the SQL or run `db push` to apply the intentionally excluded COD migration.

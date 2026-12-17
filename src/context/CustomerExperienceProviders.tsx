@@ -38,7 +38,8 @@ export function CustomerExperienceProviders({ children }: { children: React.Reac
     </View>
   </SafeAreaView>;
   return <CustomerAccountProvider key={uid} binding={backend?.account}><AppProvider serverPricing={backend?.orders.paymentRequired}>
-    <CustomerMenuProvider repository={backend?.repository} shopId={backend?.shopId ?? DEMO_SHOP_ID} initialShop={backend?.shop}>
+    <CustomerMenuProvider key={`${uid}:${backend?.shopId ?? DEMO_SHOP_ID}`} repository={backend?.repository}
+      shopId={backend?.shopId ?? DEMO_SHOP_ID} initialShop={backend?.shop} initialMenu={backend?.initialMenu}>
       <CustomerOrdersProvider api={backend?.orders ?? null} subscribeToOrders={backend?.subscribeToOrders}>{children}</CustomerOrdersProvider>
     </CustomerMenuProvider>
   </AppProvider></CustomerAccountProvider>;

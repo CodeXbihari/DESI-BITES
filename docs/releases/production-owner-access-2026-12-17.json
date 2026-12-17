@@ -1,0 +1,31 @@
+{
+  "environment": "production",
+  "projectRef": "cxqulxxpaorglpwowaoq",
+  "gitSha": "a5d43b155cef640a3e8aee4848e2944ad1b8df42",
+  "branch": "main",
+  "dirty": false,
+  "createdAt": "2026-12-17T12:02:37.362Z",
+  "lockfileSha256": "d73aa100c8710bdd0fbcdde6358f0b21a261a77593ec18223f88aa3b2f45e90d",
+  "buildIdentifier": "f7fc2cea-c11e-41b0-b7bb-07cf858b796a",
+  "artifact": {
+    "sha256": "a9df55411b01e477666cb158d912f7ecb7498d592d78f098a17a20bcd66304ac",
+    "path": "/private/tmp/desi-bites-production-owner-candidate.aab"
+  },
+  "migrationVersions": [],
+  "functionVersions": [],
+  "testResults": {
+    "typecheck": "passed",
+    "lint": "passed",
+    "role and auth focused suite": "18 passed, 0 failed",
+    "production OTP request": "accepted by production Supabase; user reported privately completing OTP sign-in",
+    "production owner identity": "read-only query confirms 1 verified Auth account with 1 active owner membership",
+    "owner workspace UI": "passed on the authorized Android phone using the production-configured QA APK built from the candidate source; retained production session opened the OWNER dashboard, displayed Server verified, and loaded protected shop dashboard data",
+    "owner QA APK": "installed successfully over the existing app; signing SHA256 matched the currently installed app certificate; APK SHA256 f934cab6798ff579494adac1edfcda03a0956a72a66a6cccf7aeddc5c24f8d3b",
+    "authenticationVerified": true,
+    "AAB integrity": "ZIP archive clean; jarsigner verified; certificate SHA1 and SHA256 match configured EAS production keystore",
+    "EAS build": "finished"
+  },
+  "deploymentTimestamp": null,
+  "evidenceNote": "Test/deployment metadata is supplied evidence; artifact and source hashes are computed.",
+  "productionPromotionApproved": false
+}

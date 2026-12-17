@@ -43,12 +43,30 @@ test('staging tenant selection follows mapped identity and resets on logout',asy
   process.env.EXPO_PUBLIC_DESII_ENVIRONMENT='production';assert.throws(()=>applyStagingIdentity('qa3-owner'));
  }finally{for(const k of Object.keys(process.env))if(!(k in old))delete process.env[k];Object.assign(process.env,old);}
 });
-test('staging demo owner enters protected workspace only after server membership verification',()=>{
- const route=appSource.slice(appSource.indexOf('Demo accounts authenticate through Supabase Auth'));
- assert.match(route,/EXPO_PUBLIC_STAGING_DEMO_AUTH !== '1' \|\| !user/);
+test('Supabase owner enters protected workspace only after server membership verification in every hosted environment',()=>{
+ const route=appSource.slice(appSource.indexOf('Supabase identities must resolve owner membership'));
+ assert.match(route,/EXPO_PUBLIC_AUTH_MODE === 'supabase'/);
+ assert.match(route,/EXPO_PUBLIC_DESII_BACKEND === 'supabase'/);
+ assert.match(route,/!supabaseAuth \|\| !user \|\| isMockAuth/);
  assert.match(route,/createAdminApi\(user\.uid\)\.access\(\)/);
  assert.match(route,/access\.uid === user\.uid && access\.role === 'owner'/);
+ assert.match(route,/const openAdmin = \(\) =>/);
+ assert.match(route,/setOwnerRoleCheck\(\{ uid, status: 'pending' \}\)/);
+ assert.match(route,/createAdminApi\(uid\)\.access\(\)/);
+ assert.match(route,/onOpenAdmin=\{openAdmin\}/);
+ assert.match(route,/Shop administration unavailable/);
  assert.match(route,/if \(route === 'owner' && adminUid && user\?\.uid === adminUid\)/);
- assert.match(route,/ownerPending = stagingDemo && \(!ownerCheckCurrent \|\| ownerRoleCheck\.status === 'pending'\)/);
- assert.match(route,/verificationFailed: !!user && \(\!\!staff\.error/);
+ assert.match(route,/ownerPending = supabaseIdentity && \(!ownerCheckCurrent \|\| ownerRoleCheck\.status === 'pending'\)/);
+ assert.match(route,/ownerVerified: supabaseIdentity \? ownerRoleCheck\?\.status === 'owner' : adminUid === user\?\.uid/);
+ assert.match(route,/verificationFailed: !!user && \(\!\!staff\.error \|\| \(supabaseIdentity && ownerRoleCheck\?\.status === 'failed'\)\)/);
+});
+test('production owner email provisioning trusts only the verified exact email and persists shop membership',()=>{
+ const sql=readFileSync('supabase/operations/production_allowlisted_owner_email.sql','utf8');
+ assert.match(sql,/desii_private\.verified_supabase_subject\(\)/);
+ assert.match(sql,/select lower\(u\.email\)/);
+ assert.match(sql,/account_email = 'desiibites1@gmail\.com'/);
+ assert.match(sql,/insert into public\.shop_members\(shop_id,uid,role,active,granted_by,granted_at,removed_at\)/);
+ assert.match(sql,/values\('desi-bites-cafe',actor,'owner',true/);
+ assert.match(sql,/revoke all on function public\.desii_provision_identity\(\) from public,anon,authenticated/);
+ assert.match(sql,/grant execute on function public\.desii_provision_identity\(\) to authenticated/);
 });

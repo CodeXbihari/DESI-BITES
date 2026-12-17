@@ -30,7 +30,6 @@ import { useCustomerMenu } from '../context/CustomerMenuContext';
 import { openRazorpayCheckout } from '../services/razorpayCheckout';
 import { supportContactMessage } from '../services/supportContact';
 import { RusticPaymentScreen } from './RusticPaymentScreen';
-import { isSupabasePreviewEnabled } from '../config/supabasePreview';
 import { readDeliveryLocation } from '../features/maps/currentLocation';
 import type { Coordinates } from '../features/maps/coordinates';
 
@@ -63,8 +62,9 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
   const [locating, setLocating] = useState(false);
   const [locationError, setLocationError] = useState<string | null>(null);
   const address = account.selectedAddress;
+  const supabaseCheckoutEnabled = process.env.EXPO_PUBLIC_DESII_BACKEND === 'supabase';
   const addressKey = address ? `${account.uid}:${address.id}:${address.data.updatedAt.seconds}:${address.data.updatedAt.nanoseconds}` : '';
-  const destination = isSupabasePreviewEnabled() && dropoff?.addressKey === addressKey ? dropoff : null;
+  const destination = supabaseCheckoutEnabled && dropoff?.addressKey === addressKey ? dropoff : null;
   const hasRecoverableAttempt = Boolean(orders.attempt && ['review', 'uncertain'].includes(orders.phase));
   const selectedPaymentMethod = hasRecoverableAttempt ? orders.attempt?.draft.paymentMethod ?? 'razorpay' : paymentMethod;
   const isRecoveredCodAttempt = orders.attempt?.draft.paymentMethod === 'cash_on_delivery';
@@ -83,7 +83,7 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
   useEffect(() => { if (orders.success && seenSuccess.current !== orders.success.id) { seenSuccess.current = orders.success.id; onConfirmed?.(orders.success.id); } }, [orders.success, onConfirmed]);
   const ready = cartReady && orders.enabled && !orders.restoring && !['quoting', 'confirming', 'uncertain'].includes(orders.phase)
     && canReviewCheckout(cart, fulfillment, deliveryAddressDraft) && (fulfillment === 'pickup'
-      || (deliveryEnabled !== false && hasValidDeliveryAddress(account) && (!deliveryRadiusMeters || destination !== null)));
+      || (deliveryEnabled !== false && hasValidDeliveryAddress(account) && (!supabaseCheckoutEnabled || destination !== null)));
   const items = cart.map(({ product, quantity }) => ({ ...product, quantity }));
   const recoveredQuote = orders.phase === 'uncertain' && (orders.paymentRequired || cashOnDelivery || orders.attempt?.draft.paymentMethod === 'cash_on_delivery') ? orders.attempt?.quote : undefined;
   const canContinue = cartReady && (cashOnDelivery ? ready && orders.phase !== 'uncertain' : ready || Boolean(recoveredQuote)) && !paymentBusy;
@@ -159,6 +159,8 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
 
   if (paymentQuoteId && orders.paymentRequired && orders.attempt?.quote.quoteId === paymentQuoteId) {
     return <RusticPaymentScreen amount={orders.attempt.quote.totalPaise / 100}
+      breakdown={{ subtotalPaise: orders.attempt.quote.subtotalPaise, discountPaise: orders.attempt.quote.discountPaise,
+        deliveryFeePaise: orders.attempt.quote.deliveryFeePaise }}
       busy={paymentBusy || orders.phase === 'confirming'}
       recovering={orders.phase === 'uncertain'}
       error={paymentError ?? orders.checkoutError}
@@ -360,10 +362,11 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
                 </TouchableOpacity>
               ))}
             </View>
-            <Text style={styles.timeText}>{fulfillment === 'pickup' ? 'No delivery address or delivery fee required.' : deliveryEnabled === false
+            <Text style={styles.timeText}>{fulfillment === 'pickup' ? 'Pickup has no delivery charge.' : deliveryEnabled === false
               ? 'Delivery is currently unavailable. Pickup remains available.'
+              : supabaseCheckoutEnabled ? `Delivery is ₹7 per kilometre, pro-rated by distance from the shop. A drop-off location is required; the server confirms the distance and total before payment${deliveryRadiusMeters ? `, within the ${deliveryRadiusMeters / 1000} km delivery limit` : ''}.`
               : deliveryRadiusMeters ? 'Your delivery eligibility and fee are confirmed before payment.'
-              : 'Delivery is handled manually by the shop. No delivery charge is configured.'}</Text>
+              : 'Delivery charge is confirmed at checkout.'}</Text>
             {fulfillment === 'pickup' ? <View style={styles.pickupEstimate}><Text style={styles.billLabel}>Expected collection time · optional</Text><View style={styles.fulfillmentOptions}>{[[null, 'No estimate'], ['30', 'In 30 minutes'], ['60', 'In 1 hour'], ['120', 'In 2 hours']].map(([minutes, label]) => <TouchableOpacity key={minutes ?? 'none'} accessibilityRole="button" accessibilityState={{ selected: pickupEstimate === minutes }} onPress={() => setPickupEstimate(minutes)} style={[styles.fulfillmentOption, pickupEstimate === minutes && styles.fulfillmentSelected]}><Text style={styles.billLabel}>{label}</Text></TouchableOpacity>)}</View><Text style={styles.timeText}>This is your estimate; it does not mark the order collected.</Text></View> : null}
           </View>
 
@@ -396,7 +399,10 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
             </View>
             <View style={styles.billRow}>
               <Text style={styles.billLabel}>Delivery</Text>
-              <Text style={styles.billValue}>{orders.paymentRequired ? 'Set by shop' : `₹${deliveryFee}`}</Text>
+              <Text style={styles.billValue}>{fulfillment === 'pickup' ? 'FREE' : orders.attempt
+                ? `₹${(orders.attempt.quote.deliveryFeePaise / 100).toFixed(2)}`
+                : supabaseCheckoutEnabled ? '₹7 / km · confirmed in quote'
+                : orders.paymentRequired ? 'Calculated at checkout' : `₹${deliveryFee.toFixed(2)}`}</Text>
             </View>
             {!orders.paymentRequired && discount > 0 && (
               <View style={styles.billRow}>
@@ -412,8 +418,9 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
             <View style={styles.billDivider} />
 
             <View style={styles.totalRow}>
-              <Text style={styles.totalLabel}>Estimated total</Text>
-              <Text style={styles.totalValue}>₹{grandTotal.toFixed(2)}</Text>
+              <Text style={styles.totalLabel}>{fulfillment === 'delivery' && supabaseCheckoutEnabled && !orders.attempt ? 'Estimated subtotal · delivery added after quote' : 'Estimated total'}</Text>
+              <Text style={styles.totalValue}>{fulfillment === 'delivery' && supabaseCheckoutEnabled && !orders.attempt
+                ? `₹${subtotal.toFixed(2)} + delivery` : `₹${orders.attempt ? (orders.attempt.quote.totalPaise / 100).toFixed(2) : grandTotal.toFixed(2)}`}</Text>
             </View>
           </View>
 
@@ -422,13 +429,13 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
               <Text style={styles.addressTitle}>Delivery address (required)</Text>
               <SavedAddresses />
               {!hasValidDeliveryAddress(account) && <Text style={styles.errorText}>Select a valid saved delivery address to review checkout.</Text>}
-              {isSupabasePreviewEnabled() && hasValidDeliveryAddress(account) ? <>
-                <TouchableOpacity accessibilityRole="button" disabled={locating} onPress={() => void captureDropoff()} style={styles.fulfillmentOption}>
-                  <Text style={styles.billLabel}>{locating ? 'Reading your location…' : destination ? 'Remove drop-off pin' : 'Use current location for this drop-off'}</Text>
+              {supabaseCheckoutEnabled && hasValidDeliveryAddress(account) ? <>
+                <TouchableOpacity accessibilityRole="button" accessibilityState={{ disabled: locating }} disabled={locating} onPress={() => void captureDropoff()} style={styles.fulfillmentOption}>
+                  <Text style={styles.billLabel}>{locating ? 'Reading your location…' : destination ? 'Remove drop-off location' : 'Confirm current location as drop-off'}</Text>
                 </TouchableOpacity>
-                <Text style={styles.timeText}>{deliveryRadiusMeters
-                  ? `Add your drop-off pin before checkout so we can confirm it is within ${deliveryRadiusMeters / 1000} km of the shop. The assigned agent can use the pin after pickup.`
-                  : 'Optional. Add a pin from the delivery address. The assigned agent can use it in Mappls after pickup.'}</Text>
+                <Text style={styles.timeText}>{destination
+                  ? `Drop-off location confirmed. The server calculates ₹7 per kilometre, pro-rated by distance${deliveryRadiusMeters ? `, and checks the ${deliveryRadiusMeters / 1000} km service limit` : ''}. The point is shared with your assigned delivery agent for navigation.`
+                  : `Required to calculate delivery at ₹7 per kilometre, pro-rated by distance${deliveryRadiusMeters ? `, and check that the drop-off is within ${deliveryRadiusMeters / 1000} km` : ''}. Confirm you are at the delivery destination before continuing. The point is shared with your assigned delivery agent for navigation.`}</Text>
                 {locationError ? <Text accessibilityRole="alert" style={styles.errorText}>{locationError}</Text> : null}
               </> : null}
             </View>

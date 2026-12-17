@@ -4,6 +4,9 @@ import { createSupabaseRepositories, postgresInstant, unwrap } from '../backend/
 import { id, record } from '../backend/validation';
 import { createCustomerOrderApi } from './customerOrders';
 import type { CustomerBackend } from './customerBackend';
+import { loadCustomerMenu } from './customerMenu';
+import { Asset } from 'expo-asset';
+import { MENU_IMAGES } from '../data/menuImages';
 
 export async function createSupabaseCustomerBackend(
   uid: string, currentUser: () => BackendTokenUser | null, shopId: string,
@@ -11,6 +14,16 @@ export async function createSupabaseCustomerBackend(
   const { client } = createSupabaseSession(uid, currentUser);
   const getUid = () => currentUser()?.uid ?? null;
   const { repository, order, request } = createSupabaseRepositories(client, uid, getUid);
+  const resolveImage = (key: string) => {
+    if (!Object.hasOwn(MENU_IMAGES, key)) throw new Error(`Unknown bundled menu image: ${key}`);
+    return Asset.fromModule(MENU_IMAGES[key]).uri;
+  };
+  // These independent public catalog reads share the startup latency. Previously
+  // the shop read completed before the menu provider began its two queries.
+  const initialMenu = loadCustomerMenu(repository, shopId, resolveImage);
+  // The shop request may reject first; attach a handler immediately while
+  // preserving the original rejection for the menu provider to report/retry.
+  void initialMenu.catch(() => {});
   const shop = await repository.shop.get(shopId);
   if (!shop) throw new Error('The configured shop could not be loaded from Supabase.');
   const orders = createCustomerOrderApi(uid, getUid, repository, async (name, input) => {
@@ -73,6 +86,6 @@ export async function createSupabaseCustomerBackend(
     return unwrap(response);
   }, quoteId => `supabase_order_${id(quoteId)}`, shopId, shop.data.cashOnDeliveryEnabled === true);
 
-  return { repository, account: { repository, getUid }, orders, shopId, shop,
+  return { repository, account: { repository, getUid }, orders, shopId, shop, initialMenu,
     subscribeToOrders: onChange => subscribeToShopOrders(client, shopId, onChange, onChange) };
 }

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -355,6 +355,7 @@ function AppContent() {
   const [hasCompletedOnboarding, setHasCompletedOnboarding] = useState(false);
   const [adminUid, setAdminUid] = useState<string | null>(null);
   const [ownerRoleCheck, setOwnerRoleCheck] = useState<{ uid: string; status: 'pending' | 'owner' | 'not-owner' | 'failed' } | null>(null);
+  const ownerCheckSequence = useRef(0);
   const [navigationReady, setNavigationReady] = useState(false);
   const [customerNotificationOrderId, setCustomerNotificationOrderId] = useState<string | null>(null);
   const [staffNotificationOrderId, setStaffNotificationOrderId] = useState<string | null>(null);
@@ -373,11 +374,13 @@ function AppContent() {
   }, [customerNotificationOrderId, user?.uid, staff.account?.uid, adminUid, navigationReady]);
 
   useEffect(() => { setAdminUid(null); }, [user?.uid]);
-  // Demo accounts authenticate through Supabase Auth. Keep the customer route
-  // closed until both delivery membership and owner membership have resolved
-  // for the current UID; otherwise an owner can briefly land in customer UI.
+  // Supabase identities must resolve owner membership from the backend before
+  // choosing a route. This applies to staging and production; email text alone
+  // never grants owner access.
   useEffect(() => {
-    if (process.env.EXPO_PUBLIC_STAGING_DEMO_AUTH !== '1' || !user) {
+    const supabaseAuth = process.env.EXPO_PUBLIC_AUTH_MODE === 'supabase'
+      && process.env.EXPO_PUBLIC_DESII_BACKEND === 'supabase';
+    if (!supabaseAuth || !user || isMockAuth) {
       setOwnerRoleCheck(null);
       return;
     }
@@ -386,12 +389,13 @@ function AppContent() {
       return;
     }
     let active = true;
+    const sequence = ++ownerCheckSequence.current;
     setOwnerRoleCheck({ uid: user.uid, status: 'pending' });
     const admin = Platform.OS === 'web'
       ? import('./src/features/admin/adminBackend.web')
       : import('./src/features/admin/adminBackend.native');
     void admin.then(({ createAdminApi }) => createAdminApi(user.uid).access()).then(access => {
-      if (!active) return;
+      if (!active || ownerCheckSequence.current !== sequence) return;
       if (access.uid !== user.uid || access.role !== 'owner') {
         setOwnerRoleCheck({ uid: user.uid, status: 'failed' });
         return;
@@ -399,7 +403,7 @@ function AppContent() {
       setOwnerRoleCheck({ uid: user.uid, status: 'owner' });
       setAdminUid(user.uid);
     }).catch(error => {
-      if (!active) return;
+      if (!active || ownerCheckSequence.current !== sequence) return;
       const code = (error as { code?: string })?.code;
       if (typeof __DEV__ !== 'undefined' && __DEV__ && process.env.EXPO_PUBLIC_STAGING_DEMO_AUTH === '1') {
         console.warn('[staging-owner-check]', { code: typeof code === 'string' ? code.slice(0, 80) : 'unclassified' });
@@ -410,7 +414,7 @@ function AppContent() {
         status: code === 'functions/permission-denied' || code === '42501' ? 'not-owner' : 'failed' });
     });
     return () => { active = false; };
-  }, [user?.uid, staff.account?.uid]);
+  }, [user?.uid, staff.account?.uid, isMockAuth]);
   useEffect(() => {
     if (!ownerNotificationOrderId || !user || isMockAuth) return;
     let active = true;
@@ -443,9 +447,36 @@ function AppContent() {
     return <SplashScreen />;
   }
 
-  const stagingDemo = process.env.EXPO_PUBLIC_STAGING_DEMO_AUTH === '1' && !!user;
+  const supabaseIdentity = process.env.EXPO_PUBLIC_AUTH_MODE === 'supabase'
+    && process.env.EXPO_PUBLIC_DESII_BACKEND === 'supabase' && !!user && !isMockAuth;
   const ownerCheckCurrent = !!user && ownerRoleCheck?.uid === user.uid;
-  const ownerPending = stagingDemo && (!ownerCheckCurrent || ownerRoleCheck.status === 'pending');
+  const openAdmin = () => {
+    if (!user || isMockAuth) return;
+    const uid = user.uid;
+    const sequence = ++ownerCheckSequence.current;
+    setOwnerRoleCheck({ uid, status: 'pending' });
+    const admin = Platform.OS === 'web'
+      ? import('./src/features/admin/adminBackend.web')
+      : import('./src/features/admin/adminBackend.native');
+    void admin.then(({ createAdminApi }) => createAdminApi(uid).access()).then(access => {
+      if (ownerCheckSequence.current !== sequence || user?.uid !== uid) return;
+      if (access.uid !== uid || access.role !== 'owner') {
+        setOwnerRoleCheck({ uid, status: 'not-owner' });
+        Alert.alert('Shop administration unavailable', 'The server did not confirm owner access for this account.');
+        return;
+      }
+      setOwnerRoleCheck({ uid, status: 'owner' });
+      setAdminUid(uid);
+    }).catch(error => {
+      if (ownerCheckSequence.current !== sequence || user?.uid !== uid) return;
+      const code = (error as { code?: string })?.code;
+      setOwnerRoleCheck({ uid, status: code === 'functions/permission-denied' || code === '42501' ? 'not-owner' : 'failed' });
+      Alert.alert('Shop administration unavailable', code === 'functions/permission-denied' || code === '42501'
+        ? 'This account does not have active owner access.'
+        : 'Owner access could not be verified. Check your connection and try again.');
+    });
+  };
+  const ownerPending = supabaseIdentity && (!ownerCheckCurrent || ownerRoleCheck.status === 'pending');
   const route = resolveProtectedAppRoute({
     initializing: false,
     uid: user?.uid ?? null,
@@ -455,8 +486,8 @@ function AppContent() {
     staffVerified: !!staff.account && staff.account.uid === user?.uid,
     ownerPending,
     ownerUid: ownerRoleCheck?.uid,
-    ownerVerified: stagingDemo ? ownerRoleCheck?.status === 'owner' : adminUid === user?.uid,
-    verificationFailed: !!user && (!!staff.error || (stagingDemo && ownerRoleCheck?.status === 'failed')),
+    ownerVerified: supabaseIdentity ? ownerRoleCheck?.status === 'owner' : adminUid === user?.uid,
+    verificationFailed: !!user && (!!staff.error || (supabaseIdentity && ownerRoleCheck?.status === 'failed')),
   });
 
   if (route === 'delivery' && staff.account && user?.uid === staff.account.uid) {
@@ -490,7 +521,7 @@ function AppContent() {
     <SafeAreaProvider>
       <CustomerExperienceProviders>
         <NavigationContainer ref={rootNavigationRef} onReady={() => setNavigationReady(true)}>
-          <RootNavigator initialRoute={hasCompletedOnboarding ? 'Login' : 'Onboarding'} onOnboardingChange={setHasCompletedOnboarding} onOpenAdmin={() => { if (user && !isMockAuth) setAdminUid(user.uid); }} />
+          <RootNavigator initialRoute={hasCompletedOnboarding ? 'Login' : 'Onboarding'} onOnboardingChange={setHasCompletedOnboarding} onOpenAdmin={openAdmin} />
         </NavigationContainer>
       </CustomerExperienceProviders>
     </SafeAreaProvider>

@@ -33,6 +33,7 @@ firestore-debug.log*
 ui-debug.log*
 .firebase/
 supabase/.temp/
+**/supabase/.temp/
 
 # Local Firebase client configuration and environment overrides
 .env

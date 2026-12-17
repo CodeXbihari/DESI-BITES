@@ -123,6 +123,27 @@ test('delivery requires a valid selected saved address rather than an independen
   assert.doesNotMatch(reviewButton(entered), /aria-disabled="true"/);
 });
 
+test('Supabase delivery requires a confirmed drop-off for the ₹7/km quote while pickup remains free', () => {
+  const previousBackend = process.env.EXPO_PUBLIC_DESII_BACKEND;
+  process.env.EXPO_PUBLIC_DESII_BACKEND = 'supabase';
+  try {
+    const account = { selectedAddressId: 'home', addresses: [saved] };
+    const delivery = render({ cart: [fixture], cartSubtotal: 240, finalTotal: 240, fulfillment: 'delivery' }, account);
+    assert.match(delivery, /₹7 per kilometre, pro-rated by distance/);
+    assert.match(delivery, /Confirm current location as drop-off/);
+    assert.match(delivery, /₹7 \/ km · confirmed in quote/);
+    assert.match(reviewButton(delivery), /aria-disabled="true"/);
+
+    const pickup = render({ cart: [fixture], cartSubtotal: 240, finalTotal: 240, fulfillment: 'pickup' });
+    assert.match(pickup, /Pickup has no delivery charge/);
+    assert.match(pickup, />FREE</);
+    assert.doesNotMatch(reviewButton(pickup), /aria-disabled="true"/);
+  } finally {
+    if (previousBackend === undefined) delete process.env.EXPO_PUBLIC_DESII_BACKEND;
+    else process.env.EXPO_PUBLIC_DESII_BACKEND = previousBackend;
+  }
+});
+
 test('loading, errors, mutations and malformed selected addresses block delivery but not pickup', () => {
   const values = { cart: [fixture], cartSubtotal: 240, finalTotal: 275 };
   for (const state of [{ loading: true }, { busy: true }, { error: 'Offline' }, { addresses: [{ ...saved, data: { ...saved.data, pincode: '000000' } }] }]) {
@@ -226,11 +247,12 @@ test('customer history and details show the stored paid or refunded state', () =
 test('rustic payment presentation uses the quoted amount and contains no simulation actions', () => {
   const { RusticPaymentScreen } = load(path.join(root, 'src/screens/RusticPaymentScreen.tsx'));
   const html = renderToStaticMarkup(React.createElement(RusticPaymentScreen, {
-    amount: 225.50, busy: false, error: null, onBack() {}, onPay() {},
+    amount: 225.50, breakdown: { subtotalPaise: 22000, discountPaise: 1000, deliveryFeePaise: 150 }, busy: false, error: null, onBack() {}, onPay() {},
   }));
   assert.match(html, /Make a Payment/);
   assert.match(html, /₹225.50/);
   assert.match(html, /Net Banking/);
   assert.match(html, /Continue to Razorpay/);
+  assert.match(html, /Subtotal/); assert.match(html, /Delivery/); assert.match(html, /₹1\.50/);
   assert.doesNotMatch(html, /Simulate|Demo payment/);
 });

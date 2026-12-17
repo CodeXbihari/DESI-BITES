@@ -28,6 +28,12 @@
           "backgroundColor": "#FF6B00"
         }
       ]
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "7dcaf5c4-a844-4b14-985d-92653e80195a"
+      }
+    },
+    "owner": "punitks-team"
   }
 }

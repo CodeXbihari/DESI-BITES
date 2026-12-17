@@ -66,7 +66,7 @@ export function createCustomerOrderSession(uid: string, getUid: () => string | n
     } catch (error) {
       if (ticket !== quoteVersion) return;
       const failure = error as Error & { code?: string };
-      const deliveryError = ['P3001', 'P3002', 'P3003'].includes(failure?.code ?? '') ? failure.message : undefined;
+      const deliveryError = ['P3001', 'P3002', 'P3003', 'P3004'].includes(failure?.code ?? '') ? failure.message : undefined;
       publish({ phase: 'error', checkoutError: deliveryError || 'Quote could not be loaded. Check your cart/address and request a new quote.' });
     }
   }

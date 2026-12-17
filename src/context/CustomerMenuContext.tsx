@@ -18,8 +18,9 @@ const Context = createContext<MenuState | null>(null);
 
 // An emulator bootstrap can supply an already-authenticated, isolated repository.
 // This provider never initializes Firebase or redirects an existing Auth session.
-export function CustomerMenuProvider({ children, repository, shopId = DEMO_MENU_SHOP, initialShop }: {
+export function CustomerMenuProvider({ children, repository, shopId = DEMO_MENU_SHOP, initialShop, initialMenu }: {
   children: React.ReactNode; repository?: CustomerMenuRepository; shopId?: string; initialShop?: Entity<Shop>;
+  initialMenu?: Promise<CustomerMenuSnapshot['items']>;
 }) {
   const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState<Omit<MenuState, 'retry' | 'shopId'>>({ items: [], loading: true, error: null, source: repository?.kind ?? 'demo' });
@@ -33,6 +34,11 @@ export function CustomerMenuProvider({ children, repository, shopId = DEMO_MENU_
       imageKeysByUri.set(uri, key);
       return uri;
     };
+    // Startup menu snapshots were resolved in the backend service, so seed the
+    // reverse map used to persist their bundled image keys.
+    for (const [key, module] of Object.entries(MENU_IMAGES)) {
+      imageKeysByUri.set(Asset.fromModule(module).uri, key);
+    }
     const source = repository?.kind ?? 'demo';
     const publish = (next: CustomerMenuSnapshot) => {
       if (!next.loading) settled = true;
@@ -52,7 +58,9 @@ export function CustomerMenuProvider({ children, repository, shopId = DEMO_MENU_
       if (!__DEV__ && !repository) throw new Error('A signed-in Supabase customer session is required to load the production menu.');
       const selected = repository ?? await createRepositories({ authMode: 'mock', platform: Platform.OS === 'android' ? 'android' : 'web', demoMenu: catalogMenuSeed(catalog) });
       const [items, shopState] = await Promise.all([
-        loadCustomerMenu(selected, shopId, resolveImage),
+        selected.kind === 'production' && initialMenu && attempt === 0
+          ? initialMenu
+          : loadCustomerMenu(selected, shopId, resolveImage),
         initialShop?.id === shopId ? Promise.resolve({
           deliveryEnabled: initialShop.data.deliveryEnabled,
           menuVersion: initialShop.data.menuVersion,
@@ -65,7 +73,7 @@ export function CustomerMenuProvider({ children, repository, shopId = DEMO_MENU_
       return { items, source: selected.kind, ...shopState };
     }, source, publish);
     return () => { active = false; stopRequest(); };
-  }, [repository, shopId, initialShop, attempt]);
+  }, [repository, shopId, initialShop, initialMenu, attempt]);
   useEffect(() => {
     if (!repository) return;
     let active = true;
