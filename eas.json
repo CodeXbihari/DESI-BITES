@@ -6,6 +6,12 @@
       "distribution": "store",
       "env": { "DESII_BUILD_TARGET": "production" },
       "android": { "buildType": "app-bundle" }
+    },
+    "production-apk": {
+      "extends": "production",
+      "environment": "production",
+      "distribution": "internal",
+      "android": { "buildType": "apk" }
     }
   }
 }
