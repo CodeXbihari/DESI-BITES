@@ -123,15 +123,16 @@ test('delivery requires a valid selected saved address rather than an independen
   assert.doesNotMatch(reviewButton(entered), /aria-disabled="true"/);
 });
 
-test('Supabase delivery requires a confirmed drop-off for the ₹7/km quote while pickup remains free', () => {
+test('Supabase delivery requires a confirmed drop-off before calculating the final total while pickup remains free', () => {
   const previousBackend = process.env.EXPO_PUBLIC_DESII_BACKEND;
   process.env.EXPO_PUBLIC_DESII_BACKEND = 'supabase';
   try {
     const account = { selectedAddressId: 'home', addresses: [saved] };
     const delivery = render({ cart: [fixture], cartSubtotal: 240, finalTotal: 240, fulfillment: 'delivery' }, account);
-    assert.match(delivery, /₹7 per kilometre, pro-rated by distance/);
+    assert.match(delivery, /Confirm your drop-off location below to calculate the final total/);
     assert.match(delivery, /Confirm current location as drop-off/);
-    assert.match(delivery, /₹7 \/ km · confirmed in quote/);
+    assert.match(delivery, /Calculated before payment/);
+    assert.doesNotMatch(delivery, /₹7|per kilometre|pro-rated/);
     assert.match(reviewButton(delivery), /aria-disabled="true"/);
 
     const pickup = render({ cart: [fixture], cartSubtotal: 240, finalTotal: 240, fulfillment: 'pickup' });
@@ -247,12 +248,12 @@ test('customer history and details show the stored paid or refunded state', () =
 test('rustic payment presentation uses the quoted amount and contains no simulation actions', () => {
   const { RusticPaymentScreen } = load(path.join(root, 'src/screens/RusticPaymentScreen.tsx'));
   const html = renderToStaticMarkup(React.createElement(RusticPaymentScreen, {
-    amount: 225.50, breakdown: { subtotalPaise: 22000, discountPaise: 1000, deliveryFeePaise: 150 }, busy: false, error: null, onBack() {}, onPay() {},
+    amount: 225.50, busy: false, error: null, onBack() {}, onPay() {},
   }));
   assert.match(html, /Make a Payment/);
   assert.match(html, /₹225.50/);
-  assert.match(html, /Net Banking/);
-  assert.match(html, /Continue to Razorpay/);
-  assert.match(html, /Subtotal/); assert.match(html, /Delivery/); assert.match(html, /₹1\.50/);
+  assert.match(html, /Make Payments/);
+  assert.doesNotMatch(html, /Payment methods|UPI|Net Banking|Debit \/ Credit Card/);
+  assert.doesNotMatch(html, /Continue to Razorpay|Subtotal|Delivery/);
   assert.doesNotMatch(html, /Simulate|Demo payment/);
 });

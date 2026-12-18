@@ -18,15 +18,8 @@ const palette = {
   gold: '#FFB000', terracotta: '#C46E32', burnt: '#A94C17', hero: '#62290F',
 };
 
-const methods = [
-  { id: 'upi', title: 'UPI', subtitle: 'Pay using GPay, PhonePe, Paytm and more', icon: 'flash-outline' },
-  { id: 'card', title: 'Debit / Credit Card', subtitle: 'Visa, Mastercard, RuPay and more', icon: 'card-outline' },
-  { id: 'bank', title: 'Net Banking', subtitle: 'Pay from your bank account', icon: 'business-outline' },
-] as const;
-
-export function RusticPaymentScreen({ amount, breakdown, busy, recovering, error, onBack, onPay }: {
+export function RusticPaymentScreen({ amount, busy, recovering, error, onBack, onPay }: {
   amount: number;
-  breakdown?: { subtotalPaise: number; discountPaise: number; deliveryFeePaise: number };
   busy: boolean;
   recovering?: boolean;
   error: string | null;
@@ -61,7 +54,7 @@ export function RusticPaymentScreen({ amount, breakdown, busy, recovering, error
               <Text accessibilityRole="header" style={styles.title}>Make a Payment</Text>
               <Ionicons name="sparkles" color={palette.burnt} size={20} />
             </View>
-            <Text style={styles.subtitle}>Choose your payment method in Razorpay</Text>
+            <Text style={styles.subtitle}>Secure payment</Text>
             <View style={styles.amountCard}>
               <View style={styles.amountInner}>
                 <View style={styles.amountCopy}>
@@ -71,37 +64,12 @@ export function RusticPaymentScreen({ amount, breakdown, busy, recovering, error
                 <Image source={art.wallet} style={styles.wallet} resizeMode="contain" />
               </View>
             </View>
-            {breakdown ? <View style={styles.breakdown}>
-              <View style={styles.breakdownRow}><Text style={styles.breakdownLabel}>Subtotal</Text><Text style={styles.breakdownValue}>₹{(breakdown.subtotalPaise / 100).toFixed(2)}</Text></View>
-              {breakdown.discountPaise > 0 ? <View style={styles.breakdownRow}><Text style={styles.breakdownLabel}>Discount</Text><Text style={styles.breakdownValue}>−₹{(breakdown.discountPaise / 100).toFixed(2)}</Text></View> : null}
-              <View style={styles.breakdownRow}><Text style={styles.breakdownLabel}>Delivery</Text><Text style={styles.breakdownValue}>{breakdown.deliveryFeePaise === 0 ? 'FREE' : `₹${(breakdown.deliveryFeePaise / 100).toFixed(2)}`}</Text></View>
-              <Text style={styles.breakdownNote}>Final amount calculated by the shop server.</Text>
-            </View> : null}
-
             {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
-            <Pressable accessibilityRole="button" accessibilityState={{ disabled: busy, busy }}
+            <Pressable accessibilityRole="button" accessibilityLabel={recovering ? 'Check or retry payment' : 'Make Payments'} accessibilityState={{ disabled: busy, busy }}
               disabled={busy} style={styles.primary} onPress={onPay}>
               {busy ? <ActivityIndicator color={palette.cream} accessibilityLabel="Checking payment" />
-                : <Text style={styles.primaryText}>{recovering ? 'Check or retry payment' : 'Continue to Razorpay'}</Text>}
+                : <Text style={styles.primaryText}>{recovering ? 'Check or retry payment' : 'Make Payments'}</Text>}
             </Pressable>
-
-            <View style={styles.sectionHeading}>
-              <View style={styles.line} />
-              <Text accessibilityRole="header" style={styles.sectionTitle}>Payment methods</Text>
-              <View style={styles.line} />
-            </View>
-
-            {methods.map(method => (
-              <View key={method.id} style={styles.method}>
-                <View style={styles.methodIcon}>
-                  <Ionicons name={method.icon} size={23} color={palette.maroon} />
-                </View>
-                <View style={styles.methodCopy}>
-                  <Text style={styles.methodTitle}>{method.title}</Text>
-                  <Text style={styles.methodSubtitle}>{method.subtitle}</Text>
-                </View>
-              </View>
-            ))}
           </View>
         </View>
       </ScrollView>
@@ -145,19 +113,8 @@ const styles = StyleSheet.create({
   amountCopy: { flex: 1, paddingRight: 8 },
   amountLabel: { color: palette.brown, fontWeight: '700', fontSize: 14 },
   amount: { color: palette.maroon, fontWeight: '900', fontSize: 35 },
-  breakdown: { gap: 5, borderRadius: 12, padding: 12, backgroundColor: '#FFF4E0', borderWidth: 1, borderColor: palette.goldCream },
-  breakdownRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 12 },
-  breakdownLabel: { color: palette.brown, fontSize: 13 },
-  breakdownValue: { color: palette.brown, fontSize: 13, fontWeight: '700' },
-  breakdownNote: { color: palette.brown, fontSize: 11, marginTop: 3 },
   wallet: { width: '34%', aspectRatio: 255 / 148, borderRadius: 6 },
-  sectionHeading: { flexDirection: 'row', alignItems: 'center', gap: 10, marginVertical: 5 },
   sectionTitle: { color: palette.brown, textAlign: 'center', fontSize: 17, fontWeight: '800' },
-  line: { flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: palette.brown },
-  method: { minHeight: 60, flexDirection: 'row', gap: 9, alignItems: 'center', borderWidth: 1, borderColor: palette.brown, borderRadius: 15, padding: 9, backgroundColor: '#FFF4E0' },
-  methodIcon: { width: 37, height: 37, borderRadius: 10, backgroundColor: palette.goldCream, alignItems: 'center', justifyContent: 'center' },
-  methodCopy: { flex: 1 },
-  methodTitle: { color: palette.brown, fontWeight: '800', fontSize: 16 },
   methodSubtitle: { color: palette.brown, fontSize: 12, lineHeight: 17 },
   overlay: { flex: 1, backgroundColor: 'rgba(45,15,5,0.60)', justifyContent: 'flex-end', alignItems: 'center' },
   sheet: { width: '100%', maxWidth: 520, maxHeight: '85%', backgroundColor: palette.cream, borderTopLeftRadius: 22, borderTopRightRadius: 22 },

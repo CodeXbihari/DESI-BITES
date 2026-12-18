@@ -18,7 +18,6 @@ import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import {
   CHECKOUT_THEME,
-  CHECKOUT_HEADER_IMAGE,
 } from '../data/checkoutData';
 
 import { useApp } from '../context/AppContext';
@@ -47,11 +46,10 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
   } = useApp();
   const cartReady = cartReadyValue !== false;
   const account = useCustomerAccount();
-  const { deliveryEnabled, deliveryRadiusMeters, shopId } = useCustomerMenu();
+  const { deliveryEnabled, shopId } = useCustomerMenu();
   const orders = useCustomerOrders();
   const seenSuccess = useRef(orders.success?.id);
   const [promoCode, setPromoCode] = useState('');
-  const [pickupEstimate, setPickupEstimate] = useState<string | null>('30');
   const [paymentMethod, setPaymentMethod] = useState<'razorpay' | 'cash_on_delivery'>('razorpay');
   const [promoError, setPromoError] = useState('');
   const paymentLock = useRef(false);
@@ -71,11 +69,10 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
   const cashOnDelivery = orders.paymentRequired && selectedPaymentMethod === 'cash_on_delivery'
     && (isRecoveredCodAttempt || (orders.cashOnDeliveryEnabled && fulfillment === 'delivery'));
   const draft: CheckoutDraft = { input: { shopId, items: cart.map(item => ({ menuItemId: item.product.id, quantity: item.quantity })),
-    couponCode: orders.paymentRequired ? null : appliedCoupon, ...(fulfillment === 'pickup' ? { fulfillment: 'pickup', addressId: null,
-      ...(pickupEstimate ? { estimatedPickupAt: { seconds: Math.floor((Date.now() + Number(pickupEstimate) * 60_000) / 1000), nanoseconds: 0 } } : {}) } : { fulfillment: 'delivery', addressId: account.selectedAddressId ?? '',
+    couponCode: orders.paymentRequired ? null : appliedCoupon, ...(fulfillment === 'pickup' ? { fulfillment: 'pickup', addressId: null } : { fulfillment: 'delivery', addressId: account.selectedAddressId ?? '',
       ...(destination ? { deliveryDestination: destination.point } : {}) }) },
     key: checkoutDraftKey(cart, cartVersion, fulfillment, fulfillment === 'pickup'
-      ? [pickupEstimate]
+      ? null
       : [addressKey, destination?.capturedAt], orders.paymentRequired ? null : appliedCoupon, selectedPaymentMethod),
     paymentMethod: selectedPaymentMethod,
     cart: { uid: account.uid ?? '', version: cartVersion, instance: cartInstance,
@@ -160,8 +157,6 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
 
   if (paymentQuoteId && orders.paymentRequired && orders.attempt?.quote.quoteId === paymentQuoteId) {
     return <RusticPaymentScreen amount={orders.attempt.quote.totalPaise / 100}
-      breakdown={{ subtotalPaise: orders.attempt.quote.subtotalPaise, discountPaise: orders.attempt.quote.discountPaise,
-        deliveryFeePaise: orders.attempt.quote.deliveryFeePaise }}
       busy={paymentBusy || orders.phase === 'confirming'}
       recovering={orders.phase === 'uncertain'}
       error={paymentError ?? orders.checkoutError}
@@ -171,7 +166,7 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
 
   return (
     <View style={styles.container}>
-      <StatusBar style="light" />
+      <StatusBar style="dark" />
 
       <ScrollView
         style={styles.scrollView}
@@ -180,15 +175,9 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
         bounces={false}
         keyboardShouldPersistTaps="handled"
       >
-        {/* ── 1. HEADER SECTION (HERITAGE TEMPLE SILHOUETTE, NO APP NAME) ── */}
+        {/* ── 1. PARCHMENT HEADER ── */}
         <View style={styles.headerSection}>
-          <Image
-            source={{ uri: CHECKOUT_HEADER_IMAGE }}
-            style={styles.headerImage}
-            resizeMode="cover"
-          />
-
-          {/* Top Navigation Bar: Back Button (Left), Help (Right), NO APP NAME */}
+          {/* Keep navigation and page title on the same parchment background. */}
           <SafeAreaView edges={['top']} style={styles.topNavOverlay}>
             <View style={styles.topBar}>
               {onBack ? (
@@ -198,7 +187,7 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
                   activeOpacity={0.7}
                   hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
                 >
-                  <Ionicons name="arrow-back" size={22} color="#FFF0D7" />
+                  <Ionicons name="arrow-back" size={22} color={CHECKOUT_THEME.textDarkBrown} />
                 </TouchableOpacity>
               ) : (
                 <View style={{ width: 36 }} />
@@ -231,7 +220,7 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
           </View>
         </View>
 
-        {/* ── 2. PARCHMENT BODY CARD ── */}
+        {/* ── 2. PARCHMENT BODY ── */}
         <View style={styles.parchmentBody}>
           {/* Symmetrical 3-Petal Lotus Bud at Apex */}
           <View style={styles.lotusApexRow}>
@@ -365,32 +354,9 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
             </View>
             <Text style={styles.timeText}>{fulfillment === 'pickup' ? 'Pickup has no delivery charge.' : deliveryEnabled === false
               ? 'Delivery is currently unavailable. Pickup remains available.'
-              : supabaseCheckoutEnabled ? `Delivery is ₹7 per kilometre, pro-rated by distance from the shop. A drop-off location is required; the server confirms the distance and total before payment${deliveryRadiusMeters ? `, within the ${deliveryRadiusMeters / 1000} km delivery limit` : ''}.`
-              : deliveryRadiusMeters ? 'Your delivery eligibility and fee are confirmed before payment.'
-              : 'Delivery charge is confirmed at checkout.'}</Text>
-            {fulfillment === 'pickup' ? <View style={styles.pickupEstimate}><Text style={styles.billLabel}>Expected collection time · optional</Text><View style={styles.fulfillmentOptions}>{[[null, 'No estimate'], ['30', 'In 30 minutes'], ['60', 'In 1 hour'], ['120', 'In 2 hours']].map(([minutes, label]) => <TouchableOpacity key={minutes ?? 'none'} accessibilityRole="button" accessibilityState={{ selected: pickupEstimate === minutes }} onPress={() => setPickupEstimate(minutes)} style={[styles.fulfillmentOption, pickupEstimate === minutes && styles.fulfillmentSelected]}><Text style={styles.billLabel}>{label}</Text></TouchableOpacity>)}</View><Text style={styles.timeText}>This is your estimate; it does not mark the order collected.</Text></View> : null}
+              : supabaseCheckoutEnabled ? 'Confirm your drop-off location below to calculate the final total.'
+              : 'Your delivery charge and final total are confirmed at checkout.'}</Text>
           </View>
-
-          {orders.paymentRequired && <View style={styles.billCard}>
-            <Text style={styles.totalLabel}>Payment method</Text>
-            <View style={styles.fulfillmentOptions}>
-              <TouchableOpacity accessibilityRole="radio" accessibilityState={{ checked: selectedPaymentMethod === 'razorpay' }}
-                disabled={hasRecoverableAttempt} onPress={() => selectPaymentMethod('razorpay')}
-                style={[styles.fulfillmentOption, selectedPaymentMethod === 'razorpay' && styles.fulfillmentSelected]}>
-                <Text style={styles.billLabel}>Pay online</Text>
-                <Text style={styles.timeText}>Razorpay</Text>
-              </TouchableOpacity>
-              {(fulfillment === 'delivery' && orders.cashOnDeliveryEnabled || isRecoveredCodAttempt) && <TouchableOpacity accessibilityRole="radio"
-                accessibilityState={{ checked: selectedPaymentMethod === 'cash_on_delivery' }} disabled={hasRecoverableAttempt}
-                onPress={() => selectPaymentMethod('cash_on_delivery')}
-                style={[styles.fulfillmentOption, selectedPaymentMethod === 'cash_on_delivery' && styles.fulfillmentSelected]}>
-                <Text style={styles.billLabel}>Cash on delivery</Text>
-                <Text style={styles.timeText}>Pay the agent in cash</Text>
-              </TouchableOpacity>}
-            </View>
-            {cashOnDelivery ? <Text style={styles.timeText}>Your order enters the kitchen after the shop accepts it. Please pay ₹{orders.attempt?.quote.totalPaise ? (orders.attempt.quote.totalPaise / 100).toFixed(2) : 'the confirmed total'} in cash when it arrives.</Text>
-              : <Text style={styles.timeText}>Online orders are sent to the kitchen only after Razorpay confirms payment.</Text>}
-          </View>}
 
           {/* Shared estimate */}
           <View style={styles.billCard}>
@@ -402,7 +368,7 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
               <Text style={styles.billLabel}>Delivery</Text>
               <Text style={styles.billValue}>{fulfillment === 'pickup' ? 'FREE' : orders.attempt
                 ? `₹${(orders.attempt.quote.deliveryFeePaise / 100).toFixed(2)}`
-                : supabaseCheckoutEnabled ? '₹7 / km · confirmed in quote'
+                : supabaseCheckoutEnabled ? 'Calculated before payment'
                 : orders.paymentRequired ? 'Calculated at checkout' : `₹${deliveryFee.toFixed(2)}`}</Text>
             </View>
             {!orders.paymentRequired && discount > 0 && (
@@ -419,9 +385,9 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
             <View style={styles.billDivider} />
 
             <View style={styles.totalRow}>
-              <Text style={styles.totalLabel}>{fulfillment === 'delivery' && supabaseCheckoutEnabled && !orders.attempt ? 'Estimated subtotal · delivery added after quote' : 'Estimated total'}</Text>
+              <Text style={styles.totalLabel}>{orders.attempt || (fulfillment === 'delivery' && supabaseCheckoutEnabled) ? 'Final total' : 'Estimated total'}</Text>
               <Text style={styles.totalValue}>{fulfillment === 'delivery' && supabaseCheckoutEnabled && !orders.attempt
-                ? `₹${subtotal.toFixed(2)} + delivery` : `₹${orders.attempt ? (orders.attempt.quote.totalPaise / 100).toFixed(2) : grandTotal.toFixed(2)}`}</Text>
+                ? 'Calculated before payment' : `₹${orders.attempt ? (orders.attempt.quote.totalPaise / 100).toFixed(2) : grandTotal.toFixed(2)}`}</Text>
             </View>
           </View>
 
@@ -435,18 +401,16 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
                   <Text style={styles.billLabel}>{locating ? 'Reading your location…' : destination ? 'Remove drop-off location' : 'Confirm current location as drop-off'}</Text>
                 </TouchableOpacity>
                 <Text style={styles.timeText}>{destination
-                  ? `Drop-off location confirmed. The server calculates ₹7 per kilometre, pro-rated by distance${deliveryRadiusMeters ? `, and checks the ${deliveryRadiusMeters / 1000} km service limit` : ''}. The point is shared with your assigned delivery agent for navigation.`
-                  : `Required to calculate delivery at ₹7 per kilometre, pro-rated by distance${deliveryRadiusMeters ? `, and check that the drop-off is within ${deliveryRadiusMeters / 1000} km` : ''}. Confirm you are at the delivery destination before continuing. The point is shared with your assigned delivery agent for navigation.`}</Text>
+                  ? 'Drop-off confirmed. This location is used to calculate delivery and guide your assigned agent.'
+                  : 'Confirm your drop-off location to calculate the final total and enable agent navigation.'}</Text>
                 {locationError ? <Text accessibilityRole="alert" style={styles.errorText}>{locationError}</Text> : null}
               </> : null}
             </View>
           )}
 
-          <Text style={styles.reviewNotice}>
-            {orders.paymentRequired
-              ? cashOnDelivery ? 'Review the server calculated total. Payment is collected in cash at delivery.' : 'Review the final total on the payment screen before opening Razorpay.'
-              : 'Estimate only. Pricing and coupons are temporary, pending shop-owner confirmation. Request a server quote before confirming an unpaid test order. No payment is collected.'}
-          </Text>
+          {!orders.paymentRequired ? <Text style={styles.reviewNotice}>
+            Estimate only. Pricing and coupons are pending shop-owner confirmation. Request a server quote before confirming an unpaid test order. No payment is collected.
+          </Text> : null}
           {!orders.enabled && <Text accessibilityRole="alert" style={styles.errorText}>{orders.error}</Text>}
           {!!orders.checkoutError && <Text accessibilityRole="alert" style={styles.errorText}>{orders.checkoutError}</Text>}
           {!!paymentError && <Text accessibilityRole="alert" style={styles.errorText}>{paymentError}</Text>}
@@ -465,7 +429,7 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
           >
             <View style={styles.continueButtonInner}>
               <Text style={styles.continueButtonText}>{orders.paymentRequired && !cashOnDelivery
-                ? recoveredQuote ? 'Check payment and finish order' : 'Proceed to payment'
+                ? recoveredQuote ? 'Check payment and finish order' : 'Calculate total & continue'
                 : cashOnDelivery ? 'Review cash on delivery order' : 'Request trusted quote · no charge'}</Text>
             </View>
           </TouchableOpacity>
@@ -487,7 +451,6 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
             <Text style={styles.addressTitle}>Review trusted server quote</Text>
             {orders.attempt.quote.items.map(item => <Text key={item.menuItemId}>{item.quantity} × {item.nameSnapshot} · ₹{(item.lineTotalPaise / 100).toFixed(2)}</Text>)}
             <Text>{orders.attempt.quote.fulfillment === 'pickup' ? 'Pickup' : 'Delivery'}</Text>
-            {orders.attempt.quote.estimatedPickupAt ? <Text>Expected collection: {new Date(orders.attempt.quote.estimatedPickupAt.seconds * 1000).toLocaleString()}</Text> : null}
             {!!orders.attempt.quote.addressSnapshot && <Text>{orders.attempt.quote.addressSnapshot.addressLine}, {orders.attempt.quote.addressSnapshot.city}</Text>}
             <Text>Subtotal ₹{(orders.attempt.quote.subtotalPaise / 100).toFixed(2)} · Discount ₹{(orders.attempt.quote.discountPaise / 100).toFixed(2)} · Delivery ₹{(orders.attempt.quote.deliveryFeePaise / 100).toFixed(2)}</Text>
             <Text style={styles.totalValue}>Final trusted total: ₹{(orders.attempt.quote.totalPaise / 100).toFixed(2)}</Text>
@@ -522,7 +485,6 @@ const styles = StyleSheet.create({
   fulfillmentOptions: { flexDirection: 'row', gap: 12, marginVertical: 12 },
   fulfillmentOption: { flex: 1, padding: 12, borderWidth: 1, borderRadius: 12, borderColor: CHECKOUT_THEME.cardBorder, alignItems: 'center' },
   fulfillmentSelected: { backgroundColor: '#F0D8BB', borderColor: CHECKOUT_THEME.primaryMaroon },
-  pickupEstimate: { marginTop: 8, gap: 6 },
   addressInput: { minHeight: 88, padding: 12, marginTop: 8, borderWidth: 1, borderRadius: 12, borderColor: CHECKOUT_THEME.cardBorder, color: CHECKOUT_THEME.textDarkBrown, backgroundColor: CHECKOUT_THEME.inputBg },
   errorText: { color: '#A02020', marginBottom: 12, marginTop: 6, fontSize: 12 },
   reviewNotice: { color: CHECKOUT_THEME.textMutedBrown, fontSize: 12, marginBottom: 16, lineHeight: 18 },
@@ -541,17 +503,9 @@ const styles = StyleSheet.create({
   // ── Header Section ──
   headerSection: {
     width: '100%',
-    height: 175,
-    backgroundColor: CHECKOUT_THEME.headerBg,
+    height: 150,
+    backgroundColor: CHECKOUT_THEME.parchmentBg,
     position: 'relative',
-    overflow: 'hidden',
-  },
-  headerImage: {
-    width: '100%',
-    height: '100%',
-    position: 'absolute',
-    top: 0,
-    left: 0,
   },
   topNavOverlay: {
     position: 'absolute',
@@ -582,7 +536,7 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   helpText: {
-    color: '#FFF0D7',
+    color: CHECKOUT_THEME.textDarkBrown,
     fontSize: 13,
     fontWeight: '700',
   },
@@ -591,19 +545,19 @@ const styles = StyleSheet.create({
     height: 17,
     borderRadius: 8.5,
     borderWidth: 1.2,
-    borderColor: '#FFF0D7',
+    borderColor: CHECKOUT_THEME.textDarkBrown,
     justifyContent: 'center',
     alignItems: 'center',
   },
   helpQuestionMark: {
-    color: '#FFF0D7',
+    color: CHECKOUT_THEME.textDarkBrown,
     fontSize: 10,
     fontWeight: '800',
     marginTop: -1,
   },
   headerTitleWrap: {
     position: 'absolute',
-    bottom: 22,
+    bottom: 14,
     left: 0,
     right: 0,
     alignItems: 'center',
@@ -612,14 +566,11 @@ const styles = StyleSheet.create({
     fontFamily: 'Mukta',
     fontSize: 27,
     fontWeight: '900',
-    color: '#FFF0D7',
-    textShadowColor: 'rgba(30, 10, 5, 0.6)',
-    textShadowOffset: { width: 0, height: 2 },
-    textShadowRadius: 6,
+    color: CHECKOUT_THEME.textDarkBrown,
   },
   englishSubtitle: {
     fontSize: 13,
-    color: '#FFE2AD',
+    color: CHECKOUT_THEME.textMutedBrown,
     fontWeight: '500',
     marginTop: 2,
     letterSpacing: 0.3,
@@ -629,9 +580,7 @@ const styles = StyleSheet.create({
   parchmentBody: {
     flex: 1,
     backgroundColor: CHECKOUT_THEME.parchmentBg,
-    marginTop: -8,
-    borderTopLeftRadius: 22,
-    borderTopRightRadius: 22,
+    marginTop: 0,
     paddingHorizontal: 16,
     paddingTop: 8,
   },

@@ -24,6 +24,9 @@ import { useAuth } from '../context/AuthContext';
 import { authErrorMessage, OTP_LENGTH } from '../services/authValidation';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
+const OTP_BOX_GAP = 7;
+const OTP_BOX_SIZE = Math.min(52, Math.max(30,
+  (SCREEN_WIDTH - 56 - (OTP_LENGTH - 1) * OTP_BOX_GAP) / OTP_LENGTH));
 
 interface OtpScreenProps {
   identifier?:string;
@@ -41,7 +44,7 @@ export const OtpScreen: React.FC<OtpScreenProps> = ({
   const [errorMessage, setErrorMessage] = useState('');
   const [notice, setNotice] = useState('');
   const [now, setNow] = useState(Date.now());
-  const inputRefs = useRef<Array<React.ComponentRef<typeof TextInput> | null>>([]);
+  const inputRef = useRef<React.ComponentRef<typeof TextInput> | null>(null);
   const timer = Math.max(0, Math.ceil((resendAt - now) / 1000));
   const isVerifying = busy;
 
@@ -50,22 +53,11 @@ export const OtpScreen: React.FC<OtpScreenProps> = ({
     return () => clearInterval(interval);
   }, []);
 
-  const handleDigitChange = (value: string, index: number) => {
+  const handleCodeChange = (value: string) => {
     setErrorMessage('');
-    const digits = value.replace(/\D/g, '');
-    const start = digits.length >= OTP_LENGTH ? 0 : index;
-    const next = [...otp];
-    if (!digits) next[index] = '';
-    else digits.slice(0, OTP_LENGTH - start).split('').forEach((digit, offset) => { next[start + offset] = digit; });
-    setOtp(next);
-    inputRefs.current[Math.min(start + digits.length, OTP_LENGTH - 1)]?.focus();
-  };
-
-  const handleKeyPress = (event: any, index: number) => {
-    if (event.nativeEvent.key === 'Backspace' && !otp[index] && index > 0) {
-      setOtp(previous => previous.map((digit, i) => i === index - 1 ? '' : digit));
-      inputRefs.current[index - 1]?.focus();
-    }
+    const digits = value.replace(/\D/g, '').slice(0, OTP_LENGTH);
+    setOtp([...digits, ...Array(Math.max(0, OTP_LENGTH - digits.length)).fill('')]);
+    setFocusedIndex(Math.min(digits.length, OTP_LENGTH - 1));
   };
 
   const handleResend = async () => {
@@ -76,7 +68,7 @@ export const OtpScreen: React.FC<OtpScreenProps> = ({
       await resendOtp();
       setOtp(Array(OTP_LENGTH).fill(''));
       setNotice(isMockAuth ? 'Demo verification is ready.' : 'A new code has been sent. Check your inbox and spam folder.');
-      inputRefs.current[0]?.focus();
+      inputRef.current?.focus();
     } catch (error) { setErrorMessage(authErrorMessage(error)); }
   };
 
@@ -153,39 +145,38 @@ export const OtpScreen: React.FC<OtpScreenProps> = ({
                 const isFocused = focusedIndex === index;
                 const hasValue = !!otp[index];
                 return (
-                  <TouchableOpacity
+                  <View
                     key={index}
-                    activeOpacity={0.9}
-                    onPress={() => {
-                      inputRefs.current[index]?.focus();
-                      setFocusedIndex(index);
-                    }}
                     style={[
                       styles.otpBox,
                       isFocused && styles.otpBoxFocused,
                       hasValue && styles.otpBoxFilled,
                     ]}
                   >
-                    <TextInput
-                      ref={(input) => { inputRefs.current[index] = input; }}
-                      style={styles.otpInput}
-                      keyboardType="number-pad"
-                      maxLength={OTP_LENGTH}
-                      editable={!busy}
-                      textContentType="oneTimeCode"
-                      autoComplete="one-time-code"
-                      accessibilityLabel={`OTP digit ${index + 1}`}
-                      value={otp[index]}
-                      onChangeText={(val) => handleDigitChange(val, index)}
-                      onKeyPress={(e) => handleKeyPress(e, index)}
-                      onFocus={() => setFocusedIndex(index)}
-                      onBlur={() => setFocusedIndex(null)}
-                      selectTextOnFocus
-                      caretHidden={false}
-                    />
-                  </TouchableOpacity>
+                    <Text style={styles.otpDigit}>
+                      {otp[index] || '\u00A0'}
+                    </Text>
+                  </View>
                 );
               })}
+              <TextInput
+                ref={inputRef}
+                style={styles.otpEntryInput}
+                keyboardType="number-pad"
+                maxLength={OTP_LENGTH}
+                editable={!busy}
+                textContentType="oneTimeCode"
+                autoComplete="one-time-code"
+                accessibilityLabel="Six-digit verification code"
+                value={otp.join('')}
+                onChangeText={handleCodeChange}
+                onFocus={() => setFocusedIndex(Math.min(otp.join('').length, OTP_LENGTH - 1))}
+                onBlur={() => setFocusedIndex(null)}
+                onSelectionChange={({ nativeEvent: { selection } }) =>
+                  setFocusedIndex(Math.min(selection.start, OTP_LENGTH - 1))
+                }
+                caretHidden
+              />
             </View>
 
             {/* Resend OTP Section with Clock Icon */}
@@ -377,14 +368,15 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     width: '100%',
-    gap: 8,
+    gap: OTP_BOX_GAP,
     marginBottom: 20,
+    position: 'relative',
   },
   otpBox: {
-    width: Math.min((SCREEN_WIDTH - 100) / 6, 52),
-    height: Math.min((SCREEN_WIDTH - 100) / 6, 52),
-    borderRadius: 16,
-    borderWidth: 1.5,
+    width: OTP_BOX_SIZE,
+    height: OTP_BOX_SIZE,
+    borderRadius: 12,
+    borderWidth: 2,
     borderColor: LOGIN_THEME.inputBorder,
     backgroundColor: LOGIN_THEME.inputBg,
     justifyContent: 'center',
@@ -398,7 +390,6 @@ const styles = StyleSheet.create({
   otpBoxFocused: {
     borderColor: LOGIN_THEME.decorativeGold,
     backgroundColor: LOGIN_THEME.inputBg,
-    borderWidth: 2,
     shadowColor: LOGIN_THEME.decorativeGold,
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.35,
@@ -409,14 +400,25 @@ const styles = StyleSheet.create({
     borderColor: LOGIN_THEME.inputBorder,
     backgroundColor: LOGIN_THEME.inputBg,
   },
-  otpInput: {
-    fontSize: 26,
+  otpDigit: {
+    fontSize: Math.min(30, OTP_BOX_SIZE * 0.66),
+    lineHeight: Math.min(36, OTP_BOX_SIZE * 0.8),
     fontWeight: '700',
     color: LOGIN_THEME.darkBrownText,
     textAlign: 'center',
-    width: '100%',
-    height: '100%',
-    fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
+    includeFontPadding: false,
+  },
+  otpEntryInput: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    color: 'transparent',
+    backgroundColor: 'transparent',
+    opacity: 0.02,
+    padding: 0,
+    borderWidth: 0,
   },
 
   resendRow: {
