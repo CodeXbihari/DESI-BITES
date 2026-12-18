@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useMemo, useRef, useEffect } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { canClearSubmittedCart, mergeReorderItems } from '../services/submittedCart';
+import { canClearSubmittedCart, mergeReorderItems, removeSubmittedCartItems } from '../services/submittedCart';
 import type { CartSubmission } from '../services/customerOrderSession';
 import { Product, CartProduct, CartItem, Order, CategoryType, DeliveryAddress, FulfillmentType } from '../types';
 import { addCartItem, setCartQuantity, calculateCartEstimate, normalizeCoupon } from '../services/cart';
@@ -172,9 +172,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode; serverPricing?: 
     setAppliedCoupon(null);
   };
   const clearSubmittedCart = (submitted: CartSubmission) => {
-    if (!uid || !cartReady || cartOwnerUid !== uid
-      || !canClearSubmittedCart({ uid, version: cartVersionRef.current, instance: cartInstance }, submitted)) return false;
-    clearCart(); return true;
+    if (!uid || submitted.uid !== uid || !cartReady || cartOwnerUid !== uid) return false;
+    const current = { uid, version: cartVersionRef.current, instance: cartInstance };
+    if (canClearSubmittedCart(current, submitted)) {
+      clearCart();
+      return true;
+    }
+    if (!submitted.items?.length) return false;
+    changeCart(removeSubmittedCartItems(cartRef.current, submitted.items));
+    setAppliedCoupon(null);
+    return true;
   };
 
   const toggleFavorite = (productId: string) => {

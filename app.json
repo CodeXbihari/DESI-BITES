@@ -10,7 +10,8 @@
       "bundleIdentifier": "com.desi.app"
     },
     "android": {
-      "package": "com.desi.app"
+      "package": "com.desi.app",
+      "versionCode": 2
     },
     "web": {},
     "plugins": [

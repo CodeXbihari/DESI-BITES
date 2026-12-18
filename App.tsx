@@ -66,14 +66,13 @@ type Tab = 'home' | 'orders' | 'reorder' | 'profile';
 
 interface MainAppProps {
   onLogout: () => void;
-  onReplayOnboarding: () => void;
   onOpenSearch: (query: string, collection?: 'popular' | 'recommended', category?: SearchMenuItem['category']) => void;
   onCheckout: () => void;
   onOpenOrder: (id: string) => void;
   onOpenAdmin: () => void;
 }
 
-function MainApp({ onLogout, onReplayOnboarding, onOpenSearch, onCheckout, onOpenOrder, onOpenAdmin }: MainAppProps) {
+function MainApp({ onLogout, onOpenSearch, onCheckout, onOpenOrder, onOpenAdmin }: MainAppProps) {
   const insets = useSafeAreaInsets();
   const [currentTab, setCurrentTab] = useState<Tab>('home');
   const [cartBottomSpace, setCartBottomSpace] = useState(0);
@@ -111,7 +110,6 @@ function MainApp({ onLogout, onReplayOnboarding, onOpenSearch, onCheckout, onOpe
         {currentTab === 'reorder' && <ReorderScreen />}
         {currentTab === 'profile' && (
           <ProfileScreen
-            onReplayOnboarding={onReplayOnboarding}
             onLogout={onLogout}
             onAdminOpen={onOpenAdmin}
           />
@@ -304,15 +302,6 @@ function RootNavigator({ initialRoute, onOnboardingChange, onOpenAdmin }: { init
             onCheckout={() => navigation.navigate('Checkout')}
             onLogout={() => {
               void logout().catch(error => Alert.alert('Sign out failed', authErrorMessage(error)));
-            }}
-            onReplayOnboarding={async () => {
-              try {
-                await AsyncStorage.removeItem(ONBOARDING_STORAGE_KEY);
-              } catch (err) {
-                console.warn('Failed to clear onboarding state:', err);
-              }
-              onOnboardingChange(false);
-              navigation.replace('Onboarding');
             }}
             onOpenSearch={(query, collection, category) => navigation.navigate('SearchResults', { query, collection, category })}
           />

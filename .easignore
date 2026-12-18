@@ -1,0 +1,60 @@
+# Node modules
+node_modules/
+node_modules
+
+# Expo
+.expo/
+.expo-shared/
+dist/
+web-build/
+
+# Native builds
+android/
+ios/
+*.apk
+*.aab
+*.ipa
+coverage/
+
+# Logs
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+*.log
+
+# Temp & OS files
+.DS_Store
+Thumbs.db
+*.tmp
+
+# Local Emulator runtime files (never export production data here)
+firebase-debug.log*
+firestore-debug.log*
+ui-debug.log*
+.firebase/
+supabase/.temp/
+**/supabase/.temp/
+
+# Local Firebase client configuration and environment overrides
+.env
+.env.*
+!.env.example
+google-services.json
+GoogleService-Info.plist
+
+# Private credentials and signing material (never checkpoint these files).
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.a.conf
+*.a.olf
+serviceAccount*.json
+*-service-account*.json
+firebase-adminsdk*.json
+
+# Local database cutover worktree and scratch file
+.supabase-cutover/
+prepare

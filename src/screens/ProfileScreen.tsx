@@ -13,13 +13,11 @@ import { NotificationSettings } from '../components/NotificationSettings';
 import { supportContactMessage } from '../services/supportContact';
 
 interface ProfileScreenProps {
-  onReplayOnboarding?: () => void;
   onLogout?: () => void;
   onAdminOpen?: () => void;
 }
 
 export const ProfileScreen: React.FC<ProfileScreenProps> = ({
-  onReplayOnboarding,
   onLogout,
   onAdminOpen,
 }) => {
@@ -52,20 +50,10 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
           <Text style={styles.avatarText}>{displayName?.slice(0, 2).toUpperCase() || 'DB'}</Text>
         </View>
         <View style={styles.profileInfo}>
-          <Text style={styles.userName}>{displayName || 'Desi Bites Member'}</Text>
+          <Text style={styles.userName}>{displayName || 'Desi Bites Customer'}</Text>
           <Text style={styles.userPhone}>{user?.email ?? user?.phoneNumber}</Text>
-          <View style={styles.clubBadge}>
-            <Ionicons name="sparkles" size={12} color={homeTheme.gold} />
-            <Text style={styles.clubText}>DESI BITES MEMBER</Text>
-          </View>
         </View>
       </View>
-
-      {orders.enabled && user && !isMockAuth ? <View style={styles.staffSetup}>
-        <Text style={styles.staffSetupTitle}>Delivery staff setup</Text>
-        <Text style={styles.staffSetupCopy}>After signing in with your verified email, share this account ID with the shop owner to request delivery access.</Text>
-        <Text selectable style={styles.staffUid}>{user.uid}</Text>
-      </View> : null}
 
       <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
         {profileError ? <Text accessibilityRole="alert" style={{ color: colors.danger, padding: 16 }}>{profileError}</Text> : null}
@@ -112,14 +100,6 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
             <Ionicons name="chevron-forward" size={18} color={homeTheme.muted} />
           </TouchableOpacity>
 
-          <TouchableOpacity style={styles.menuRow}>
-            <View style={styles.menuLeft}>
-              <Ionicons name="card-outline" size={20} color={homeTheme.text} />
-              <Text style={styles.menuTitle}>Payment Methods & UPI</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={18} color={homeTheme.muted} />
-          </TouchableOpacity>
-
           <View style={styles.menuRow}>
             <View style={styles.menuLeft}>
               <Ionicons name="notifications-outline" size={20} color={homeTheme.text} />
@@ -128,17 +108,6 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
           </View>
           <NotificationSettings />
 
-          {onReplayOnboarding && (
-            <TouchableOpacity style={styles.menuRow} onPress={onReplayOnboarding}>
-              <View style={styles.menuLeft}>
-                <Ionicons name="color-palette-outline" size={20} color={homeTheme.primary} />
-                <Text style={[styles.menuTitle, { color: homeTheme.primary, fontWeight: '700' }]}>
-                  Replay Welcome Onboarding (चाय तैयार है)
-                </Text>
-              </View>
-              <Ionicons name="chevron-forward" size={18} color={homeTheme.primary} />
-            </TouchableOpacity>
-          )}
         </View>
 
         <View style={styles.menuCard}>
@@ -181,11 +150,6 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
           )}
         </View>
 
-        {/* Version info */}
-        <View style={styles.footerInfo}>
-          <Text style={styles.versionText}>Desi Bites</Text>
-          <Text style={styles.madeWithText}>Crafted with ❤️ for Android & iOS</Text>
-        </View>
       </ScrollView>
       <Modal visible={showAddresses} animationType="slide" onRequestClose={() => setShowAddresses(false)}><ScrollView style={{ backgroundColor: homeTheme.background }} contentContainerStyle={{ padding: 20 }} keyboardShouldPersistTaps="handled"><TouchableOpacity accessibilityRole="button" onPress={() => setShowAddresses(false)}><Text style={{ color: homeTheme.primary, paddingVertical: 12 }}>Close saved addresses</Text></TouchableOpacity><SavedAddresses /></ScrollView></Modal>
     </View>
@@ -232,27 +196,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: homeTheme.muted,
     marginTop: 2,
-  },
-  staffSetup: { marginHorizontal: 16, marginTop: 12, padding: 12, borderRadius: 10, backgroundColor: homeTheme.card, borderWidth: 1, borderColor: homeTheme.border, gap: 5 },
-  staffSetupTitle: { color: homeTheme.text, fontSize: 12, fontWeight: '800' },
-  staffSetupCopy: { color: homeTheme.muted, fontSize: 10, lineHeight: 15 },
-  staffUid: { color: homeTheme.primary, fontSize: 11, fontWeight: '700' },
-  clubBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: homeTheme.header,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 6,
-    alignSelf: 'flex-start',
-    marginTop: 6,
-    gap: 4,
-  },
-  clubText: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: homeTheme.muted,
-    letterSpacing: 0.4,
   },
   content: {
     padding: 16,
@@ -355,20 +298,6 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '600',
     color: homeTheme.text,
-  },
-  footerInfo: {
-    alignItems: 'center',
-    paddingVertical: 16,
-  },
-  versionText: {
-    fontSize: 11,
-    color: homeTheme.muted,
-    fontWeight: '600',
-  },
-  madeWithText: {
-    fontSize: 11,
-    color: homeTheme.muted,
-    marginTop: 2,
   },
 });
 

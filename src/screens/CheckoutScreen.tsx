@@ -78,7 +78,8 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
       ? [pickupEstimate]
       : [addressKey, destination?.capturedAt], orders.paymentRequired ? null : appliedCoupon, selectedPaymentMethod),
     paymentMethod: selectedPaymentMethod,
-    cart: { uid: account.uid ?? '', version: cartVersion, instance: cartInstance } };
+    cart: { uid: account.uid ?? '', version: cartVersion, instance: cartInstance,
+      items: cart.map(item => ({ productId: item.product.id, quantity: item.quantity })) } };
   useEffect(() => { orders.updateDraft(draft); }, [draft.key, orders.updateDraft]);
   useEffect(() => { if (orders.success && seenSuccess.current !== orders.success.id) { seenSuccess.current = orders.success.id; onConfirmed?.(orders.success.id); } }, [orders.success, onConfirmed]);
   const ready = cartReady && orders.enabled && !orders.restoring && !['quoting', 'confirming', 'uncertain'].includes(orders.phase)
@@ -497,7 +498,7 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
               <Text>{orders.phase === 'uncertain' ? 'Retry same submission' : 'Confirm order · unpaid · no charge'}</Text>
             </TouchableOpacity>
           </View>}
-          {orders.success && <View><Text accessibilityLiveRegion="polite">Order {orders.success.id} placed. {orders.success.data.payment.method === 'cash_on_delivery' ? 'Pay the delivery agent in cash when the order arrives.' : `Payment: ${orders.success.data.payment.status}.`} If your cart changed, it has been kept.</Text>
+          {orders.success && <View><Text accessibilityLiveRegion="polite">Order {orders.success.id} placed. {orders.success.data.payment.method === 'cash_on_delivery' ? 'Pay the delivery agent in cash when the order arrives.' : `Payment: ${orders.success.data.payment.status}.`} New items added while the order was processing remain in your cart.</Text>
             <TouchableOpacity accessibilityRole="button" onPress={() => onConfirmed?.(orders.success!.id)}><Text>View confirmed order</Text></TouchableOpacity></View>}
 
           {/* ── BOTTOM DECORATIVE LOTUS DIVIDER ── */}

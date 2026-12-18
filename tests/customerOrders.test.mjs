@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createCustomerOrderApi } from '../src/services/customerOrders.ts';
 import { createCustomerOrderSession } from '../src/services/customerOrderSession.ts';
-import { canClearSubmittedCart, mergeReorderItems } from '../src/services/submittedCart.ts';
+import { canClearSubmittedCart, mergeReorderItems, removeSubmittedCartItems } from '../src/services/submittedCart.ts';
 const tick = () => new Promise(resolve => setImmediate(resolve));
 const deferred = () => { let resolve; const promise = new Promise(r => { resolve = r; }); return { promise, resolve }; };
 const audit = { createdAt: { seconds: 1000, nanoseconds: 0 }, updatedAt: { seconds: 1000, nanoseconds: 0 } };
@@ -153,6 +153,17 @@ test('reorder refreshes matching old cart prices and preserves unrelated lines',
   assert.equal(result[0].product.price, 130); assert.equal(result[0].quantity, 3); assert.equal(result[1].product, other);
   assert.equal(canClearSubmittedCart({ uid: 'a', version: 2 }, { uid: 'a', version: 1 }), false);
   assert.equal(canClearSubmittedCart({ uid: 'b', version: 1 }, { uid: 'a', version: 1 }), false);
+});
+test('successful order removes ordered cart quantities and preserves items added during confirmation', () => {
+  const ordered = [{ productId: 'dish-a', quantity: 2 }];
+  const current = [
+    { product: { id: 'dish-a', name: 'Trusted dish', price: 130, image: 'dish.jpg' }, quantity: 3 },
+    { product: { id: 'dish-b', name: 'New dish', price: 90, image: 'new.jpg' }, quantity: 1 },
+  ];
+  const remaining = removeSubmittedCartItems(current, ordered);
+  assert.deepEqual(remaining.map(item => [item.product.id, item.quantity]), [['dish-a', 1], ['dish-b', 1]]);
+  assert.deepEqual(removeSubmittedCartItems(current.slice(0, 1), ordered), [{ ...current[0], quantity: 1 }]);
+  assert.deepEqual(removeSubmittedCartItems([{ ...current[0], quantity: 2 }], ordered), []);
 });
 test('a restored attempt cannot clear a new cart with a coincidentally equal revision', async () => {
   const f = fixture(); await f.session.start(); await f.session.quote(draft()); f.timeout(); await f.session.confirm();

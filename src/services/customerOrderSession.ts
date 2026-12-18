@@ -1,7 +1,12 @@
 import type { Entity, Order, PaymentMethod } from '../backend/types';
 import { validateQuoteReview, type CustomerOrderApi, type OrderSubmission, type QuoteReview } from './customerOrders.ts';
 
-export interface CartSubmission { uid: string; version: number; instance: string }
+export interface CartSubmission {
+  uid: string;
+  version: number;
+  instance: string;
+  items?: Array<{ productId: string; quantity: number }>;
+}
 export interface CheckoutDraft { input: OrderSubmission; key: string; cart: CartSubmission; paymentMethod?: PaymentMethod }
 interface Attempt { quote: QuoteReview; draft: CheckoutDraft; submissionKey: string }
 export interface OrderSessionState {
@@ -105,7 +110,9 @@ export function createCustomerOrderSession(uid: string, getUid: () => string | n
         : await api.confirm(submission);
       if (!current()) return;
       historyVersion++;
-      confirmed(order, attempt.draft.cart);
+      const submittedCart = { ...attempt.draft.cart,
+        items: attempt.draft.cart.items ?? attempt.draft.input.items.map(item => ({ productId: item.menuItemId, quantity: item.quantity })) };
+      confirmed(order, submittedCart);
       publish({ phase: 'success', attempt: null, success: order, loading: false, error: null, orders: [order, ...state.orders.filter(item => item.id !== order.id)] });
       try { await storage.clear(); } catch { /* Existing key remains recoverable; never create a second attempt automatically. */ }
     } catch (error) {
