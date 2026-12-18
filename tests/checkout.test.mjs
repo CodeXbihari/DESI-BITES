@@ -123,15 +123,15 @@ test('delivery requires a valid selected saved address rather than an independen
   assert.doesNotMatch(reviewButton(entered), /aria-disabled="true"/);
 });
 
-test('Supabase delivery requires a confirmed drop-off before calculating the final total while pickup remains free', () => {
+test('Supabase delivery calculates its final total from the selected saved address while pickup remains free', () => {
   const previousBackend = process.env.EXPO_PUBLIC_DESII_BACKEND;
   process.env.EXPO_PUBLIC_DESII_BACKEND = 'supabase';
   try {
     const account = { selectedAddressId: 'home', addresses: [saved] };
     const delivery = render({ cart: [fixture], cartSubtotal: 240, finalTotal: 240, fulfillment: 'delivery' }, account);
-    assert.match(delivery, /Confirm your drop-off location below to calculate the final total/);
-    assert.match(delivery, /Confirm current location as drop-off/);
-    assert.match(delivery, /Calculated before payment/);
+    assert.match(delivery, /Select a saved address to calculate the final total/);
+    assert.match(delivery, /Calculate delivery for selected address/);
+    assert.match(delivery, /Calculate total below/);
     assert.doesNotMatch(delivery, /₹7|per kilometre|pro-rated/);
     assert.match(reviewButton(delivery), /aria-disabled="true"/);
 

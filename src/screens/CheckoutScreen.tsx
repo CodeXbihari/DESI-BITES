@@ -29,7 +29,7 @@ import { useCustomerMenu } from '../context/CustomerMenuContext';
 import { openRazorpayCheckout } from '../services/razorpayCheckout';
 import { supportContactMessage } from '../services/supportContact';
 import { RusticPaymentScreen } from './RusticPaymentScreen';
-import { readDeliveryLocation } from '../features/maps/currentLocation';
+import { geocodeDeliveryAddress } from '../features/maps/currentLocation';
 import type { Coordinates } from '../features/maps/coordinates';
 
 interface CheckoutScreenProps {
@@ -68,15 +68,18 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
   const isRecoveredCodAttempt = orders.attempt?.draft.paymentMethod === 'cash_on_delivery';
   const cashOnDelivery = orders.paymentRequired && selectedPaymentMethod === 'cash_on_delivery'
     && (isRecoveredCodAttempt || (orders.cashOnDeliveryEnabled && fulfillment === 'delivery'));
-  const draft: CheckoutDraft = { input: { shopId, items: cart.map(item => ({ menuItemId: item.product.id, quantity: item.quantity })),
+  const makeDraft = (deliveryPoint: typeof destination = destination): CheckoutDraft => ({ input: { shopId, items: cart.map(item => ({ menuItemId: item.product.id, quantity: item.quantity })),
     couponCode: orders.paymentRequired ? null : appliedCoupon, ...(fulfillment === 'pickup' ? { fulfillment: 'pickup', addressId: null } : { fulfillment: 'delivery', addressId: account.selectedAddressId ?? '',
-      ...(destination ? { deliveryDestination: destination.point } : {}) }) },
+      ...(deliveryPoint ? { deliveryDestination: deliveryPoint.point } : {}) }) },
     key: checkoutDraftKey(cart, cartVersion, fulfillment, fulfillment === 'pickup'
       ? null
-      : [addressKey, destination?.capturedAt], orders.paymentRequired ? null : appliedCoupon, selectedPaymentMethod),
+      : [addressKey, deliveryPoint?.capturedAt], orders.paymentRequired ? null : appliedCoupon, selectedPaymentMethod),
     paymentMethod: selectedPaymentMethod,
     cart: { uid: account.uid ?? '', version: cartVersion, instance: cartInstance,
-      items: cart.map(item => ({ productId: item.product.id, quantity: item.quantity })) } };
+      items: cart.map(item => ({ productId: item.product.id, quantity: item.quantity })) } });
+  const draft = makeDraft();
+  const currentAttempt = orders.phase === 'review' && orders.attempt?.draft.key === draft.key ? orders.attempt : null;
+  const quotedDiscount = currentAttempt ? currentAttempt.quote.discountPaise / 100 : discount;
   useEffect(() => { orders.updateDraft(draft); }, [draft.key, orders.updateDraft]);
   useEffect(() => { if (orders.success && seenSuccess.current !== orders.success.id) { seenSuccess.current = orders.success.id; onConfirmed?.(orders.success.id); } }, [orders.success, onConfirmed]);
   const ready = cartReady && orders.enabled && !orders.restoring && !['quoting', 'confirming', 'uncertain'].includes(orders.phase)
@@ -87,14 +90,14 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
   const canContinue = cartReady && (cashOnDelivery ? ready && orders.phase !== 'uncertain' : ready || Boolean(recoveredQuote)) && !paymentBusy;
   async function continueToPayment() {
     if (!canContinue) return;
-    const attempt = orders.phase === 'review' && orders.attempt?.draft.key === draft.key ? orders.attempt : undefined;
-    const reviewedQuote = attempt?.quote;
-    const quote = recoveredQuote ?? (reviewedQuote && reviewedQuote.expiresAt.seconds * 1000 > Date.now()
-      ? reviewedQuote : await orders.quote(draft));
-    if (quote) {
-      setPaymentError(null);
-      setPaymentQuoteId(quote.quoteId);
+    const quote = recoveredQuote ?? currentAttempt?.quote;
+    if (!quote) return;
+    if (quote.expiresAt.seconds * 1000 <= Date.now()) {
+      setPaymentError('This quote expired. Calculate the total again before paying.');
+      return;
     }
+    setPaymentError(null);
+    setPaymentQuoteId(quote.quoteId);
   }
   function selectPaymentMethod(method: 'razorpay' | 'cash_on_delivery') {
     if (hasRecoverableAttempt) return;
@@ -102,15 +105,20 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
     setPaymentQuoteId(null);
     setPaymentMethod(method);
   }
-  async function captureDropoff() {
-    if (!addressKey || locating) return;
+  async function calculateDeliveryQuote() {
+    if (!address || !addressKey || locating || orders.phase === 'uncertain') return;
     setLocationError(null);
-    if (destination) { setDropoff(null); return; }
+    setPaymentError(null);
     setLocating(true);
     try {
-      setDropoff({ point: await readDeliveryLocation(), addressKey, capturedAt: Date.now() });
+      const point = await geocodeDeliveryAddress(address.data);
+      const deliveryPoint = { point, addressKey, capturedAt: Date.now() };
+      const quoteDraft = makeDraft(deliveryPoint);
+      setDropoff(deliveryPoint);
+      orders.updateDraft(quoteDraft);
+      await orders.quote(quoteDraft);
     } catch (cause) {
-      setLocationError(cause instanceof Error ? cause.message : 'Drop-off location is unavailable.');
+      setLocationError(cause instanceof Error ? cause.message : 'The selected address could not be located.');
     } finally { setLocating(false); }
   }
 
@@ -354,7 +362,7 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
             </View>
             <Text style={styles.timeText}>{fulfillment === 'pickup' ? 'Pickup has no delivery charge.' : deliveryEnabled === false
               ? 'Delivery is currently unavailable. Pickup remains available.'
-              : supabaseCheckoutEnabled ? 'Confirm your drop-off location below to calculate the final total.'
+              : supabaseCheckoutEnabled ? 'Select a saved address to calculate the final total.'
               : 'Your delivery charge and final total are confirmed at checkout.'}</Text>
           </View>
 
@@ -362,22 +370,22 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
           <View style={styles.billCard}>
             <View style={styles.billRow}>
               <Text style={styles.billLabel}>Subtotal</Text>
-              <Text style={styles.billValue}>₹{subtotal.toFixed(2)}</Text>
+              <Text style={styles.billValue}>₹{(currentAttempt ? currentAttempt.quote.subtotalPaise / 100 : subtotal).toFixed(2)}</Text>
             </View>
             <View style={styles.billRow}>
               <Text style={styles.billLabel}>Delivery</Text>
-              <Text style={styles.billValue}>{fulfillment === 'pickup' ? 'FREE' : orders.attempt
-                ? `₹${(orders.attempt.quote.deliveryFeePaise / 100).toFixed(2)}`
-                : supabaseCheckoutEnabled ? 'Calculated before payment'
+              <Text style={styles.billValue}>{fulfillment === 'pickup' ? 'FREE' : currentAttempt
+                ? `₹${(currentAttempt.quote.deliveryFeePaise / 100).toFixed(2)}`
+                : supabaseCheckoutEnabled ? hasValidDeliveryAddress(account) ? 'Calculate total below' : 'Select address'
                 : orders.paymentRequired ? 'Calculated at checkout' : `₹${deliveryFee.toFixed(2)}`}</Text>
             </View>
-            {!orders.paymentRequired && discount > 0 && (
+            {quotedDiscount > 0 && (
               <View style={styles.billRow}>
                 <Text style={[styles.billLabel, { color: '#2E7D32' }]}>
                   Discount
                 </Text>
                 <Text style={[styles.billValue, { color: '#2E7D32' }]}>
-                  −₹{discount}
+                  −₹{quotedDiscount.toFixed(2)}
                 </Text>
               </View>
             )}
@@ -385,9 +393,11 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
             <View style={styles.billDivider} />
 
             <View style={styles.totalRow}>
-              <Text style={styles.totalLabel}>{orders.attempt || (fulfillment === 'delivery' && supabaseCheckoutEnabled) ? 'Final total' : 'Estimated total'}</Text>
-              <Text style={styles.totalValue}>{fulfillment === 'delivery' && supabaseCheckoutEnabled && !orders.attempt
-                ? 'Calculated before payment' : `₹${orders.attempt ? (orders.attempt.quote.totalPaise / 100).toFixed(2) : grandTotal.toFixed(2)}`}</Text>
+              <Text style={styles.totalLabel}>{currentAttempt ? 'Final total' : fulfillment === 'delivery' && supabaseCheckoutEnabled ? 'Delivery total' : 'Estimated total'}</Text>
+              <Text style={styles.totalValue}>{currentAttempt
+                ? `₹${(currentAttempt.quote.totalPaise / 100).toFixed(2)}`
+                : fulfillment === 'delivery' && supabaseCheckoutEnabled ? hasValidDeliveryAddress(account) ? 'Calculate below' : 'Select address'
+                : `₹${grandTotal.toFixed(2)}`}</Text>
             </View>
           </View>
 
@@ -397,12 +407,10 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
               <SavedAddresses />
               {!hasValidDeliveryAddress(account) && <Text style={styles.errorText}>Select a valid saved delivery address to review checkout.</Text>}
               {supabaseCheckoutEnabled && hasValidDeliveryAddress(account) ? <>
-                <TouchableOpacity accessibilityRole="button" accessibilityState={{ disabled: locating }} disabled={locating} onPress={() => void captureDropoff()} style={styles.fulfillmentOption}>
-                  <Text style={styles.billLabel}>{locating ? 'Reading your location…' : destination ? 'Remove drop-off location' : 'Confirm current location as drop-off'}</Text>
+                <TouchableOpacity accessibilityRole="button" accessibilityState={{ disabled: locating || orders.phase === 'uncertain' || orders.phase === 'quoting' }} disabled={locating || orders.phase === 'uncertain' || orders.phase === 'quoting'} onPress={() => void calculateDeliveryQuote()} style={styles.fulfillmentOption}>
+                  <Text style={styles.billLabel}>{locating ? 'Calculating delivery…' : currentAttempt ? 'Recalculate for selected address' : 'Calculate delivery for selected address'}</Text>
                 </TouchableOpacity>
-                <Text style={styles.timeText}>{destination
-                  ? 'Drop-off confirmed. This location is used to calculate delivery and guide your assigned agent.'
-                  : 'Confirm your drop-off location to calculate the final total and enable agent navigation.'}</Text>
+                <Text style={styles.timeText}>Delivery is calculated from this saved address. The final server quote includes the delivery charge.</Text>
                 {locationError ? <Text accessibilityRole="alert" style={styles.errorText}>{locationError}</Text> : null}
               </> : null}
             </View>
@@ -424,12 +432,18 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
             accessibilityState={{ disabled: !canContinue }}
             disabled={!canContinue}
             style={[styles.continueButton, !canContinue && styles.disabledButton]}
-            onPress={() => { if (orders.paymentRequired && !cashOnDelivery) void continueToPayment(); else if (ready) void orders.quote(draft); }}
+            onPress={() => {
+              if (orders.paymentRequired && !cashOnDelivery) {
+                if (recoveredQuote || currentAttempt) void continueToPayment();
+                else if (fulfillment === 'delivery' && supabaseCheckoutEnabled) void calculateDeliveryQuote();
+                else void orders.quote(draft);
+              } else if (ready) void orders.quote(draft);
+            }}
             activeOpacity={0.88}
           >
             <View style={styles.continueButtonInner}>
               <Text style={styles.continueButtonText}>{orders.paymentRequired && !cashOnDelivery
-                ? recoveredQuote ? 'Check payment and finish order' : 'Calculate total & continue'
+                ? recoveredQuote || currentAttempt ? 'Make Payments' : fulfillment === 'delivery' && supabaseCheckoutEnabled ? 'Calculate delivery & total' : 'Calculate total'
                 : cashOnDelivery ? 'Review cash on delivery order' : 'Request trusted quote · no charge'}</Text>
             </View>
           </TouchableOpacity>
@@ -829,7 +843,8 @@ const styles = StyleSheet.create({
   billRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
+    alignItems: 'flex-start',
+    gap: 12,
     marginBottom: 6,
   },
   billLabel: {
@@ -838,9 +853,12 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   billValue: {
+    flex: 1,
     fontSize: 14,
     fontWeight: '700',
     color: CHECKOUT_THEME.textDarkBrown,
+    textAlign: 'right',
+    flexShrink: 1,
   },
   billDivider: {
     height: 1,
@@ -848,9 +866,9 @@ const styles = StyleSheet.create({
     marginVertical: 8,
   },
   totalRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: 'column',
+    alignItems: 'stretch',
+    gap: 4,
   },
   totalLabel: {
     fontSize: 16,
@@ -861,6 +879,8 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontWeight: '900',
     color: CHECKOUT_THEME.textDarkBrown,
+    flexShrink: 1,
+    textAlign: 'right',
   },
 
   // Address bar

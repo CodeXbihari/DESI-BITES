@@ -5,6 +5,7 @@ import { id, record } from '../backend/validation';
 import { createCustomerOrderApi } from './customerOrders';
 import type { CustomerBackend } from './customerBackend';
 import { loadCustomerMenu } from './customerMenu';
+import { paymentFunctionErrorMessage } from '../backend/supabase/paymentFunctionErrors';
 import { Asset } from 'expo-asset';
 import { MENU_IMAGES } from '../data/menuImages';
 
@@ -76,13 +77,7 @@ export async function createSupabaseCustomerBackend(
     }
     if (name === 'getCustomerOrder') return order(id(data.orderId));
     const response = await client.functions.invoke('desii-razorpay', { body: { action: name, ...data } });
-    const errorContext = (response.error as { context?: unknown } | null)?.context;
-    if (errorContext instanceof Response) {
-      const failure = await errorContext.json().catch(() => null);
-      if (typeof failure?.message === 'string' && failure.message.length <= 200) {
-        throw new Error(failure.message);
-      }
-    }
+    if (response.error) throw new Error(await paymentFunctionErrorMessage(response.error));
     return unwrap(response);
   }, quoteId => `supabase_order_${id(quoteId)}`, shopId, shop.data.cashOnDeliveryEnabled === true);
 

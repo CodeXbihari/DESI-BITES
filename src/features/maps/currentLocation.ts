@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import { validCoordinates, type Coordinates } from './coordinates';
 
 export async function readDeliveryLocation(): Promise<Coordinates> {
@@ -17,4 +18,26 @@ export async function readDeliveryLocation(): Promise<Coordinates> {
     }
     return { latitude: coords.latitude, longitude: coords.longitude };
   } finally { clearTimeout(timeout); }
+}
+
+export async function geocodeDeliveryAddress(address: {
+  addressLine: string; area: string; city: string; pincode: string;
+}): Promise<Coordinates> {
+  const location = await import('expo-location');
+  if (Platform.OS === 'android') {
+    const permission = await location.requestForegroundPermissionsAsync();
+    if (!permission.granted) throw new Error('Allow location access to calculate delivery for this address.');
+  }
+  const query = [address.addressLine, address.area, address.city, address.pincode, 'India']
+    .map(part => part.trim()).filter(Boolean).join(', ');
+  let results: Awaited<ReturnType<typeof location.geocodeAsync>>;
+  try {
+    results = await location.geocodeAsync(query);
+  } catch {
+    throw new Error('This address could not be located. Check the street, area, city and PIN code.');
+  }
+  const match = results.find(point => Number.isFinite(point.latitude) && Number.isFinite(point.longitude)
+    && point.latitude >= -90 && point.latitude <= 90 && point.longitude >= -180 && point.longitude <= 180);
+  if (!match) throw new Error('This address could not be located. Check the street, area, city and PIN code.');
+  return { latitude: match.latitude, longitude: match.longitude };
 }
