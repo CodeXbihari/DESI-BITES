@@ -41,3 +41,22 @@ export async function geocodeDeliveryAddress(address: {
   if (!match) throw new Error('This address could not be located. Check the street, area, city and PIN code.');
   return { latitude: match.latitude, longitude: match.longitude };
 }
+
+export async function readCurrentAddressFields() {
+  const point = await readDeliveryLocation();
+  const location = await import('expo-location');
+  let results: Awaited<ReturnType<typeof location.reverseGeocodeAsync>>;
+  try {
+    results = await location.reverseGeocodeAsync(point);
+  } catch {
+    throw new Error('Your location was found, but its address could not be looked up. Enter the address manually.');
+  }
+  const result = results[0];
+  if (!result) throw new Error('Your location was found, but its address could not be looked up. Enter the address manually.');
+  const street = [result.streetNumber, result.street].filter((part): part is string => !!part?.trim()).join(' ');
+  const area = result.subregion?.trim() || result.district?.trim() || result.city?.trim() || '';
+  const city = result.city?.trim() || result.district?.trim() || result.region?.trim() || '';
+  const addressLine = street || result.name?.trim() || '';
+  const pincode = result.postalCode?.replace(/\D/g, '').slice(0, 6) || '';
+  return { addressLine, area, city, pincode };
+}

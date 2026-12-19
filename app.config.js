@@ -116,7 +116,7 @@ module.exports = ({ config }) => {
       }],
       './plugins/withStage1Android.cjs',
       ['expo-location', {
-        locationWhenInUsePermission: 'Share your location with the shop or delivery customer only during an active order.',
+        locationWhenInUsePermission: 'Use your location to suggest a delivery address when you ask, or share it during an active order.',
         isAndroidBackgroundLocationEnabled: process.env.EXPO_PUBLIC_DESII_BACKGROUND_TRACKING_ENABLED === '1',
         isAndroidForegroundServiceEnabled: process.env.EXPO_PUBLIC_DESII_BACKGROUND_TRACKING_ENABLED === '1',
         isIosBackgroundLocationEnabled: false,

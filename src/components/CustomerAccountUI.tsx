@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import type { AddressInput } from '../backend/types';
 import { accountReady, addressInput, formatCustomerAddress } from '../services/customerAccount';
 import { homeTheme as theme } from '../theme/homeTheme';
+import { readCurrentAddressFields } from '../features/maps/currentLocation';
 
 export function CustomerAccountStatus() {
   const account = useCustomerAccount();
@@ -48,14 +49,41 @@ export function SavedAddresses() {
   const [draft, setDraft] = useState<AddressInput>(blank), [editingId, setEditingId] = useState<string | null>(null);
   const [formId, setFormId] = useState(newId), [showForm, setShowForm] = useState(false), [error, setError] = useState('');
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+  const [findingLocation, setFindingLocation] = useState(false), [locationNotice, setLocationNotice] = useState('');
   async function act(action: () => Promise<void>) {
     setError('');
     try { await action(); setConfirmDelete(null); return true; }
     catch (reason) { setError(reason instanceof Error ? reason.message : 'Address change failed.'); return false; }
   }
+  async function useCurrentLocation() {
+    if (!ready || findingLocation) return;
+    setFindingLocation(true);
+    setError('');
+    setLocationNotice('');
+    try {
+      const fields = await readCurrentAddressFields();
+      setDraft({ ...blank(), ...fields });
+      setEditingId(null);
+      setFormId(newId());
+      setShowForm(true);
+      setLocationNotice('Location found. Check the address and PIN code, then save it.');
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Could not get your current location. Enter the address manually.');
+    } finally {
+      setFindingLocation(false);
+    }
+  }
   return <View>
     <CustomerAccountStatus />
     {!!account.selectionNotice && <Text accessibilityRole="alert">{account.selectionNotice}</Text>}
+    <TouchableOpacity accessibilityRole="button" accessibilityLabel="Use current location" accessibilityState={{ disabled: !ready || findingLocation }} disabled={!ready || findingLocation} onPress={() => void useCurrentLocation()} style={[styles.locationAction, (!ready || findingLocation) && styles.locationActionDisabled]}>
+      {findingLocation ? <ActivityIndicator size="small" color={theme.primary} /> : <Text style={styles.locationIcon}>⌖</Text>}
+      <View style={styles.locationCopy}>
+        <Text style={styles.locationTitle}>{findingLocation ? 'Finding your location…' : 'Use current location'}</Text>
+        <Text style={styles.muted}>We’ll suggest an address for you to review and save</Text>
+      </View>
+    </TouchableOpacity>
+    {!!locationNotice && <Text style={styles.locationNotice}>{locationNotice}</Text>}
     {ready && account.addresses.length === 0 && <Text>No saved addresses yet. Add one for delivery.</Text>}
     {account.selectedAddress && <Text accessibilityLabel="Selected delivery address">Selected: {formatCustomerAddress(account.selectedAddress.data)}</Text>}
     <ScrollView style={{ maxHeight: 300 }} keyboardShouldPersistTaps="handled">
@@ -124,6 +152,9 @@ function Action({ label, text = label, disabled, onPress }: { label: string; tex
 }
 const styles = StyleSheet.create({
   status: { gap: 8, paddingVertical: 10 }, muted: { color: theme.muted, fontSize: 12 },
+  locationAction: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, marginVertical: 8, borderWidth: 1, borderColor: theme.primary, borderRadius: 12, backgroundColor: theme.card },
+  locationActionDisabled: { opacity: 0.55 }, locationIcon: { color: theme.primary, fontSize: 26, fontWeight: '700', width: 28, textAlign: 'center' },
+  locationCopy: { flex: 1, gap: 3 }, locationTitle: { color: theme.primary, fontWeight: '700' }, locationNotice: { color: theme.muted, paddingBottom: 8 },
   card: { padding: 12, marginVertical: 8, borderWidth: 1, borderColor: theme.border, borderRadius: 12, backgroundColor: theme.card, gap: 8 },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 14 },
   input: { borderWidth: 1, borderColor: theme.border, borderRadius: 8, padding: 10, color: theme.text, backgroundColor: theme.background, minHeight: 44 },

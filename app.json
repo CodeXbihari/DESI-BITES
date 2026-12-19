@@ -11,7 +11,7 @@
     },
     "android": {
       "package": "com.desi.app",
-      "versionCode": 3
+      "versionCode": 4
     },
     "web": {},
     "plugins": [
