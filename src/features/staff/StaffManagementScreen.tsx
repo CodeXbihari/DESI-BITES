@@ -11,7 +11,7 @@ type Api = ReturnType<typeof createStaffApi>;
 export function StaffManagementScreen({ api, members, orders, onRefresh }: {
   api: Api; members: StaffMember[]; orders: AdminEntity<AdminOrder>[]; onRefresh: () => void;
 }) {
-  const [accountUid, setAccountUid] = useState('');
+  const [email, setEmail] = useState('');
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -19,8 +19,8 @@ export function StaffManagementScreen({ api, members, orders, onRefresh }: {
   async function add() {
     if (busy) return; setBusy(true); setMessage(''); setFailed(false);
     try {
-      await api.upsert(accountUid.trim(), name.trim(), true);
-      setAccountUid(''); setName(''); setMessage('Delivery access granted to the verified email account.'); onRefresh();
+      await api.upsert(email.trim().toLowerCase(), name.trim(), true);
+      setEmail(''); setName(''); setMessage('Delivery access granted to the verified email account.'); onRefresh();
     }
     catch (error) { setFailed(true); setMessage(error instanceof Error ? error.message : 'Staff account could not be saved.'); }
     finally { setBusy(false); }
@@ -39,12 +39,12 @@ export function StaffManagementScreen({ api, members, orders, onRefresh }: {
   });
   return <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
     <Text style={styles.title}>Staff and delivery</Text>
-    <Text style={styles.note}>Agents must create an account and verify their email first. Add their account UID to grant delivery access; they sign in with email OTP.</Text>
+    <Text style={styles.note}>The agent must create an account and verify this email with OTP before you grant delivery access.</Text>
     {message ? <StaffNotice message={message} error={failed} /> : null}
     <AdminPanel><Text style={styles.heading}>Grant delivery access</Text>
-      <StaffField label="Verified account UID" value={accountUid} onChangeText={setAccountUid} autoCapitalize="none" maxLength={128} editable={!busy} />
+      <StaffField label="Agent email address" value={email} onChangeText={setEmail} autoCapitalize="none" autoComplete="email" keyboardType="email-address" maxLength={254} editable={!busy} />
       <StaffField label="Staff name" value={name} onChangeText={setName} maxLength={80} editable={!busy} />
-      <AdminButton label={busy ? 'Saving…' : 'Grant delivery access'} disabled={busy || accountUid.trim().length < 20 || name.trim().length < 2} onPress={() => void add()} tone="primary" />
+      <AdminButton label={busy ? 'Saving…' : 'Grant delivery access'} disabled={busy || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) || name.trim().length < 2} onPress={() => void add()} tone="primary" />
     </AdminPanel>
     <Text style={styles.heading}>Delivery team</Text>
     {members.length ? members.map(member => <AdminPanel key={member.uid}>
@@ -52,7 +52,7 @@ export function StaffManagementScreen({ api, members, orders, onRefresh }: {
         <AdminButton compact label={member.data.active ? 'Deactivate' : 'Activate'} disabled={busy} onPress={() => void run(() => api.setActive(member.uid, !member.data.active), member.data.active ? 'Staff access revoked.' : 'Staff access restored.')} />
         <AdminButton compact label="Remove" disabled={busy} onPress={() => void run(() => api.remove(member.uid), 'Delivery access removed.')} />
       </View>
-    </AdminPanel>) : <AdminPanel><AdminEmptyState title="No delivery staff yet" detail="Ask the agent to verify an email account, then grant delivery access using their account UID." /></AdminPanel>}
+    </AdminPanel>) : <AdminPanel><AdminEmptyState title="No delivery staff yet" detail="Ask the agent to verify an email account, then grant delivery access using that email address." /></AdminPanel>}
     <Text style={styles.heading}>Ready delivery orders</Text>
     {eligible.length ? eligible.map(item => <AdminPanel key={item.id}>
       <Text style={styles.heading}>Order #{item.id}</Text><Text style={styles.note}>{item.data.addressSnapshot?.area}, {item.data.addressSnapshot?.city} · {item.data.delivery ? 'Previous agent inactive' : 'Unassigned'}</Text>

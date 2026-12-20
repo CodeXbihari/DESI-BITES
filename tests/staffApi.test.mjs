@@ -21,3 +21,10 @@ test('staff API binds every delivery operation to the current Firebase identity 
 test('staff API refuses to bind an account to a different Firebase UID', () => {
   assert.throws(() => createStaffApiForSession('staff-a', () => 'staff-b', async () => ({})), /identity differs/i);
 });
+
+test('owner staff grant sends the agent email for server-side verified identity lookup', async () => {
+  const calls = [];
+  const api = createStaffApiForSession('owner-a', () => 'owner-a', async input => { calls.push(input); return {}; });
+  await api.upsert('agent@example.invalid', 'Agent Name', true);
+  assert.deepEqual(calls[0], { shopId: 'demo-desi-bites', op: 'upsertStaff', staffEmail: 'agent@example.invalid', displayName: 'Agent Name', active: true });
+});

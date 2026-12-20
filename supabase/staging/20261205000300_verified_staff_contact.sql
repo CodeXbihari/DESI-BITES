@@ -10,7 +10,21 @@ declare
   phone text;
   verified_email text;
 begin
-  if partner is null or partner=actor then raise invalid_parameter_value; end if;
+  if partner is null then raise invalid_parameter_value; end if;
+  -- For a new grant, resolve the email only through a confirmed Supabase Auth
+  -- user already linked to an application identity. Never provision from a
+  -- caller-supplied email or user metadata.
+  if operation='upsertStaff' and position('@' in partner)>0 then
+    select m.account_uid::text into partner
+      from desii_private.auth_identity_map m join auth.users u on u.id=m.auth_user_id
+      where lower(u.email)=lower(btrim(partner)) and u.email_confirmed_at is not null
+        and not coalesce(u.is_anonymous,false)
+        and (u.banned_until is null or u.banned_until<=statement_timestamp());
+    if partner is null then
+      raise check_violation using message='No verified account is linked to this email. Ask the agent to sign in with email OTP first.';
+    end if;
+  end if;
+  if partner=actor then raise invalid_parameter_value; end if;
   select * into prior from public.shop_members m where m.shop_id=target_shop and m.uid=partner for update;
   if prior.role is not null and prior.role<>'delivery' then raise insufficient_privilege; end if;
   if operation='upsertStaff' then

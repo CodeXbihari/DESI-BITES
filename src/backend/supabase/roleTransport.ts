@@ -154,7 +154,10 @@ export function createSupabaseRoleTransport(uid: string, getUser: () => SessionU
     }
     if (input.op === 'upsertStaff' || input.op === 'staffActive' || input.op === 'removeStaff') {
       await requireRole('owner');
-      return request(client.rpc('desii_edit_staff', { target_shop: shopId, partner: id(input.staffUid),
+      const partner = input.op === 'upsertStaff'
+        ? typeof input.staffEmail === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.staffEmail.trim()) ? input.staffEmail.trim().toLowerCase() : (() => { throw new Error('Enter a valid agent email address.'); })()
+        : id(input.staffUid);
+      return request(client.rpc('desii_edit_staff', { target_shop: shopId, partner,
         operation: input.op, display_name: input.displayName ?? null, active: input.active ?? null }));
     }
     const member = await requireRole('delivery');

@@ -29,7 +29,7 @@ export function createStaffApiForSession(uid: string, getUid: () => string | nul
     orders: () => call<{ orders: StaffOrder[] }>({ op: 'orders' }),
     status: (orderId: string, expectedVersion: number, status: string, cashReceived = false) => call<{ order: StaffOrder; alreadyApplied: boolean }>({ op: 'status', orderId, expectedVersion, status, ...(cashReceived ? { cashReceived } : {}) }),
     team: () => call<{ members: StaffMember[] }>({ op: 'team' }),
-    upsert: (staffUid: string, displayName: string, active: boolean) => call<StaffMember>({ op: 'upsertStaff', staffUid, displayName, active }),
+    upsert: (staffEmail: string, displayName: string, active: boolean) => call<StaffMember>({ op: 'upsertStaff', staffEmail, displayName, active }),
     setActive: (staffUid: string, active: boolean) => call<StaffMember>({ op: 'staffActive', staffUid, active }),
     remove: (staffUid: string) => call<{ uid: string; removed: true }>({ op: 'removeStaff', staffUid }),
     assign: (orderId: string, staffUid: string) => call<StaffOrder>({ op: 'assign', orderId, staffUid }),
