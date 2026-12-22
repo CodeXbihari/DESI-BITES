@@ -5,7 +5,7 @@ import { requireEmulatorTarget, assertMatchingProject } from '../../src/config/f
 import { buildRepositories } from '../../src/backend/firestore/repositories.ts';
 
 const target = { mode: 'emulator', development: true, projectId: 'demo-desiibites-stage1', host: '127.0.0.1', authPort: 9099, firestorePort: 8080 };
-const address = { label: 'Home', addressLine: 'Synthetic address', area: 'Area', city: 'City', pincode: '560001', deliveryInstructions: '' };
+const address = { label: 'Home', addressLine: 'Synthetic address', area: 'Area', city: 'City', pincode: '560001', deliveryInstructions: '', phoneNumber: '+919876543210' };
 
 test('mock mode never calls the Firebase adapter loader, even with missing or hostile target config', async () => {
   let calls = 0;

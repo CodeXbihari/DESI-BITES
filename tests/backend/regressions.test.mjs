@@ -10,7 +10,7 @@ function deferred() {
   return { promise, resolve };
 }
 const time = { seconds: 1, nanoseconds: 0 };
-const address = { label: 'Home', addressLine: 'Synthetic address', area: 'Test area', city: 'Test city', pincode: '560001', deliveryInstructions: '' };
+const address = { label: 'Home', addressLine: 'Synthetic address', area: 'Test area', city: 'Test city', pincode: '560001', deliveryInstructions: '', phoneNumber: '+919876543210' };
 const history = { fromStatus: null, toStatus: 'placed', actorUid: 'customer-a', actorRole: 'customer', statusVersion: 1, createdAt: time };
 const order = {
   shopId: 'shop-a', customerUid: 'customer-a', currency: 'INR',

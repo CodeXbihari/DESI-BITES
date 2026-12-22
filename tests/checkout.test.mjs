@@ -79,7 +79,7 @@ function reviewButton(html) {
   assert.ok(button, 'Checkout review button must be present before checking its state');
   return button;
 }
-const saved = { id: 'home', data: { label: 'Home', addressLine: 'Room 12', area: 'Campus', city: 'Patna', pincode: '800001', deliveryInstructions: '', createdAt: { seconds: 0, nanoseconds: 0 }, updatedAt: { seconds: 0, nanoseconds: 0 } } };
+const saved = { id: 'home', data: { label: 'Home', addressLine: 'Room 12', area: 'Campus', city: 'Patna', pincode: '800001', deliveryInstructions: '', phoneNumber: '+919876543210', createdAt: { seconds: 0, nanoseconds: 0 }, updatedAt: { seconds: 0, nanoseconds: 0 } } };
 
 test('review button state assertions fail if the review button is missing', () => {
   for (const html of ['', '<div aria-disabled="true">Another action</div>']) {
@@ -118,7 +118,7 @@ test('delivery requires a valid selected saved address rather than an independen
   assert.match(blank, /Select a valid saved delivery address/);
   assert.match(reviewButton(blank), /aria-disabled="true"/);
   const entered = render(values, { addresses: [saved], selectedAddressId: 'home' });
-  assert.match(entered, /Room 12, Campus, Patna/);
+  assert.match(entered, /Room 12, Campus - 800001/);
   assert.match(entered, /₹275/);
   assert.doesNotMatch(reviewButton(entered), /aria-disabled="true"/);
 });
@@ -130,8 +130,8 @@ test('Supabase delivery calculates its final total from the selected saved addre
     const account = { selectedAddressId: 'home', addresses: [saved] };
     const delivery = render({ cart: [fixture], cartSubtotal: 240, finalTotal: 240, fulfillment: 'delivery' }, account);
     assert.match(delivery, /Select a saved address to calculate the final total/);
-    assert.match(delivery, /Calculate delivery for selected address/);
-    assert.match(delivery, /Calculate total below/);
+    assert.match(delivery, /Retry total calculation/);
+    assert.match(delivery, /The final server quote confirms the total for this address/);
     assert.doesNotMatch(delivery, /₹7|per kilometre|pro-rated/);
     assert.match(reviewButton(delivery), /aria-disabled="true"/);
 
@@ -143,6 +143,24 @@ test('Supabase delivery calculates its final total from the selected saved addre
     if (previousBackend === undefined) delete process.env.EXPO_PUBLIC_DESII_BACKEND;
     else process.env.EXPO_PUBLIC_DESII_BACKEND = previousBackend;
   }
+});
+
+test('review quotes allow changing pickup/delivery; uncertain submissions keep fulfillment locked', () => {
+  render({ cart: [fixture], fulfillment: 'delivery' }, { selectedAddressId: 'home', addresses: [saved] }, {
+    paymentRequired: true,
+    phase: 'review', attempt: { draft: { key: 'quoted', paymentMethod: 'razorpay' }, quote: {} },
+  });
+  let options = buttons.filter(button => button.accessibilityRole === 'radio');
+  assert.equal(options.find(button => button.children?.props?.children === 'Pickup')?.disabled, false);
+  assert.equal(options.find(button => button.children?.props?.children === 'Delivery')?.disabled, false);
+
+  render({ cart: [fixture], fulfillment: 'delivery' }, { selectedAddressId: 'home', addresses: [saved] }, {
+    paymentRequired: true,
+    phase: 'uncertain', attempt: { draft: { key: 'quoted', paymentMethod: 'razorpay' }, quote: {} },
+  });
+  options = buttons.filter(button => button.accessibilityRole === 'radio');
+  assert.equal(options.find(button => button.children?.props?.children === 'Pickup')?.disabled, true);
+  assert.equal(options.find(button => button.children?.props?.children === 'Delivery')?.disabled, true);
 });
 
 test('loading, errors, mutations and malformed selected addresses block delivery but not pickup', () => {

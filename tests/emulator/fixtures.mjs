@@ -2,7 +2,7 @@ import { Timestamp } from 'firebase/firestore';
 
 // Synthetic fixtures only. No import of the shop catalog or production records.
 export const time = Timestamp.fromMillis(1000);
-export const address = { label: 'Home', addressLine: 'Synthetic address', area: 'Test area', city: 'Test city', pincode: '560001', deliveryInstructions: '' };
+export const address = { label: 'Home', addressLine: 'Synthetic address', area: 'Test area', city: 'Test city', pincode: '560001', deliveryInstructions: '', phoneNumber: '+919876543210' };
 export const profile = { displayName: 'Synthetic customer', defaultAddressId: null, createdAt: time, updatedAt: time };
 export const item = {
   name: 'Synthetic dish', categoryId: 'fixture-category', pricePaise: 13000,

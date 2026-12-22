@@ -65,7 +65,7 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
   const addressKey = address ? `${account.uid}:${address.id}:${address.data.updatedAt.seconds}:${address.data.updatedAt.nanoseconds}` : '';
   const destination = supabaseCheckoutEnabled && dropoff?.addressKey === addressKey ? dropoff : null;
   const hasRecoverableAttempt = Boolean(orders.attempt && ['review', 'uncertain'].includes(orders.phase));
-  const selectedPaymentMethod = hasRecoverableAttempt ? orders.attempt?.draft.paymentMethod ?? 'razorpay' : paymentMethod;
+  const selectedPaymentMethod = orders.phase === 'uncertain' ? orders.attempt?.draft.paymentMethod ?? 'razorpay' : paymentMethod;
   const isRecoveredCodAttempt = orders.attempt?.draft.paymentMethod === 'cash_on_delivery';
   const cashOnDelivery = orders.paymentRequired && selectedPaymentMethod === 'cash_on_delivery'
     && (isRecoveredCodAttempt || (orders.cashOnDeliveryEnabled && fulfillment === 'delivery'));
@@ -101,7 +101,7 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
     setPaymentQuoteId(quote.quoteId);
   }
   function selectPaymentMethod(method: 'razorpay' | 'cash_on_delivery') {
-    if (hasRecoverableAttempt) return;
+    if (orders.phase === 'uncertain') return;
     setPaymentError(null);
     setPaymentQuoteId(null);
     setPaymentMethod(method);
@@ -367,7 +367,7 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
                   accessibilityRole="radio"
                   accessibilityState={{ checked: fulfillment === option }}
                   onPress={() => { setFulfillment(option); if (option === 'pickup') selectPaymentMethod('razorpay'); }}
-                  disabled={hasRecoverableAttempt || (option === 'delivery' && deliveryEnabled === false)}
+                  disabled={orders.phase === 'uncertain' || (option === 'delivery' && deliveryEnabled === false)}
                   style={[styles.fulfillmentOption, fulfillment === option && styles.fulfillmentSelected]}
                 >
                   <Text style={styles.billLabel}>{option === 'pickup' ? 'Pickup' : 'Delivery'}</Text>

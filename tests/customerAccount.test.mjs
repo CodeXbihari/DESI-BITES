@@ -5,7 +5,7 @@ import { createRepositories } from '../src/backend/createRepositories.ts';
 import { buildRepositories } from '../src/backend/firestore/repositories.ts';
 import { createCustomerAccountSession, selectedCustomerAddress, formatCustomerAddress, hasValidDeliveryAddress } from '../src/services/customerAccount.ts';
 
-const address = { label: 'Home', addressLine: 'Room 12', area: 'College campus', city: 'Patna', pincode: '800001', deliveryInstructions: 'Call at the gate' };
+const address = { label: 'Home', addressLine: 'Room 12', area: 'College campus', city: 'Patna', pincode: '800001', deliveryInstructions: 'Call at the gate', phoneNumber: '+919876543210' };
 const deferred = () => { let resolve, reject; const promise = new Promise((yes, no) => { resolve = yes; reject = no; }); return { promise, resolve, reject }; };
 async function fixture(uid = 'customer-a') {
   let currentUid = uid;

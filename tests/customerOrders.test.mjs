@@ -7,7 +7,7 @@ const tick = () => new Promise(resolve => setImmediate(resolve));
 const deferred = () => { let resolve; const promise = new Promise(r => { resolve = r; }); return { promise, resolve }; };
 const audit = { createdAt: { seconds: 1000, nanoseconds: 0 }, updatedAt: { seconds: 1000, nanoseconds: 0 } };
 const line = { menuItemId: 'dish-a', nameSnapshot: 'Trusted dish', imageAssetKey: 'test.jpg', unitPricePaise: 13000, quantity: 2, lineTotalPaise: 26000, menuRevision: 2 };
-const address = { label: 'Home', addressLine: 'Test street', area: 'Campus', city: 'Test city', pincode: '560001', deliveryInstructions: '' };
+const address = { label: 'Home', addressLine: 'Test street', area: 'Campus', city: 'Test city', pincode: '560001', deliveryInstructions: '', phoneNumber: '+919876543210' };
 const draft = (fulfillment = 'pickup') => ({ key: fulfillment + '-version1', cart: { uid: 'customer-a', version: 1, instance: 'runtime-1' }, input: { shopId: 'demo-desi-bites', items: [{ menuItemId: 'dish-a', quantity: 2 }], couponCode: null,
   ...(fulfillment === 'pickup' ? { fulfillment, addressId: null } : { fulfillment, addressId: 'home' }) } });
 function fixture({ paymentRequired = false } = {}) {

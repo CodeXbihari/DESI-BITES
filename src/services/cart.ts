@@ -24,7 +24,7 @@ export function normalizeCoupon(code: string): string | null {
 export function calculateCartEstimate(cart: CartItem[], coupon: string | null, fulfillment: FulfillmentType, allowLocalCoupons = true) {
   const subtotalPaise = cart.reduce((sum, item) => sum + Math.round(item.product.price * 100) * item.quantity, 0);
   const count = cart.reduce((sum, item) => sum + item.quantity, 0);
-  const deliveryFeePaise = fulfillment === 'delivery' && subtotalPaise < 20_000 ? 3_000 : 0;
+  const deliveryFeePaise = fulfillment === 'delivery' && subtotalPaise > 0 && subtotalPaise < 20_000 ? 3_000 : 0;
   const percentage = !allowLocalCoupons ? 0 : coupon === 'FESTIVE40' ? 40 : coupon === 'SPICE20' ? 20 : 0;
   // Preserve the original whole-rupee discount rounding, expressed in paise.
   const discountPaise = Math.round(subtotalPaise * percentage / 10000) * 100;

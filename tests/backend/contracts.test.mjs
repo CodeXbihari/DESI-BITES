@@ -6,7 +6,7 @@ import { validateAddress, validateAddressDocument, validateCategory, validateMem
 import { menuEntity, orderEntity, normalize } from '../../src/backend/firestore/mappers.ts';
 
 const time = { seconds: 1, nanoseconds: 0 };
-const address = { label: 'Home', addressLine: 'Synthetic address', area: 'Area', city: 'City', pincode: '560001', deliveryInstructions: '' };
+const address = { label: 'Home', addressLine: 'Synthetic address', area: 'Area', city: 'City', pincode: '560001', deliveryInstructions: '', phoneNumber: '+919876543210' };
 const order = () => ({
   shopId: 'shop-a', customerUid: 'customer-a', currency: 'INR',
   items: [{ menuItemId: 'fixture-item', nameSnapshot: 'Synthetic dish', imageAssetKey: 'fixture.jpg', unitPricePaise: 13000, quantity: 2, lineTotalPaise: 26000, menuRevision: 1 }],

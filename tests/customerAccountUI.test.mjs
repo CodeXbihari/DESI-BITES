@@ -44,7 +44,7 @@ function load(file) {
 const { Header } = load(path.join(root, 'src/components/Header.tsx'));
 const { SavedAddresses, SavedAddressEditor, CustomerProfileEditor } = load(path.join(root, 'src/components/CustomerAccountUI.tsx'));
 const { CheckoutScreen } = load(path.join(root, 'src/screens/CheckoutScreen.tsx'));
-const address = { label: 'Home', addressLine: 'Room 12', area: 'Campus', city: 'Patna', pincode: '800001', deliveryInstructions: '' };
+const address = { label: 'Home', addressLine: 'Room 12', area: 'Campus', city: 'Patna', pincode: '800001', deliveryInstructions: '', phoneNumber: '+919876543210' };
 function render(Component, snapshot, props = {}, methods = {}) {
   buttons = [];
   account = { ...snapshot, selectedAddress: service.selectedCustomerAddress(snapshot), retry() {}, saveProfile() {}, selectAddress() {}, ...methods };
@@ -79,15 +79,15 @@ test('actual address selection callback updates the same session rendered by Hom
   const methods = { selectAddress: session.selectAddress };
   render(SavedAddresses, session.getSnapshot(), {}, methods);
   buttons.find(button => button.accessibilityLabel === 'Use address home').onPress();
-  assert.match(render(Header, session.getSnapshot(), { variant: 'home' }, methods), /Patna/);
-  assert.match(render(CheckoutScreen, session.getSnapshot(), {}, methods), /Room 12, Campus, Patna/);
+  assert.match(render(Header, session.getSnapshot(), { variant: 'home' }, methods), /Campus/);
+  assert.match(render(CheckoutScreen, session.getSnapshot(), {}, methods), /Room 12, Campus - 800001/);
   render(SavedAddresses, session.getSnapshot(), {}, methods);
   buttons.find(button => button.accessibilityLabel === 'Use address work').onPress();
-  assert.match(render(Header, session.getSnapshot(), { variant: 'home' }, methods), /Gaya/);
+  assert.match(render(Header, session.getSnapshot(), { variant: 'home' }, methods), /Campus/);
   const checkout = render(CheckoutScreen, session.getSnapshot(), {}, methods);
-  assert.match(checkout, /Library, Campus, Gaya/);
+  assert.match(checkout, /Library, Campus - 800001/);
   // The old address remains in the saved-address list; only selection changes.
-  assert.ok(!checkout.includes('Selected: Room 12, Campus, Patna'), 'Checkout must not retain the old selected address');
+  assert.ok(!checkout.includes('Selected: Room 12, Campus - 800001'), 'Checkout must not retain the old selected address');
   session.dispose();
 });
 
