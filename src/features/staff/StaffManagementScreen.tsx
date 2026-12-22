@@ -55,7 +55,7 @@ export function StaffManagementScreen({ api, members, orders, onRefresh }: {
     </AdminPanel>) : <AdminPanel><AdminEmptyState title="No delivery staff yet" detail="Ask the agent to verify an email account, then grant delivery access using that email address." /></AdminPanel>}
     <Text style={styles.heading}>Ready delivery orders</Text>
     {eligible.length ? eligible.map(item => <AdminPanel key={item.id}>
-      <Text style={styles.heading}>Order #{item.id}</Text><Text style={styles.note}>{item.data.addressSnapshot?.area}, {item.data.addressSnapshot?.city} · {item.data.delivery ? 'Previous agent inactive' : 'Unassigned'}</Text>
+      <Text style={styles.heading}>Order #{item.id}</Text><Text style={styles.note}>{item.data.addressSnapshot?.area} · {item.data.delivery ? 'Previous agent inactive' : 'Unassigned'}</Text>
       <View style={styles.row}>{members.filter(member => member.data.active).map(member => <AdminButton key={member.uid} compact label={`Assign to ${member.data.displayName}`} disabled={busy} onPress={() => void run(() => api.assign(item.id, member.uid), `Order ${item.id} assigned to ${member.data.displayName}.`)} />)}</View>
       {!members.some(member => member.data.active) ? <Text style={styles.note}>Activate a delivery team member before assigning orders.</Text> : null}
     </AdminPanel>) : <AdminPanel><AdminEmptyState title="No ready delivery orders" detail="Orders appear here after the kitchen marks a delivery order ready." /></AdminPanel>}

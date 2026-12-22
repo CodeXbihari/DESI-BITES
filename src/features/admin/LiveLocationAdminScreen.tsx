@@ -40,7 +40,7 @@ export function LiveLocationAdminScreen({ uid }: { uid: string }) {
     <LocationMap markers={deliveryMarkers} emptyMessage="No current delivery partner locations to show." />
     {deliveries.length ? deliveries.map(row => <AdminPanel key={`delivery-${row.orderId}`}>
       <Text style={styles.label}>Delivery #{row.orderId} · {title(row.deliveryStatus ?? row.status)}</Text>
-      <Text style={styles.body}>{row.destination ? `${row.destination.addressLine}, ${row.destination.area}, ${row.destination.city} ${row.destination.pincode}` : 'Delivery destination unavailable.'}</Text>
+      <Text style={styles.body}>{row.destination ? `${row.destination.addressLine}, ${row.destination.area} ${row.destination.pincode}` : 'Delivery destination unavailable.'}</Text>
       {row.location ? <Text style={row.stale ? styles.stale : styles.body}>{row.stale ? 'STALE LOCATION' : 'Partner location'} · last update {clock(row.updatedAt)}</Text> : <Text style={styles.stale}>No current partner location shared.</Text>}
     </AdminPanel>) : <Text style={styles.body}>No active deliveries.</Text>}
 

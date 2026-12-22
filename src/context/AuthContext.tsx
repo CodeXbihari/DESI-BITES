@@ -50,6 +50,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     let unsubscribe = () => {};
     const handleAuthError = (error: unknown) => {
       if (!active) return;
+      if (error instanceof RangeError) console.error('[auth-startup] RangeError', error.stack);
       authenticatedUid.current = null;
       setUser(null);
       setSetupError(authErrorMessage(error));

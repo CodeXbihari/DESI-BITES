@@ -66,7 +66,7 @@ function OrderCard({ order, uid, pending, highlightedOrderId, shopLocation, onAd
   const delivering = delivery.status === 'picked_up' || delivery.status === 'out_for_delivery';
   const pickup = approachingPickup ? shopLocation ?? configuredCafeCoordinates() : undefined;
   const point = pickup ?? (delivering ? order.destination : undefined);
-  const address = delivering && place ? `${place.addressLine}, ${place.area}, ${place.city} ${place.pincode}` : undefined;
+  const address = delivering && place ? `${place.addressLine}, ${place.area} ${place.pincode}` : undefined;
   const canOpenRoute = Boolean(point || address?.trim());
   async function openDirections() {
     if (!canOpenRoute) return;
@@ -87,7 +87,7 @@ function OrderCard({ order, uid, pending, highlightedOrderId, shopLocation, onAd
   return <View style={[staffStyles.card, order.id === highlightedOrderId && styles.highlighted]}>
     <View style={[staffStyles.row, styles.spread]}><Text style={staffStyles.sectionTitle}>Order #{order.id}</Text><StatusBadge label={labels[delivery.status]} active={delivery.status === 'delivered'} /></View>
     <View style={styles.block}><Text style={staffStyles.label}>{order.customer?.displayName ?? 'Customer'}</Text><Text style={staffStyles.text}>{order.customer?.phoneNumber ?? 'Phone unavailable'}</Text>
-      <Text style={staffStyles.text}>{place ? `${place.addressLine}, ${place.area}, ${place.city} ${place.pincode}` : 'Delivery address unavailable'}</Text></View>
+      <Text style={staffStyles.text}>{place ? `${place.addressLine}, ${place.area} ${place.pincode}` : 'Delivery address unavailable'}</Text>{place?.phoneNumber ? <Text style={staffStyles.text}>Delivery contact: {place.phoneNumber}</Text> : null}</View>
     <View style={styles.block}>{order.data.items.map((item, index) => <Text key={`${item.menuItemId}-${index}`} style={staffStyles.text}>{item.quantity} × {item.nameSnapshot}</Text>)}</View>
     {point ? <DeliveryMap point={point} label={pickup ? 'Restaurant pickup map' : 'Customer drop-off map'} /> : null}
     {canOpenRoute ? <StaffButton label="Open in navigation app" onPress={() => void openDirections()} /> : null}

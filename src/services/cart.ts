@@ -20,13 +20,11 @@ export function normalizeCoupon(code: string): string | null {
   return ['FESTIVE40', 'SPICE20', 'DESIEXPRESS'].includes(coupon) ? coupon : null;
 }
 
-// Temporary existing pricing policy, pending shop-owner confirmation.
+// Delivery is ₹30 for subtotals below ₹200 and free at ₹200 and above.
 export function calculateCartEstimate(cart: CartItem[], coupon: string | null, fulfillment: FulfillmentType, allowLocalCoupons = true) {
   const subtotalPaise = cart.reduce((sum, item) => sum + Math.round(item.product.price * 100) * item.quantity, 0);
   const count = cart.reduce((sum, item) => sum + item.quantity, 0);
-  // No delivery-fee rule has been approved for the café. Keep checkout at zero
-  // until an owner supplies one; never show the old provisional demo charge.
-  const deliveryFeePaise = 0;
+  const deliveryFeePaise = fulfillment === 'delivery' && subtotalPaise < 20_000 ? 3_000 : 0;
   const percentage = !allowLocalCoupons ? 0 : coupon === 'FESTIVE40' ? 40 : coupon === 'SPICE20' ? 20 : 0;
   // Preserve the original whole-rupee discount rounding, expressed in paise.
   const discountPaise = Math.round(subtotalPaise * percentage / 10000) * 100;

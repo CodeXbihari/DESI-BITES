@@ -12,7 +12,7 @@ export interface AdminOrder {
   currency: 'INR'; subtotalPaise: number; discountPaise: number; deliveryFeePaise: number; totalPaise: number;
   status: ShopStatus; statusVersion: number; payment: { status: 'unpaid' | 'pending' | 'paid' | 'failed' | 'refunded'; method?: PaymentMethod; cashCollectedAt?: { seconds: number; nanoseconds: number } }; fulfillment: 'pickup' | 'delivery'; delivery?: DeliveryAssignment | null;
   estimatedPickupAt?: { seconds: number; nanoseconds: number }; pickupStatus?: 'awaiting_collection' | 'collected' | 'cancelled';
-  addressSnapshot: null | { label: string; addressLine: string; area: string; city: string; pincode: string; deliveryInstructions: string };
+  addressSnapshot: null | { label: string; addressLine: string; area: string; city: string; pincode: string; deliveryInstructions: string; phoneNumber?: string; latitude?: number | null; longitude?: number | null };
   createdAt: { seconds: number; nanoseconds: number }; updatedAt: { seconds: number; nanoseconds: number };
 }
 export interface AdminMenuItem {

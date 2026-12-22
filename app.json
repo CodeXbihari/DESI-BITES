@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Desi Bytes",
+    "name": "Desii Bites",
     "slug": "desi-prototype",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -20,7 +20,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Allow Desi Bites to attach your current location to your delivery address when you ask."
+          "locationWhenInUsePermission": "Allow Desii Bites to attach your current location to your delivery address when you ask."
         }
       ],
       [

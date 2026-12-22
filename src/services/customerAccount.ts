@@ -1,5 +1,5 @@
 import type { Repositories } from '../backend/repositories';
-import type { AddressInput, CustomerAddress, CustomerProfile, Entity } from '../backend/types';
+import type { AddressInput, AddressSnapshot, CustomerAddress, CustomerProfile, Entity } from '../backend/types';
 import { id, validateAddress, validateAddressDocument, validateProfile, validateProfileDocument } from '../backend/validation.ts';
 
 export type AccountRepository = Pick<Repositories, 'kind' | 'profile' | 'addresses'>;
@@ -18,15 +18,15 @@ export interface AccountSnapshot {
   error: string | null;
 }
 
-export function addressInput(address: AddressInput): AddressInput {
-  const { label, addressLine, area, city, pincode, deliveryInstructions } = address;
-  return { label, addressLine, area, city, pincode, deliveryInstructions };
+export function addressInput(address: CustomerAddress): AddressInput {
+  const { label, addressLine, area, city, pincode, deliveryInstructions, phoneNumber, latitude, longitude } = address;
+  return { label, addressLine, area, city, pincode, deliveryInstructions, phoneNumber: phoneNumber ?? '', latitude, longitude };
 }
 export function selectedCustomerAddress(state: AccountSnapshot) {
   return state.addresses.find(address => address.id === state.selectedAddressId) ?? null;
 }
-export function formatCustomerAddress(address: AddressInput | null): string {
-  return address ? `${address.addressLine}, ${address.area}, ${address.city} - ${address.pincode}` : '';
+export function formatCustomerAddress(address: AddressSnapshot | null): string {
+  return address ? `${address.addressLine}, ${address.area} - ${address.pincode}` : '';
 }
 export function accountReady(state: AccountSnapshot): boolean {
   return !!state.uid && !state.loading && !state.busy && !state.error;
@@ -35,7 +35,7 @@ export function hasValidDeliveryAddress(state: AccountSnapshot): boolean {
   if (!accountReady(state)) return false;
   const selected = selectedCustomerAddress(state);
   if (!selected) return false;
-  try { validateAddress(addressInput(selected.data)); return true; } catch { return false; }
+  try { validateAddress(addressInput(selected.data), true); return true; } catch { return false; }
 }
 
 // An external store shared by Profile, Home and Checkout; all persistence goes

@@ -30,12 +30,24 @@ export function validateProfile(value: unknown): ProfileInput {
   if (d.defaultAddressId !== null) id(d.defaultAddressId);
   return { displayName: d.displayName, defaultAddressId: d.defaultAddressId as string | null };
 }
-export function validateAddress(value: unknown): AddressInput {
-  const d = exact(value, ['label', 'addressLine', 'area', 'city', 'pincode', 'deliveryInstructions']);
+export function validateAddress(value: unknown, requirePhoneNumber = true): AddressInput {
+  const d = record(value);
+  const required = ['label', 'addressLine', 'area', 'city', 'pincode', 'deliveryInstructions'];
+  const allowed = [...required, 'phoneNumber', 'latitude', 'longitude'];
+  if (Object.keys(d).some(key => !allowed.includes(key)) || required.some(key => !Object.hasOwn(d, key))) {
+    throw new Error('Unexpected or missing address fields.');
+  }
   if (typeof d.label !== 'string' || !['Home', 'Work', 'Other'].includes(d.label)) throw new Error('Invalid address label.');
   text(d.addressLine, 1, 400); text(d.area, 1, 120); text(d.city, 1, 120); text(d.deliveryInstructions, 0, 500);
   if (typeof d.pincode !== 'string' || !/^[1-9][0-9]{5}$/.test(d.pincode)) throw new Error('Invalid postal code.');
-  return { label: d.label as AddressInput['label'], addressLine: d.addressLine, area: d.area, city: d.city, pincode: d.pincode, deliveryInstructions: d.deliveryInstructions };
+  const phoneNumber = typeof d.phoneNumber === 'string' ? d.phoneNumber : '';
+  if ((requirePhoneNumber || phoneNumber) && !/^\+[1-9][0-9]{7,14}$/.test(phoneNumber)) throw new Error('Enter a valid phone number with country code.');
+  if (d.latitude !== undefined && d.latitude !== null && (typeof d.latitude !== 'number' || !Number.isFinite(d.latitude) || d.latitude < -90 || d.latitude > 90)) throw new Error('Invalid address latitude.');
+  if (d.longitude !== undefined && d.longitude !== null && (typeof d.longitude !== 'number' || !Number.isFinite(d.longitude) || d.longitude < -180 || d.longitude > 180)) throw new Error('Invalid address longitude.');
+  if ((d.latitude == null) !== (d.longitude == null)) throw new Error('Address coordinates must include both latitude and longitude.');
+  return { label: d.label as AddressInput['label'], addressLine: d.addressLine, area: d.area, city: d.city,
+    pincode: d.pincode, deliveryInstructions: d.deliveryInstructions, phoneNumber,
+    latitude: d.latitude as number | null | undefined, longitude: d.longitude as number | null | undefined };
 }
 export function validateOwnerMenuPatch(value: unknown): OwnerMenuPatch {
   const d = record(value), keys = Object.keys(d);
@@ -95,9 +107,12 @@ export function validateProfileDocument(value: unknown): void {
   validateProfile({ displayName: d.displayName, defaultAddressId: d.defaultAddressId }); audit(d);
 }
 export function validateAddressDocument(value: unknown): void {
-  const d = exact(value, ['label', 'addressLine', 'area', 'city', 'pincode', 'deliveryInstructions', ...auditKeys]);
+  const raw = record(value);
+  const allowed = ['label', 'addressLine', 'area', 'city', 'pincode', 'deliveryInstructions', 'phoneNumber', 'latitude', 'longitude', ...auditKeys];
+  if (Object.keys(raw).some(key => !allowed.includes(key)) || [...allowed].filter(key => auditKeys.includes(key)).some(key => !Object.hasOwn(raw, key))) throw new Error('Invalid address document.');
+  const d = raw;
   const { createdAt: _created, updatedAt: _updated, ...address } = d;
-  validateAddress(address); audit(d);
+  validateAddress(address, false); audit(d);
 }
 export function validateMembership(value: unknown): void {
   const raw = record(value);
@@ -165,7 +180,7 @@ export function validateOrder(value: unknown): void {
     if (d.addressSnapshot !== null || d.deliveryFeePaise !== 0) throw new Error('Pickup cannot include delivery details or fees.');
   } else if (d.fulfillment === 'delivery') {
     if (d.estimatedPickupAt !== undefined || d.pickupStatus !== undefined) throw new Error('Delivery cannot have pickup fields.');
-    validateAddress(d.addressSnapshot);
+    validateAddress(d.addressSnapshot, false);
   }
   else throw new Error('Unsupported fulfillment.');
   if (!Array.isArray(d.items) || !d.items.length || d.items.length > 100) throw new Error('Invalid order items.');

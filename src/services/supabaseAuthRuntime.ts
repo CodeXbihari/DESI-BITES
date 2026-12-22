@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { requireSupabaseEnvironment } from '../config/supabaseEnvironment.ts';
 import { createSupabaseAuthAdapter, type SupabaseAppUser } from './supabaseAuthCore.ts';
+import { stagingSessionStorage } from './stagingSessionStorage';
 
 let runtime: { client: SupabaseClient; adapter: ReturnType<typeof createSupabaseAuthAdapter> } | undefined;
 
@@ -11,7 +12,6 @@ export function supabaseAuthRuntime() {
   if (!runtime) {
     const target = requireSupabaseEnvironment(process.env.EXPO_PUBLIC_DESII_ENVIRONMENT,
       process.env.EXPO_PUBLIC_SUPABASE_URL, process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY);
-    const { stagingSessionStorage } = require('./stagingSessionStorage') as typeof import('./stagingSessionStorage');
     const storage = stagingSessionStorage();
     const storageKey = `desii-${target.environment}-auth-v2`;
     const client = createClient(target.endpoint, target.key, { auth: {

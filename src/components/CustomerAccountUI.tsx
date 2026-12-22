@@ -39,9 +39,9 @@ export function CustomerProfileEditor() {
   </View>;
 }
 
-const blank = (): AddressInput => ({ label: 'Other', addressLine: '', area: '', city: '', pincode: '', deliveryInstructions: '' });
+const blank = (): AddressInput => ({ label: 'Other', addressLine: '', area: '', city: '', pincode: '', deliveryInstructions: '', phoneNumber: '' });
 const newId = () => `address-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-const fields = [ ['addressLine', 'Street address'], ['area', 'Area / locality'], ['city', 'City'], ['pincode', 'PIN code'], ['deliveryInstructions', 'Delivery instructions (optional)'] ] as const;
+const fields = [ ['addressLine', 'Street address'], ['area', 'Area / locality'], ['pincode', 'PIN code'], ['phoneNumber', 'Delivery contact phone number'], ['deliveryInstructions', 'Delivery instructions (optional)'] ] as const;
 
 export function SavedAddresses() {
   const account = useCustomerAccount();
@@ -80,7 +80,7 @@ export function SavedAddresses() {
       {findingLocation ? <ActivityIndicator size="small" color={theme.primary} /> : <Text style={styles.locationIcon}>⌖</Text>}
       <View style={styles.locationCopy}>
         <Text style={styles.locationTitle}>{findingLocation ? 'Finding your location…' : 'Use current location'}</Text>
-        <Text style={styles.muted}>We’ll suggest an address for you to review and save</Text>
+        <Text style={styles.muted}>Uses a fresh GPS fix and saves its coordinates for accurate delivery</Text>
       </View>
     </TouchableOpacity>
     {!!locationNotice && <Text style={styles.locationNotice}>{locationNotice}</Text>}
@@ -90,6 +90,7 @@ export function SavedAddresses() {
       {account.addresses.map(address => <View key={address.id} style={styles.card}>
         <Text style={styles.title}>{address.data.label}{account.profile?.data.defaultAddressId === address.id ? ' · Default' : ''}</Text>
         <Text>{formatCustomerAddress(address.data)}</Text>
+        {address.data.phoneNumber ? <Text>Delivery contact: {address.data.phoneNumber}</Text> : <Text style={styles.error}>Add a contact phone number before using this address for delivery.</Text>}
         {!!address.data.deliveryInstructions && <Text>{address.data.deliveryInstructions}</Text>}
         <View style={styles.row}>
           <TouchableOpacity accessibilityRole="radio" accessibilityLabel={`Use address ${address.id}`} accessibilityState={{ checked: account.selectedAddressId === address.id, disabled: !ready }} disabled={!ready} onPress={() => { try { account.selectAddress(address.id); setError(''); } catch { setError('Address selection failed. Retry loading.'); } }}><Text style={styles.link}>{account.selectedAddressId === address.id ? 'Selected' : 'Use address'}</Text></TouchableOpacity>
@@ -128,9 +129,11 @@ export function SavedAddressEditor({ editingId, formId, initialDraft, onClose }:
     if (!ready) return;
     if (stale) { onClose(missingMessage); return; }
     setError('');
-    const input = { ...draft, addressLine: draft.addressLine.trim(), area: draft.area.trim(), city: draft.city.trim(), pincode: draft.pincode.trim(), deliveryInstructions: draft.deliveryInstructions.trim() };
-    if (!input.addressLine || !input.area || !input.city || !/^[1-9][0-9]{5}$/.test(input.pincode)) {
-      setError('Enter street address, area, city and a valid six-digit PIN code.'); return;
+    const compactPhone = draft.phoneNumber.replace(/[\s()-]/g, '');
+    const phoneNumber = /^\d{10}$/.test(compactPhone) ? `+91${compactPhone}` : compactPhone;
+    const input = { ...draft, addressLine: draft.addressLine.trim(), area: draft.area.trim(), city: draft.city.trim() || draft.area.trim(), pincode: draft.pincode.trim(), deliveryInstructions: draft.deliveryInstructions.trim(), phoneNumber };
+    if (!input.addressLine || !input.area || !/^[1-9][0-9]{5}$/.test(input.pincode) || !/^\+[1-9][0-9]{7,14}$/.test(input.phoneNumber)) {
+      setError('Enter the street address, area, valid six-digit PIN code and a phone number with country code.'); return;
     }
     try {
       await account.saveAddress(editingId ?? formId, input, editingId !== null);
@@ -141,7 +144,7 @@ export function SavedAddressEditor({ editingId, formId, initialDraft, onClose }:
   return <View style={styles.card}>
     <Text style={styles.title}>{editingId ? 'Edit saved address' : 'Add saved address'}</Text>
     <View style={styles.row}>{(['Home', 'Work', 'Other'] as const).map(label => <TouchableOpacity key={label} accessibilityRole="radio" accessibilityLabel={`Address label ${label}`} accessibilityState={{ checked: draft.label === label, disabled: !ready }} disabled={!ready} onPress={() => setDraft(value => ({ ...value, label }))}><Text style={styles.link}>{draft.label === label ? '● ' : '○ '}{label}</Text></TouchableOpacity>)}</View>
-    {fields.map(([field, label]) => <TextInput key={field} accessibilityLabel={label} placeholder={label} value={draft[field]} editable={ready} onChangeText={value => setDraft(previous => ({ ...previous, [field]: value }))} keyboardType={field === 'pincode' ? 'number-pad' : 'default'} maxLength={field === 'pincode' ? 6 : field === 'addressLine' ? 400 : field === 'deliveryInstructions' ? 500 : 120} style={styles.input} />)}
+    {fields.map(([field, label]) => <TextInput key={field} accessibilityLabel={label} placeholder={label} value={draft[field]} editable={ready} onChangeText={value => setDraft(previous => ({ ...previous, [field]: value }))} keyboardType={field === 'pincode' ? 'number-pad' : field === 'phoneNumber' ? 'phone-pad' : 'default'} maxLength={field === 'pincode' ? 6 : field === 'addressLine' ? 400 : field === 'deliveryInstructions' ? 500 : 120} style={styles.input} />)}
     <View style={styles.row}><Action label="Save address" disabled={!ready} onPress={() => void save()} /><Action label="Cancel address edit" disabled={account.busy} onPress={() => onClose()} /></View>
     {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
   </View>;

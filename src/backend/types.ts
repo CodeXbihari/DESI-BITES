@@ -63,6 +63,9 @@ export interface AddressSnapshot {
   city: string;
   pincode: string;
   deliveryInstructions: string;
+  phoneNumber?: string;
+  latitude?: number | null;
+  longitude?: number | null;
 }
 export interface CustomerAddress extends AddressSnapshot, AuditFields {}
 export interface OrderLine {
@@ -121,5 +124,9 @@ export interface ShopMembership {
   phoneNumber?: string;
 }
 export type ProfileInput = Pick<CustomerProfile, 'displayName' | 'defaultAddressId'>;
-export type AddressInput = AddressSnapshot;
+export type AddressInput = Omit<AddressSnapshot, 'phoneNumber' | 'latitude' | 'longitude'> & {
+  phoneNumber: string;
+  latitude?: number | null;
+  longitude?: number | null;
+};
 export type OwnerMenuPatch = Partial<Pick<MenuItem, 'pricePaise' | 'available'>>;

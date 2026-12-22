@@ -30,7 +30,7 @@ import { openRazorpayCheckout } from '../services/razorpayCheckout';
 import { supportContactMessage } from '../services/supportContact';
 import { RusticPaymentScreen } from './RusticPaymentScreen';
 import { geocodeDeliveryAddress } from '../features/maps/currentLocation';
-import type { Coordinates } from '../features/maps/coordinates';
+import { validCoordinates, type Coordinates } from '../features/maps/coordinates';
 
 interface CheckoutScreenProps {
   onBack?: () => void;
@@ -59,6 +59,7 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
   const [dropoff, setDropoff] = useState<{ point: Coordinates; addressKey: string; capturedAt: number } | null>(null);
   const [locating, setLocating] = useState(false);
   const [locationError, setLocationError] = useState<string | null>(null);
+  const automaticQuoteKey = useRef<string | null>(null);
   const address = account.selectedAddress;
   const supabaseCheckoutEnabled = process.env.EXPO_PUBLIC_DESII_BACKEND === 'supabase';
   const addressKey = address ? `${account.uid}:${address.id}:${address.data.updatedAt.seconds}:${address.data.updatedAt.nanoseconds}` : '';
@@ -111,7 +112,9 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
     setPaymentError(null);
     setLocating(true);
     try {
-      const point = await geocodeDeliveryAddress(address.data);
+      const savedPoint = address.data.latitude != null && address.data.longitude != null
+        ? { latitude: address.data.latitude, longitude: address.data.longitude } : undefined;
+      const point = savedPoint && validCoordinates(savedPoint) ? savedPoint : await geocodeDeliveryAddress(address.data);
       const deliveryPoint = { point, addressKey, capturedAt: Date.now() };
       const quoteDraft = makeDraft(deliveryPoint);
       setDropoff(deliveryPoint);
@@ -121,6 +124,17 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
       setLocationError(cause instanceof Error ? cause.message : 'The selected address could not be located.');
     } finally { setLocating(false); }
   }
+
+  const cartItemsKey = cart.map(item => `${item.product.id}:${item.quantity}`).join('|');
+  const autoQuoteKey = `${shopId}:${addressKey}:${cartVersion}:${cartItemsKey}:${fulfillment}`;
+  useEffect(() => {
+    if (!cartReady || cart.length === 0 || !supabaseCheckoutEnabled || fulfillment !== 'delivery' || deliveryEnabled === false
+      || !hasValidDeliveryAddress(account) || locating || hasRecoverableAttempt || orders.phase === 'uncertain') return;
+    if (automaticQuoteKey.current === autoQuoteKey) return;
+    automaticQuoteKey.current = autoQuoteKey;
+    void calculateDeliveryQuote();
+  }, [autoQuoteKey, supabaseCheckoutEnabled, fulfillment, deliveryEnabled, account, locating,
+    cartReady, cart.length, hasRecoverableAttempt, orders.phase, calculateDeliveryQuote]);
 
   const handleApplyPromo = () => {
     setPromoError('');
@@ -362,8 +376,8 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
             </View>
             <Text style={styles.timeText}>{fulfillment === 'pickup' ? 'Pickup has no delivery charge.' : deliveryEnabled === false
               ? 'Delivery is currently unavailable. Pickup remains available.'
-              : supabaseCheckoutEnabled ? 'Select a saved address to calculate the final total.'
-              : 'Your delivery charge and final total are confirmed at checkout.'}</Text>
+              : supabaseCheckoutEnabled ? 'Delivery is ₹30 below ₹200 and free at ₹200 or more. Select a saved address to calculate the final total.'
+              : 'Delivery is ₹30 below ₹200 and free at ₹200 or more.'}</Text>
           </View>
 
           {/* Shared estimate */}
@@ -376,7 +390,7 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
               <Text style={styles.billLabel}>Delivery</Text>
               <Text style={styles.billValue}>{fulfillment === 'pickup' ? 'FREE' : currentAttempt
                 ? `₹${(currentAttempt.quote.deliveryFeePaise / 100).toFixed(2)}`
-                : supabaseCheckoutEnabled ? hasValidDeliveryAddress(account) ? 'Calculate total below' : 'Select address'
+                : supabaseCheckoutEnabled ? locating ? 'Calculating…' : locationError ? 'Unavailable' : hasValidDeliveryAddress(account) ? 'Calculating…' : 'Select address'
                 : orders.paymentRequired ? 'Calculated at checkout' : `₹${deliveryFee.toFixed(2)}`}</Text>
             </View>
             {quotedDiscount > 0 && (
@@ -396,7 +410,7 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
               <Text style={styles.totalLabel}>{currentAttempt ? 'Final total' : fulfillment === 'delivery' && supabaseCheckoutEnabled ? 'Delivery total' : 'Estimated total'}</Text>
               <Text style={styles.totalValue}>{currentAttempt
                 ? `₹${(currentAttempt.quote.totalPaise / 100).toFixed(2)}`
-                : fulfillment === 'delivery' && supabaseCheckoutEnabled ? hasValidDeliveryAddress(account) ? 'Calculate below' : 'Select address'
+                : fulfillment === 'delivery' && supabaseCheckoutEnabled ? locating ? 'Calculating…' : locationError ? 'Unavailable' : hasValidDeliveryAddress(account) ? 'Calculating…' : 'Select address'
                 : `₹${grandTotal.toFixed(2)}`}</Text>
             </View>
           </View>
@@ -406,11 +420,12 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
               <Text style={styles.addressTitle}>Delivery address (required)</Text>
               <SavedAddresses />
               {!hasValidDeliveryAddress(account) && <Text style={styles.errorText}>Select a valid saved delivery address to review checkout.</Text>}
+              {supabaseCheckoutEnabled && locating ? <Text style={styles.timeText}>Calculating delivery and total for this address…</Text> : null}
               {supabaseCheckoutEnabled && hasValidDeliveryAddress(account) ? <>
                 <TouchableOpacity accessibilityRole="button" accessibilityState={{ disabled: locating || orders.phase === 'uncertain' || orders.phase === 'quoting' }} disabled={locating || orders.phase === 'uncertain' || orders.phase === 'quoting'} onPress={() => void calculateDeliveryQuote()} style={styles.fulfillmentOption}>
-                  <Text style={styles.billLabel}>{locating ? 'Calculating delivery…' : currentAttempt ? 'Recalculate for selected address' : 'Calculate delivery for selected address'}</Text>
+                  <Text style={styles.billLabel}>{locating ? 'Calculating…' : currentAttempt ? 'Refresh total' : 'Retry total calculation'}</Text>
                 </TouchableOpacity>
-                <Text style={styles.timeText}>Delivery is calculated from this saved address. The final server quote includes the delivery charge.</Text>
+                <Text style={styles.timeText}>Delivery is ₹30 below ₹200 and free at ₹200 or more. The final server quote confirms the total for this address.</Text>
                 {locationError ? <Text accessibilityRole="alert" style={styles.errorText}>{locationError}</Text> : null}
               </> : null}
             </View>
@@ -450,7 +465,7 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
           {cashOnDelivery && orders.attempt?.draft.paymentMethod === 'cash_on_delivery' && <View style={styles.billCard}>
             <Text style={styles.addressTitle}>Review cash on delivery order</Text>
             {orders.attempt.quote.items.map(item => <Text key={item.menuItemId}>{item.quantity} × {item.nameSnapshot} · ₹{(item.lineTotalPaise / 100).toFixed(2)}</Text>)}
-            {!!orders.attempt.quote.addressSnapshot && <Text>{orders.attempt.quote.addressSnapshot.addressLine}, {orders.attempt.quote.addressSnapshot.area}, {orders.attempt.quote.addressSnapshot.city} {orders.attempt.quote.addressSnapshot.pincode}</Text>}
+            {!!orders.attempt.quote.addressSnapshot && <><Text>{orders.attempt.quote.addressSnapshot.addressLine}, {orders.attempt.quote.addressSnapshot.area} {orders.attempt.quote.addressSnapshot.pincode}</Text>{orders.attempt.quote.addressSnapshot.phoneNumber ? <Text>Delivery contact: {orders.attempt.quote.addressSnapshot.phoneNumber}</Text> : null}</>}
             <Text>Subtotal ₹{(orders.attempt.quote.subtotalPaise / 100).toFixed(2)} · Delivery ₹{(orders.attempt.quote.deliveryFeePaise / 100).toFixed(2)}</Text>
             <Text style={styles.totalValue}>Final trusted total: ₹{(orders.attempt.quote.totalPaise / 100).toFixed(2)}</Text>
             <Text>Pay this amount in cash to the delivery agent. The order is not marked paid until collection is confirmed.</Text>
@@ -465,7 +480,7 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
             <Text style={styles.addressTitle}>Review trusted server quote</Text>
             {orders.attempt.quote.items.map(item => <Text key={item.menuItemId}>{item.quantity} × {item.nameSnapshot} · ₹{(item.lineTotalPaise / 100).toFixed(2)}</Text>)}
             <Text>{orders.attempt.quote.fulfillment === 'pickup' ? 'Pickup' : 'Delivery'}</Text>
-            {!!orders.attempt.quote.addressSnapshot && <Text>{orders.attempt.quote.addressSnapshot.addressLine}, {orders.attempt.quote.addressSnapshot.city}</Text>}
+            {!!orders.attempt.quote.addressSnapshot && <><Text>{orders.attempt.quote.addressSnapshot.addressLine}, {orders.attempt.quote.addressSnapshot.area} {orders.attempt.quote.addressSnapshot.pincode}</Text>{orders.attempt.quote.addressSnapshot.phoneNumber ? <Text>Delivery contact: {orders.attempt.quote.addressSnapshot.phoneNumber}</Text> : null}</>}
             <Text>Subtotal ₹{(orders.attempt.quote.subtotalPaise / 100).toFixed(2)} · Discount ₹{(orders.attempt.quote.discountPaise / 100).toFixed(2)} · Delivery ₹{(orders.attempt.quote.deliveryFeePaise / 100).toFixed(2)}</Text>
             <Text style={styles.totalValue}>Final trusted total: ₹{(orders.attempt.quote.totalPaise / 100).toFixed(2)}</Text>
             <Text>Quote expires: {new Date(orders.attempt.quote.expiresAt.seconds * 1000).toLocaleTimeString()}. Payment will remain Unpaid.</Text>

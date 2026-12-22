@@ -115,6 +115,7 @@ module.exports = ({ config }) => {
         ios: { useFrameworks: 'dynamic' },
       }],
       './plugins/withStage1Android.cjs',
+      './plugins/withMapplsAndroidCredentials.cjs',
       ['expo-location', {
         locationWhenInUsePermission: 'Use your location to suggest a delivery address when you ask, or share it during an active order.',
         isAndroidBackgroundLocationEnabled: process.env.EXPO_PUBLIC_DESII_BACKGROUND_TRACKING_ENABLED === '1',

@@ -7,17 +7,45 @@ export async function readDeliveryLocation(): Promise<Coordinates> {
   if (!permission.granted) throw new Error('Allow location access or continue with the saved address.');
   if (!await location.hasServicesEnabledAsync()) throw new Error('Turn on location services or continue with the saved address.');
   let timeout: ReturnType<typeof setTimeout> | undefined;
+  let firstFix: Awaited<ReturnType<typeof location.getCurrentPositionAsync>>;
   try {
-    const { coords, timestamp } = await Promise.race([
-      location.getCurrentPositionAsync({ accuracy: location.Accuracy.High }),
+    firstFix = await Promise.race([
+      location.getCurrentPositionAsync({ accuracy: location.Accuracy.BestForNavigation }),
       new Promise<never>((_, reject) => { timeout = setTimeout(() => reject(new Error('Location timed out. Try again or use the saved address.')), 15_000); }),
     ]);
-    if (!validCoordinates(coords) || coords.accuracy == null || !Number.isFinite(coords.accuracy) || coords.accuracy < 0 || coords.accuracy > 100
-      || !Number.isFinite(timestamp) || Date.now() - timestamp > 30_000) {
-      throw new Error('A precise location is unavailable. Try again outdoors or use the saved address.');
-    }
-    return { latitude: coords.latitude, longitude: coords.longitude };
+    if (!isFreshFix(firstFix)) throw new Error('A precise location is unavailable. Try again outdoors or use the saved address.');
+    if (firstFix.coords.accuracy! <= 25) return { latitude: firstFix.coords.latitude, longitude: firstFix.coords.longitude };
   } finally { clearTimeout(timeout); }
+
+  let best = firstFix;
+  let subscription: Awaited<ReturnType<typeof location.watchPositionAsync>> | undefined;
+  return new Promise<Coordinates>((resolve, reject) => {
+    let settled = false;
+    const finish = (point?: Coordinates, error?: Error) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(refineTimeout);
+      subscription?.remove();
+      if (point) resolve(point);
+      else reject(error ?? new Error('A precise location is unavailable. Try again outdoors or use the saved address.'));
+    };
+    const refineTimeout = setTimeout(() => {
+      finish(isFreshFix(best) && best.coords.accuracy! <= 50 ? { latitude: best.coords.latitude, longitude: best.coords.longitude } : undefined);
+    }, 15_000);
+    void location.watchPositionAsync({ accuracy: location.Accuracy.BestForNavigation, timeInterval: 1000, distanceInterval: 0 }, fix => {
+      if (!isFreshFix(fix)) return;
+      if (!isFreshFix(best) || fix.coords.accuracy! < best.coords.accuracy!) best = fix;
+      if (fix.coords.accuracy! <= 25) finish({ latitude: fix.coords.latitude, longitude: fix.coords.longitude });
+    }, error => finish(undefined, new Error(error || 'Precise GPS could not be read.')))
+      .then(value => { subscription = value; if (settled) value.remove(); })
+      .catch(reason => finish(undefined, reason instanceof Error ? reason : new Error('Precise GPS could not be read.')));
+  });
+}
+
+function isFreshFix(fix: { coords: { latitude: number; longitude: number; accuracy: number | null }; timestamp: number }): boolean {
+  return validCoordinates(fix.coords) && fix.coords.accuracy != null && Number.isFinite(fix.coords.accuracy)
+    && fix.coords.accuracy >= 0 && fix.coords.accuracy <= 1000
+    && Number.isFinite(fix.timestamp) && Date.now() - fix.timestamp >= -5_000 && Date.now() - fix.timestamp <= 15_000;
 }
 
 export async function geocodeDeliveryAddress(address: {
@@ -34,11 +62,11 @@ export async function geocodeDeliveryAddress(address: {
   try {
     results = await location.geocodeAsync(query);
   } catch {
-    throw new Error('This address could not be located. Check the street, area, city and PIN code.');
+    throw new Error('This address could not be located. Check the street, area and PIN code.');
   }
   const match = results.find(point => Number.isFinite(point.latitude) && Number.isFinite(point.longitude)
     && point.latitude >= -90 && point.latitude <= 90 && point.longitude >= -180 && point.longitude <= 180);
-  if (!match) throw new Error('This address could not be located. Check the street, area, city and PIN code.');
+  if (!match) throw new Error('This address could not be located. Check the street, area and PIN code.');
   return { latitude: match.latitude, longitude: match.longitude };
 }
 
@@ -58,5 +86,5 @@ export async function readCurrentAddressFields() {
   const city = result.city?.trim() || result.district?.trim() || result.region?.trim() || '';
   const addressLine = street || result.name?.trim() || '';
   const pincode = result.postalCode?.replace(/\D/g, '').slice(0, 6) || '';
-  return { addressLine, area, city, pincode };
+  return { addressLine, area, city, pincode, latitude: point.latitude, longitude: point.longitude };
 }

@@ -30,7 +30,11 @@ export function DeliveryMap({ point, label }: DeliveryMapProps) {
     return () => clearTimeout(timeout);
   }, [enabled, failed, loading]);
   // A mismatched Mappls registration can throw during native initialization.
-  if (!enabled) return null;
+  if (!enabled) {
+    return <Text style={styles.message}>
+      Embedded navigation map is unavailable in this build. Use “Open in navigation app” to reach the displayed address.
+    </Text>;
+  }
 
   const { MapView, Camera, PointAnnotation } = require('mappls-map-react-native') as MapplsViews;
   const coordinate = [point.longitude, point.latitude];

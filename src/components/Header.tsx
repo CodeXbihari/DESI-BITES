@@ -195,7 +195,7 @@ function HomeHeader({ onOpenSearch }: Pick<HeaderProps, 'onOpenProfile' | 'onOpe
         />
         <View style={homeStyles.topRow}>
           <TouchableOpacity style={homeStyles.location} onPress={() => setShowAddresses(true)} accessibilityRole="button" accessibilityLabel="Change delivery address">
-            <View style={homeStyles.addressRow}><Ionicons name="location" size={23} color={theme.primary} /><Text style={homeStyles.addressTitle} numberOfLines={1}>{selectedAddress?.data.city || 'Choose delivery address'}</Text><Ionicons name="chevron-down" size={16} color={theme.primary} /></View>
+            <View style={homeStyles.addressRow}><Ionicons name="location" size={23} color={theme.primary} /><Text style={homeStyles.addressTitle} numberOfLines={1}>{selectedAddress?.data.area || 'Choose delivery address'}</Text><Ionicons name="chevron-down" size={16} color={theme.primary} /></View>
           </TouchableOpacity>
           <TouchableOpacity style={homeStyles.cart} onPress={() => setIsCartOpen(true)} accessibilityRole="button" accessibilityLabel={`Open cart, ${cartCount} items`}><Ionicons name="cart-outline" size={32} color={theme.primary} />{cartCount > 0 && <Text style={homeStyles.cartBadge}>{cartCount}</Text>}</TouchableOpacity>
         </View>

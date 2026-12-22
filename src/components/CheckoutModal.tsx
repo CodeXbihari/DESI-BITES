@@ -102,7 +102,7 @@ export const CheckoutModal: React.FC = () => {
                       </View>
                       <Text style={styles.addrText}>{addr.addressLine}</Text>
                       <Text style={styles.addrSubText}>
-                        {addr.area}, {addr.city} - {addr.pincode}
+                        {addr.area} - {addr.pincode}
                       </Text>
                     </View>
                   </TouchableOpacity>

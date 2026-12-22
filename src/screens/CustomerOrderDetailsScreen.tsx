@@ -95,7 +95,7 @@ export function CustomerOrderDetailsScreen({ orderId, confirmation = false, onBa
       {order.data.delivery ? <View style={styles.deliveryCard}><Text style={styles.statusTitle}>Delivery status</Text><Text style={styles.statusValue}>{statusLabel(order.data.delivery.status)}</Text></View> : null}
       <Text>{order.data.fulfillment === 'pickup' ? 'Pickup' : 'Delivery'}</Text>
       {order.data.fulfillment === 'pickup' ? <Text>{order.data.pickupStatus === 'collected' ? 'Collected' : order.data.pickupStatus === 'cancelled' ? 'Pickup cancelled' : 'Awaiting collection'} · Expected: {order.data.estimatedPickupAt ? new Date(order.data.estimatedPickupAt.seconds * 1000).toLocaleString() : 'Not provided'}</Text> : null}
-      {order.data.addressSnapshot && <Text>{order.data.addressSnapshot.addressLine}, {order.data.addressSnapshot.area}, {order.data.addressSnapshot.city} – {order.data.addressSnapshot.pincode}</Text>}
+      {order.data.addressSnapshot && <><Text>{order.data.addressSnapshot.addressLine}, {order.data.addressSnapshot.area} – {order.data.addressSnapshot.pincode}</Text>{order.data.addressSnapshot.phoneNumber ? <Text>Delivery contact: {order.data.addressSnapshot.phoneNumber}</Text> : null}</>}
       {order.data.items.map(item => <Text key={item.menuItemId}>{item.quantity} × {item.nameSnapshot} · ₹{(item.lineTotalPaise / 100).toFixed(2)}</Text>)}
       <Text style={styles.title}>Total: ₹{(order.data.totalPaise / 100).toFixed(2)}</Text>
     </View>}
@@ -103,7 +103,7 @@ export function CustomerOrderDetailsScreen({ orderId, confirmation = false, onBa
       <Text style={styles.statusTitle}>Delivery tracking</Text>
       <LocationMap markers={trackingMarkers} height={300} emptyMessage="Shop coordinates and partner GPS are not available yet." />
       {!tracking?.shopLocation ? <Text style={styles.muted}>The shop has not configured map coordinates.</Text> : null}
-      {tracking?.location ? <Text style={tracking.location.stale ? styles.stale : styles.muted}>{tracking.location.stale ? 'STALE PARTNER LOCATION' : 'Partner location'} · last update {new Date(tracking.location.updatedAt.seconds * 1000).toLocaleString()}</Text> : <Text style={styles.muted}>Partner GPS appears after the delivery agent accepts the assignment and starts the trip.</Text>}
+      {tracking?.location ? <Text style={tracking.location.stale ? styles.stale : styles.muted}>{tracking.location.stale ? 'STALE PARTNER LOCATION' : 'Partner location'} · last update {new Date(tracking.location.updatedAt.seconds * 1000).toLocaleString()}</Text> : <Text style={styles.muted}>Live location appears after the agent marks the order picked up and taps “Share live location”.</Text>}
       {tracking?.location ? <TouchableOpacity accessibilityRole="button" onPress={() => {
         setMapsError('');
         const platform = Platform.OS === 'android' ? 'android' : Platform.OS === 'ios' ? 'ios' : 'web';

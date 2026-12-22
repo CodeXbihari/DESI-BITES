@@ -226,7 +226,7 @@ function SplashScreen() {
       <View style={styles.splashEmblem}>
         <View style={styles.splashLotusCenter} />
       </View>
-      <Text style={styles.splashTitle}>DESI BITES</Text>
+      <Text style={styles.splashTitle}>DESII BITES</Text>
       <View style={styles.splashDivider}>
         <View style={styles.splashLine} />
         <Text style={styles.splashDiamond}>◆</Text>

@@ -221,7 +221,7 @@ test('paid delivery order confirmation shows tracking before the agent has picke
     orderId: 'new-delivery', confirmation: true, onBack() {}, onHistory() {},
   }));
   assert.match(html, /Delivery tracking/);
-  assert.match(html, /Partner GPS appears after the delivery agent accepts the assignment and starts the trip/);
+  assert.match(html, /Live location appears after the agent marks the order picked up and taps/);
 });
 test('history distinguishes loading, error, empty and pagination states', () => {
   for (const [state, expected] of [[{ loading: true }, /Loading orders/], [{ error: 'History unavailable' }, /History unavailable/], [{}, /No orders yet/], [{ more: true }, /Load more orders/]]) {
