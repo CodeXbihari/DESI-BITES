@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useCustomerOrders } from '../context/CustomerOrdersContext';
 import { colors } from '../theme/colors';
 import { homeTheme } from '../theme/homeTheme';
+import { displayOrderNumber } from '../services/orderDisplay';
 
 const closedStatuses = new Set(['completed', 'rejected', 'cancelled']);
 const displayStatus = (status: string) => status.replaceAll('_', ' ').replace(/^./, letter => letter.toUpperCase());
@@ -30,7 +31,7 @@ export const OrdersScreen: React.FC<{ onOpenOrder?: (id: string) => void; onBack
         <View style={styles.activeHeader}>
           <View style={styles.pulsingBadge}><View style={styles.dot} /><Text style={styles.activeBadgeText}>ACTIVE ORDER</Text></View>
         </View>
-        <Text style={styles.activeOrderId}>{activeOrder.id}</Text>
+        <Text style={styles.activeOrderId}>Order #{displayOrderNumber(activeOrder.data.dailyOrderNumber, activeOrder.id)}</Text>
         <Text style={styles.activeSummary}>{displayStatus(activeOrder.data.status)} · ₹{(activeOrder.data.totalPaise / 100).toFixed(2)}</Text>
         <TouchableOpacity accessibilityRole="button" onPress={() => onOpenOrder(activeOrder.id)} style={styles.trackBtn}>
           <Text style={styles.trackBtnText}>Track order</Text><Ionicons name="arrow-forward" size={16} color="#FFFFFF" />
@@ -39,7 +40,7 @@ export const OrdersScreen: React.FC<{ onOpenOrder?: (id: string) => void; onBack
       {orders.orders.length > 0 && <Text style={styles.sectionTitle}>Order history</Text>}
       {orders.orders.map(order => <View key={order.id} style={styles.orderCard}>
         <View style={styles.orderCardTop}>
-          <View style={{ flex: 1 }}><Text style={styles.orderId}>{order.id}</Text>
+          <View style={{ flex: 1 }}><Text style={styles.orderId}>Order #{displayOrderNumber(order.data.dailyOrderNumber, order.id)}</Text>
             <Text style={styles.orderDate}>{new Date(order.data.createdAt.seconds * 1000).toLocaleString()}</Text></View>
           <View style={styles.statusPill}><Text style={styles.statusText}>{displayStatus(order.data.status)}</Text></View>
         </View>

@@ -41,7 +41,7 @@ export function CustomerProfileEditor() {
 
 const blank = (): AddressInput => ({ label: 'Other', addressLine: '', area: '', city: '', pincode: '', deliveryInstructions: '', phoneNumber: '' });
 const newId = () => `address-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-const fields = [ ['addressLine', 'Street address'], ['area', 'Area / locality'], ['pincode', 'PIN code'], ['phoneNumber', 'Delivery contact phone number'], ['deliveryInstructions', 'Delivery instructions (optional)'] ] as const;
+const fields = [ ['addressLine', 'House / flat, street, landmark'], ['area', 'Area / locality'], ['pincode', 'PIN code'], ['phoneNumber', 'Delivery contact phone number'], ['deliveryInstructions', 'Delivery instructions (optional)'] ] as const;
 
 export function SavedAddresses() {
   const account = useCustomerAccount();
@@ -144,7 +144,7 @@ export function SavedAddressEditor({ editingId, formId, initialDraft, onClose }:
   return <View style={styles.card}>
     <Text style={styles.title}>{editingId ? 'Edit saved address' : 'Add saved address'}</Text>
     <View style={styles.row}>{(['Home', 'Work', 'Other'] as const).map(label => <TouchableOpacity key={label} accessibilityRole="radio" accessibilityLabel={`Address label ${label}`} accessibilityState={{ checked: draft.label === label, disabled: !ready }} disabled={!ready} onPress={() => setDraft(value => ({ ...value, label }))}><Text style={styles.link}>{draft.label === label ? '● ' : '○ '}{label}</Text></TouchableOpacity>)}</View>
-    {fields.map(([field, label]) => <TextInput key={field} accessibilityLabel={label} placeholder={label} value={draft[field]} editable={ready} onChangeText={value => setDraft(previous => ({ ...previous, [field]: value }))} keyboardType={field === 'pincode' ? 'number-pad' : field === 'phoneNumber' ? 'phone-pad' : 'default'} maxLength={field === 'pincode' ? 6 : field === 'addressLine' ? 400 : field === 'deliveryInstructions' ? 500 : 120} style={styles.input} />)}
+    {fields.map(([field, label]) => <TextInput key={field} accessibilityLabel={label} placeholder={label} placeholderTextColor={theme.muted} value={draft[field]} editable={ready} onChangeText={value => setDraft(previous => ({ ...previous, [field]: value }))} keyboardType={field === 'pincode' ? 'number-pad' : field === 'phoneNumber' ? 'phone-pad' : 'default'} maxLength={field === 'pincode' ? 6 : field === 'addressLine' ? 400 : field === 'deliveryInstructions' ? 500 : 120} style={styles.input} />)}
     <View style={styles.row}><Action label="Save address" disabled={!ready} onPress={() => void save()} /><Action label="Cancel address edit" disabled={account.busy} onPress={() => onClose()} /></View>
     {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
   </View>;

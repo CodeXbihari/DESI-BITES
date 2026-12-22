@@ -78,6 +78,8 @@ export interface OrderLine {
   menuRevision: number;
 }
 interface OrderBase extends AuditFields {
+  /** Human-readable shop-local sequence; the UUID entity id remains the API key. */
+  dailyOrderNumber?: number;
   shopId: string;
   customerUid: string;
   items: OrderLine[];

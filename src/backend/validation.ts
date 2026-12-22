@@ -146,11 +146,12 @@ export function validateOrderStatus(value: unknown): void {
 export function validateOrder(value: unknown): void {
   const raw = record(value);
   const baseKeys = ['shopId', 'customerUid', 'items', 'currency', 'subtotalPaise', 'discountPaise', 'deliveryFeePaise', 'totalPaise', 'status', 'statusVersion', 'payment', 'fulfillment', 'addressSnapshot', 'createdAt', 'updatedAt'];
-  const optional = ['delivery', 'estimatedPickupAt', 'pickupStatus'];
+  const optional = ['delivery', 'estimatedPickupAt', 'pickupStatus', 'dailyOrderNumber'];
   if (Object.keys(raw).some(key => ![...baseKeys, ...optional].includes(key))) throw new Error('Unexpected order field.');
   const allowed = [...baseKeys, ...optional.filter(key => Object.hasOwn(raw, key))];
   const d = exact(raw, allowed);
   id(d.shopId); id(d.customerUid); validateOrderStatus(d.status);
+  if (d.dailyOrderNumber !== undefined) integer(d.dailyOrderNumber, 1);
   const rawPayment = record(d.payment);
   const payment = exact(d.payment, ['status', ...(Object.hasOwn(rawPayment, 'method') ? ['method'] : []),
     ...(Object.hasOwn(rawPayment, 'cashCollectedAt') ? ['cashCollectedAt'] : [])]);

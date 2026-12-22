@@ -51,6 +51,7 @@ function toOrder(row: Row) {
     ...(row.cash_collected_at ? { cashCollectedAt: postgresInstant(row.cash_collected_at) } : {}) };
   const lines = row.order_items.map(record).sort((a,b) => Number(a.position) - Number(b.position));
   return entity<Order>(row.id, {
+    ...(typeof row.daily_order_number === 'number' ? { dailyOrderNumber: row.daily_order_number } : {}),
     shopId: row.shop_id, customerUid: row.customer_uid, fulfillment: row.fulfillment, status: row.status,
     currency: 'INR', statusVersion: row.status_version, payment,
     subtotalPaise: row.subtotal_paise, discountPaise: row.discount_paise, deliveryFeePaise: row.delivery_fee_paise,

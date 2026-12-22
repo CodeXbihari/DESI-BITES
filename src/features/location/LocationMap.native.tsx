@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { Component, useEffect, useState, type ErrorInfo, type ReactNode } from 'react';
 import { ActivityIndicator, Platform, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { AppleMaps, GoogleMaps } from 'expo-maps';
 import type { LocationMapProps } from './LocationMap.types';
@@ -25,27 +25,45 @@ type MapplsViews = {
   PointAnnotation: React.ComponentType<{ id: string; coordinate: number[]; anchor: { x: number; y: number }; children: React.ReactElement }>;
 };
 
+class MapRenderBoundary extends Component<{ children: ReactNode; fallback: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch(_error: Error, _info: ErrorInfo) {}
+  render() { return this.state.failed ? this.props.fallback : this.props.children; }
+}
+
 function AndroidMapplsLocationMap({ markers, height, emptyMessage }: LocationMapProps) {
-  const [loading, setLoading] = useState(true), [failed, setFailed] = useState(false);
+  const [loading, setLoading] = useState(true), [failed, setFailed] = useState(false), [mapViews, setMapViews] = useState<MapplsViews | null>(null);
   const enabled = process.env.EXPO_PUBLIC_MAPPLS_ANDROID_ENABLED === '1';
   useEffect(() => {
     if (!enabled || !loading || failed) return;
     const timeout = setTimeout(() => setFailed(true), 15_000);
     return () => clearTimeout(timeout);
   }, [enabled, failed, loading]);
+  useEffect(() => {
+    if (!enabled) return;
+    try {
+      setMapViews(require('mappls-map-react-native') as MapplsViews);
+    } catch {
+      setFailed(true);
+    }
+  }, [enabled]);
   if (!markers.length) return <View style={[styles.empty, { height }]}><Text>{emptyMessage}</Text></View>;
   if (!enabled) return <View style={[styles.empty, { height }]}><Text>Mappls maps are not enabled in this Android build.</Text></View>;
   if (failed) return <View style={[styles.empty, { height }]}><Text>Mappls could not load. Open the destination in Maps or check Mappls app registration.</Text></View>;
-  const { MapView, Camera, PointAnnotation } = require('mappls-map-react-native') as MapplsViews;
+  if (!mapViews) return <View style={[styles.mapFrame, styles.empty, { height }]}><ActivityIndicator accessibilityLabel="Loading map" color="#7A2029" /></View>;
+  const { MapView, Camera, PointAnnotation } = mapViews;
   const center = [markers.reduce((sum, marker) => sum + marker.longitude, 0) / markers.length,
     markers.reduce((sum, marker) => sum + marker.latitude, 0) / markers.length];
   return <View style={[styles.mapFrame, { height }]}>
-    <MapView style={StyleSheet.absoluteFill} onMapError={() => setFailed(true)} onDidFinishLoadingMap={() => setLoading(false)}>
-      <Camera centerCoordinate={center} zoomLevel={markers.length > 1 ? 12 : 15} />
-      {markers.map(marker => <PointAnnotation key={marker.id} id={marker.id} coordinate={[marker.longitude, marker.latitude]} anchor={{ x: 0.5, y: 0.5 }}>
-        <View style={styles.marker}><View style={styles.markerDot} /></View>
-      </PointAnnotation>)}
-    </MapView>
+    <MapRenderBoundary fallback={<View style={[styles.empty, { height }]}><Text>Mappls could not load. Open the destination in Maps or check Mappls app registration.</Text></View>}>
+      <MapView style={StyleSheet.absoluteFill} onMapError={() => setFailed(true)} onDidFinishLoadingMap={() => setLoading(false)}>
+        <Camera centerCoordinate={center} zoomLevel={markers.length > 1 ? 12 : 15} />
+        {markers.map(marker => <PointAnnotation key={marker.id} id={marker.id} coordinate={[marker.longitude, marker.latitude]} anchor={{ x: 0.5, y: 0.5 }}>
+          <View style={styles.marker}><View style={styles.markerDot} /></View>
+        </PointAnnotation>)}
+      </MapView>
+    </MapRenderBoundary>
     {loading ? <ActivityIndicator accessibilityLabel="Loading map" color="#7A2029" style={styles.spinner} /> : null}
   </View>;
 }

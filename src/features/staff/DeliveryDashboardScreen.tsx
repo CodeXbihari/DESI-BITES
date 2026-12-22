@@ -10,6 +10,7 @@ import { ForegroundLocationShare } from '../location/ForegroundLocationShare';
 import { NotificationSettings } from '../../components/NotificationSettings';
 import { configuredCafeCoordinates, openDirectionsInMaps, type Coordinates } from '../maps/coordinates';
 import { DeliveryMap } from '../maps/DeliveryMap';
+import { displayOrderNumber } from '../../services/orderDisplay';
 
 const tabs = [
   { key: 'active', label: 'My Orders' }, { key: 'history', label: 'History' }, { key: 'profile', label: 'Profile' },
@@ -85,7 +86,7 @@ function OrderCard({ order, uid, pending, highlightedOrderId, shopLocation, onAd
     ]);
   }
   return <View style={[staffStyles.card, order.id === highlightedOrderId && styles.highlighted]}>
-    <View style={[staffStyles.row, styles.spread]}><Text style={staffStyles.sectionTitle}>Order #{order.id}</Text><StatusBadge label={labels[delivery.status]} active={delivery.status === 'delivered'} /></View>
+    <View style={[staffStyles.row, styles.spread]}><Text style={staffStyles.sectionTitle}>Order #{displayOrderNumber(order.data.dailyOrderNumber, order.id)}</Text><StatusBadge label={labels[delivery.status]} active={delivery.status === 'delivered'} /></View>
     <View style={styles.block}><Text style={staffStyles.label}>{order.customer?.displayName ?? 'Customer'}</Text><Text style={staffStyles.text}>{order.customer?.phoneNumber ?? 'Phone unavailable'}</Text>
       <Text style={staffStyles.text}>{place ? `${place.addressLine}, ${place.area} ${place.pincode}` : 'Delivery address unavailable'}</Text>{place?.phoneNumber ? <Text style={staffStyles.text}>Delivery contact: {place.phoneNumber}</Text> : null}</View>
     <View style={styles.block}>{order.data.items.map((item, index) => <Text key={`${item.menuItemId}-${index}`} style={staffStyles.text}>{item.quantity} × {item.nameSnapshot}</Text>)}</View>

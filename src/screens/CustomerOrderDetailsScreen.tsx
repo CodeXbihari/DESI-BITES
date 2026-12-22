@@ -8,6 +8,7 @@ import { LocationMap } from '../features/location/LocationMap';
 import type { LocationMarker } from '../features/location/LocationMap.types';
 import type { GeoLocation } from '../backend/types';
 import { openDirectionsInMaps } from '../features/maps/coordinates';
+import { displayOrderNumber } from '../services/orderDisplay';
 
 export function CustomerOrderDetailsScreen({ orderId, confirmation = false, onBack, onHistory, onDetails }: {
   orderId: string; confirmation?: boolean; onBack: () => void; onHistory: () => void; onDetails?: () => void;
@@ -70,7 +71,7 @@ export function CustomerOrderDetailsScreen({ orderId, confirmation = false, onBa
       </TouchableOpacity>
       <Text accessibilityRole="header" style={styles.title}>{confirmation ? 'Order placed' : 'Track your order'}</Text>
     </View>
-    <Text selectable>Order ID: {orderId}</Text>
+    <Text selectable>Order #{order ? displayOrderNumber(order.data.dailyOrderNumber, order.id) : orderId}</Text>
     {!orders.enabled && <Text accessibilityRole="alert">{orders.error}</Text>}
     {orders.enabled && !order && (orders.detailId !== orderId || orders.detailLoading) && <Text>Loading order…</Text>}
     {!!orders.detailError && <View><Text accessibilityRole="alert">{orders.detailError}</Text>
