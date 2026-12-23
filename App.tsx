@@ -317,7 +317,7 @@ function RootNavigator({ initialRoute, onOnboardingChange, onOpenAdmin }: { init
       <Stack.Screen name="Checkout">
         {({ navigation }: NativeStackScreenProps<RootStackParamList, 'Checkout'>) => (
           <CheckoutScreen
-            onConfirmed={orderId => navigation.replace('OrderConfirmation', { orderId })}
+            onConfirmed={orderId => navigation.replace('OrderDetails', { orderId })}
             onBack={() => {
               navigation.goBack();
             }}
