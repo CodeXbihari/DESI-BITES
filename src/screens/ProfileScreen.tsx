@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Modal, Platform, Alert } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Modal, Platform, Linking } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../context/AuthContext';
 import { useApp } from '../context/AppContext';
@@ -10,7 +10,7 @@ import { colors } from '../theme/colors';
 import { homeTheme } from '../theme/homeTheme';
 import { customerEmulatorEnabled } from '../config/customerEmulator';
 import { NotificationSettings } from '../components/NotificationSettings';
-import { supportContactMessage } from '../services/supportContact';
+import { SUPPORT_EMAIL, SUPPORT_PHONE } from '../services/supportContact';
 
 interface ProfileScreenProps {
   onLogout?: () => void;
@@ -27,6 +27,8 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
   const account = useCustomerAccount();
   const addresses = account.addresses;
   const [showAddresses, setShowAddresses] = useState(false);
+  const [showSupport, setShowSupport] = useState(false);
+  const [supportError, setSupportError] = useState('');
   const [ownerUid, setOwnerUid] = useState<string | null>(null);
   const displayName = account.profile?.data.displayName || user?.displayName;
   const uid = user?.uid;
@@ -126,7 +128,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
             </>
           )}
 
-          <TouchableOpacity style={styles.menuRow} onPress={() => Alert.alert('Customer Support', supportContactMessage())} accessibilityRole="button">
+          <TouchableOpacity style={styles.menuRow} onPress={() => { setSupportError(''); setShowSupport(true); }} accessibilityRole="button" accessibilityLabel="Customer Support">
             <View style={styles.menuLeft}>
               <Ionicons name="help-buoy-outline" size={20} color={homeTheme.text} />
               <Text style={styles.menuTitle}>Customer Support</Text>
@@ -152,6 +154,29 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
 
       </ScrollView>
       <Modal visible={showAddresses} animationType="slide" onRequestClose={() => setShowAddresses(false)}><ScrollView style={{ backgroundColor: homeTheme.background }} contentContainerStyle={{ padding: 20 }} keyboardShouldPersistTaps="handled"><TouchableOpacity accessibilityRole="button" onPress={() => setShowAddresses(false)}><Text style={{ color: homeTheme.primary, paddingVertical: 12 }}>Close saved addresses</Text></TouchableOpacity><SavedAddresses /></ScrollView></Modal>
+      <Modal visible={showSupport} transparent animationType="fade" onRequestClose={() => setShowSupport(false)}>
+        <View style={styles.supportBackdrop}>
+          <View style={styles.supportDialog} accessibilityViewIsModal>
+            <Text style={styles.supportTitle}>Customer Support</Text>
+            <Text style={styles.supportNote}>Choose how you’d like to contact us.</Text>
+            <TouchableOpacity accessibilityRole="link" accessibilityLabel={`Call customer support at ${SUPPORT_PHONE}`}
+              style={styles.supportAction} onPress={() => { void Linking.openURL(`tel:${SUPPORT_PHONE.replace(/\s/g, '')}`).catch(() => setSupportError('Calling is not available on this device. Please email us instead.')); }}>
+              <Ionicons name="call-outline" size={20} color={homeTheme.primary} />
+              <View><Text style={styles.supportActionTitle}>Call us</Text><Text style={styles.supportActionValue}>{SUPPORT_PHONE}</Text></View>
+            </TouchableOpacity>
+            <TouchableOpacity accessibilityRole="link" accessibilityLabel={`Email customer support at ${SUPPORT_EMAIL}`}
+              style={styles.supportAction} onPress={() => { void Linking.openURL(`mailto:${SUPPORT_EMAIL}`).catch(() => setSupportError('No email app is available. Please call us instead.')); }}>
+              <Ionicons name="mail-outline" size={20} color={homeTheme.primary} />
+              <View><Text style={styles.supportActionTitle}>Email us</Text><Text style={styles.supportActionValue}>{SUPPORT_EMAIL}</Text></View>
+            </TouchableOpacity>
+            <Text style={styles.supportNote}>Support hours may vary.</Text>
+            {!!supportError && <Text accessibilityRole="alert" style={styles.supportError}>{supportError}</Text>}
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel="Close customer support" onPress={() => setShowSupport(false)} style={styles.supportClose}>
+              <Text style={styles.supportCloseText}>Close</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 };
@@ -299,5 +324,30 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: homeTheme.text,
   },
+  supportBackdrop: {
+    flex: 1,
+    justifyContent: 'center',
+    padding: 20,
+    backgroundColor: 'rgba(25, 12, 7, 0.55)',
+  },
+  supportDialog: {
+    width: '100%',
+    maxWidth: 440,
+    alignSelf: 'center',
+    padding: 20,
+    gap: 12,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: homeTheme.border,
+    backgroundColor: homeTheme.card,
+  },
+  supportTitle: { fontSize: 20, fontWeight: '800', color: homeTheme.text },
+  supportNote: { fontSize: 13, color: homeTheme.muted },
+  supportAction: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderWidth: 1, borderColor: homeTheme.border, borderRadius: 10 },
+  supportActionTitle: { fontSize: 13, fontWeight: '700', color: homeTheme.text },
+  supportActionValue: { fontSize: 13, color: homeTheme.primary, marginTop: 2 },
+  supportError: { fontSize: 13, color: colors.danger },
+  supportClose: { alignSelf: 'flex-end', paddingVertical: 8, paddingHorizontal: 12 },
+  supportCloseText: { color: homeTheme.primary, fontWeight: '700' },
 });
 
