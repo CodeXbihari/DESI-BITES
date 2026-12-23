@@ -423,9 +423,6 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
                 : 'Choose a saved address or add one below. Delivery is ₹30; the estimate above is ready now.'}</Text>}
               {supabaseCheckoutEnabled && locating ? <Text style={styles.timeText}>Calculating delivery and total for this address…</Text> : null}
               {supabaseCheckoutEnabled && hasValidDeliveryAddress(account) ? <>
-                <TouchableOpacity accessibilityRole="button" accessibilityState={{ disabled: locating || orders.phase === 'uncertain' || orders.phase === 'quoting' }} disabled={locating || orders.phase === 'uncertain' || orders.phase === 'quoting'} onPress={() => void calculateDeliveryQuote()} style={styles.fulfillmentOption}>
-                  <Text style={styles.billLabel}>{locating ? 'Calculating…' : currentAttempt ? 'Refresh total' : 'Retry total calculation'}</Text>
-                </TouchableOpacity>
                 <Text style={styles.timeText}>Delivery is ₹30. GPS is optional; the final total is confirmed from your saved address before payment.</Text>
                 {locationError ? <Text accessibilityRole="alert" style={styles.errorText}>{locationError}</Text> : null}
               </> : null}
