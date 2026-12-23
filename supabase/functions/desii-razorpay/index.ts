@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { verifyRazorpaySignature } from './signatures.mjs';
 import { findProviderOrderByReceipt, ProviderOrderLookupError } from './orderLookup.mjs';
 import { razorpayKeyMatchesProject } from '../_shared/razorpayCredentials.ts';
+import { allowedOrigins, isAllowedOrigin } from '../_shared/originPolicy.ts';
 
 const env = (name: string) => Deno.env.get(name);
 const idPattern = /^[A-Za-z0-9_-]{1,128}$/;
@@ -27,7 +28,7 @@ const instant = (value: Date) => ({ seconds: Math.floor(value.valueOf() / 1000),
 const serviceUrl = env('SUPABASE_URL');
 const databaseUrl = env('SUPABASE_DB_URL');
 const sql = databaseUrl ? postgres(databaseUrl, { max: 2, prepare: false }) : null;
-const appOrigin = env('DESII_WEB_ORIGIN');
+const appOrigins = allowedOrigins(env('DESII_WEB_ORIGIN'));
 
 function credentials() {
   const publicKey = env('RAZORPAY_KEY_ID');
@@ -76,10 +77,10 @@ function verifyPaymentMatches(intent: Record<string, unknown>, payment: Record<s
 Deno.serve(async request => {
   const origin = request.headers.get('origin');
   const headers = { 'Content-Type': 'application/json',
-    ...(origin && origin === appOrigin ? { 'Access-Control-Allow-Origin': origin, Vary: 'Origin',
+    ...(isAllowedOrigin(appOrigins, origin) ? { 'Access-Control-Allow-Origin': origin, Vary: 'Origin',
       'Access-Control-Allow-Headers': 'apikey, authorization, content-type, x-client-info', 'Access-Control-Allow-Methods': 'POST, OPTIONS' } : {}) };
   const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers });
-  if (request.method === 'OPTIONS') return origin && origin === appOrigin ? new Response(null, { status: 204, headers }) : json({}, 403);
+  if (request.method === 'OPTIONS') return isAllowedOrigin(appOrigins, origin) ? new Response(null, { status: 204, headers }) : json({}, 403);
   if (request.method !== 'POST' || !sql) return json({ message: 'Payment endpoint unavailable.' }, 503);
 
   try {
@@ -143,7 +144,7 @@ Deno.serve(async request => {
       return json({ received: true });
     }
 
-    if (origin && origin !== appOrigin) return json({ message: 'Origin not permitted.' }, 403);
+    if (origin && !isAllowedOrigin(appOrigins, origin)) return json({ message: 'Origin not permitted.' }, 403);
     const uid = await verifiedUser(request);
     const input = await request.json();
     if (['createCustomerPaymentOrder', 'verifyCustomerPayment', 'requestPaymentRefund', 'reconcileOwnerPayment'].includes(input.action)) {
