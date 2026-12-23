@@ -36,8 +36,13 @@ export function hasValidDeliveryAddress(state: AccountSnapshot): boolean {
   const selected = selectedCustomerAddress(state);
   if (!selected) return false;
   try {
-    validateAddress(addressInput(selected.data), true);
-    return typeof selected.data.latitude === 'number' && typeof selected.data.longitude === 'number';
+    const input = validateAddress(addressInput(selected.data), false);
+    if (!input.addressLine.trim() || !input.area.trim()
+      || !/^[1-9][0-9]{5}$/.test(input.pincode)
+      || !/^\+[1-9][0-9]{7,14}$/.test(input.phoneNumber ?? '')) return false;
+    // A saved street address is enough to order. GPS coordinates improve
+    // driver navigation, but customers can also type their address manually.
+    return true;
   } catch { return false; }
 }
 

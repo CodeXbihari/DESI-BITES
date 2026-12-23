@@ -92,6 +92,14 @@ test('addresses may be saved before delivery details are complete; invalid PIN, 
   session.dispose();
 });
 
+test('a complete typed delivery address is valid without GPS coordinates', async () => {
+  const f = await fixture(), session = await started(f);
+  const { latitude: _latitude, longitude: _longitude, ...typedAddress } = address;
+  await session.saveAddress('typed', { ...typedAddress, city: '' });
+  assert.equal(hasValidDeliveryAddress(session.getSnapshot()), true);
+  session.dispose();
+});
+
 test('address read and write failures clear readiness; retry reloads without a demo fallback', async () => {
   const f = await fixture(); const list = f.repository.addresses.list; let failRead = true;
   f.repository.addresses.list = async () => { if (failRead) throw new Error('offline'); return list(); };

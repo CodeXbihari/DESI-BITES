@@ -84,7 +84,7 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
   useEffect(() => { if (orders.success && seenSuccess.current !== orders.success.id) { seenSuccess.current = orders.success.id; onConfirmed?.(orders.success.id); } }, [orders.success, onConfirmed]);
   const ready = cartReady && orders.enabled && !orders.restoring && !['quoting', 'confirming', 'uncertain'].includes(orders.phase)
     && canReviewCheckout(cart, fulfillment, deliveryAddressDraft) && (fulfillment === 'pickup'
-      || (deliveryEnabled !== false && hasValidDeliveryAddress(account) && (!supabaseCheckoutEnabled || destination !== null)));
+      || (deliveryEnabled !== false && hasValidDeliveryAddress(account)));
   const items = cart.map(({ product, quantity }) => ({ ...product, quantity }));
   const recoveredQuote = orders.phase === 'uncertain' && (orders.paymentRequired || cashOnDelivery || orders.attempt?.draft.paymentMethod === 'cash_on_delivery') ? orders.attempt?.quote : undefined;
   const canContinue = cartReady && (cashOnDelivery ? ready && orders.phase !== 'uncertain' : ready || Boolean(recoveredQuote)) && !paymentBusy;
@@ -113,9 +113,8 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
     try {
       const savedPoint = address.data.latitude != null && address.data.longitude != null
         ? { latitude: address.data.latitude, longitude: address.data.longitude } : undefined;
-      if (!savedPoint || !validCoordinates(savedPoint)) throw new Error('Confirm the exact delivery pin in your saved address before ordering.');
-      const point = savedPoint;
-      const deliveryPoint = { point, addressKey, capturedAt: Date.now() };
+      const deliveryPoint = savedPoint && validCoordinates(savedPoint)
+        ? { point: savedPoint, addressKey, capturedAt: Date.now() } : null;
       const quoteDraft = makeDraft(deliveryPoint);
       setDropoff(deliveryPoint);
       orders.updateDraft(quoteDraft);
@@ -390,7 +389,7 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
               <Text style={styles.billLabel}>Delivery</Text>
               <Text style={styles.billValue}>{fulfillment === 'pickup' ? 'FREE' : currentAttempt
                 ? `₹${(currentAttempt.quote.deliveryFeePaise / 100).toFixed(2)}`
-                : supabaseCheckoutEnabled ? locating ? 'Calculating…' : locationError ? 'Unavailable' : hasValidDeliveryAddress(account) ? 'Calculating…' : account.selectedAddress ? 'Complete address' : 'Add address'
+                : supabaseCheckoutEnabled ? '₹30.00'
                 : orders.paymentRequired ? 'Calculated at checkout' : `₹${deliveryFee.toFixed(2)}`}</Text>
             </View>
             {quotedDiscount > 0 && (
@@ -407,10 +406,10 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
             <View style={styles.billDivider} />
 
             <View style={styles.totalRow}>
-              <Text style={styles.totalLabel}>{currentAttempt ? 'Final total' : fulfillment === 'delivery' && supabaseCheckoutEnabled ? 'Delivery total' : 'Estimated total'}</Text>
+              <Text style={styles.totalLabel}>{currentAttempt ? 'Final total' : 'Estimated total'}</Text>
               <Text style={styles.totalValue}>{currentAttempt
                 ? `₹${(currentAttempt.quote.totalPaise / 100).toFixed(2)}`
-                : fulfillment === 'delivery' && supabaseCheckoutEnabled ? locating ? 'Calculating…' : locationError ? 'Unavailable' : hasValidDeliveryAddress(account) ? 'Calculating…' : account.selectedAddress ? 'Complete address' : 'Add address'
+                : fulfillment === 'delivery' && supabaseCheckoutEnabled ? `₹${(subtotal + 30).toFixed(2)}`
                 : `₹${grandTotal.toFixed(2)}`}</Text>
             </View>
           </View>
@@ -419,15 +418,15 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
             <View style={styles.billCard}>
               <Text style={styles.addressTitle}>Delivery address (required)</Text>
               <SavedAddresses />
-              {!hasValidDeliveryAddress(account) && <Text style={styles.errorText}>{account.selectedAddress
-                ? 'Complete the street address, area, PIN code and contact phone. Set the delivery pin with current location or place search.'
-                : 'Add a delivery address to continue. You can save it before filling every detail.'}</Text>}
+              {!hasValidDeliveryAddress(account) && <Text style={styles.timeText}>{account.selectedAddress
+                ? 'Add the street address, area, six-digit PIN code, and delivery phone. GPS is optional.'
+                : 'Choose a saved address or add one below. Delivery is ₹30; the estimate above is ready now.'}</Text>}
               {supabaseCheckoutEnabled && locating ? <Text style={styles.timeText}>Calculating delivery and total for this address…</Text> : null}
               {supabaseCheckoutEnabled && hasValidDeliveryAddress(account) ? <>
                 <TouchableOpacity accessibilityRole="button" accessibilityState={{ disabled: locating || orders.phase === 'uncertain' || orders.phase === 'quoting' }} disabled={locating || orders.phase === 'uncertain' || orders.phase === 'quoting'} onPress={() => void calculateDeliveryQuote()} style={styles.fulfillmentOption}>
                   <Text style={styles.billLabel}>{locating ? 'Calculating…' : currentAttempt ? 'Refresh total' : 'Retry total calculation'}</Text>
                 </TouchableOpacity>
-                <Text style={styles.timeText}>Delivery is a flat ₹30 for every order. The final server quote confirms the total for this address.</Text>
+                <Text style={styles.timeText}>Delivery is ₹30. GPS is optional; the final total is confirmed from your saved address before payment.</Text>
                 {locationError ? <Text accessibilityRole="alert" style={styles.errorText}>{locationError}</Text> : null}
               </> : null}
             </View>

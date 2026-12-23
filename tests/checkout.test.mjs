@@ -115,7 +115,7 @@ test('delivery off blocks delivery checkout while pickup remains reviewable', ()
 test('delivery requires a valid selected saved address rather than an independent text draft', () => {
   const values = { cart: [fixture], cartSubtotal: 240, deliveryFee: 35, finalTotal: 275 };
   const blank = render({ ...values, deliveryAddressDraft: '   ' });
-  assert.match(blank, /Add a delivery address to continue/);
+  assert.match(blank, /Choose a saved address or add one below/);
   assert.match(reviewButton(blank), /aria-disabled="true"/);
   const entered = render(values, { addresses: [saved], selectedAddressId: 'home' });
   assert.match(entered, /Room 12, Campus - 800001/);
@@ -129,11 +129,15 @@ test('Supabase delivery calculates its final total from the selected saved addre
   try {
     const account = { selectedAddressId: 'home', addresses: [saved] };
     const delivery = render({ cart: [fixture], cartSubtotal: 240, finalTotal: 240, fulfillment: 'delivery' }, account);
-    assert.match(delivery, /Select a saved address to calculate the final total/);
-    assert.match(delivery, /Retry total calculation/);
-    assert.match(delivery, /The final server quote confirms the total for this address/);
+    assert.match(delivery, /Delivery is ₹30/);
+    assert.match(delivery, /GPS is optional/);
     assert.doesNotMatch(delivery, /₹7|per kilometre|pro-rated/);
-    assert.match(reviewButton(delivery), /aria-disabled="true"/);
+    assert.doesNotMatch(reviewButton(delivery), /aria-disabled="true"/);
+
+    const unselected = render({ cart: [fixture], cartSubtotal: 240, finalTotal: 240, fulfillment: 'delivery' });
+    assert.match(unselected, /₹270\.00/);
+    assert.match(unselected, /Choose a saved address or add one below/);
+    assert.match(reviewButton(unselected), /aria-disabled="true"/);
 
     const pickup = render({ cart: [fixture], cartSubtotal: 240, finalTotal: 240, fulfillment: 'pickup' });
     assert.match(pickup, /Pickup has no delivery charge/);
