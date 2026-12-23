@@ -376,8 +376,8 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
             </View>
             <Text style={styles.timeText}>{fulfillment === 'pickup' ? 'Pickup has no delivery charge.' : deliveryEnabled === false
               ? 'Delivery is currently unavailable. Pickup remains available.'
-              : supabaseCheckoutEnabled ? 'Delivery is ₹30 below ₹200 and free at ₹200 or more. Select a saved address to calculate the final total.'
-              : 'Delivery is ₹30 below ₹200 and free at ₹200 or more.'}</Text>
+              : supabaseCheckoutEnabled ? 'Delivery is a flat ₹30 for every order. Select a saved address to calculate the final total.'
+              : 'Delivery is a flat ₹30 for every order.'}</Text>
           </View>
 
           {/* Shared estimate */}
@@ -390,7 +390,7 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
               <Text style={styles.billLabel}>Delivery</Text>
               <Text style={styles.billValue}>{fulfillment === 'pickup' ? 'FREE' : currentAttempt
                 ? `₹${(currentAttempt.quote.deliveryFeePaise / 100).toFixed(2)}`
-                : supabaseCheckoutEnabled ? locating ? 'Calculating…' : locationError ? 'Unavailable' : hasValidDeliveryAddress(account) ? 'Calculating…' : 'Select address'
+                : supabaseCheckoutEnabled ? locating ? 'Calculating…' : locationError ? 'Unavailable' : hasValidDeliveryAddress(account) ? 'Calculating…' : account.selectedAddress ? 'Complete address' : 'Add address'
                 : orders.paymentRequired ? 'Calculated at checkout' : `₹${deliveryFee.toFixed(2)}`}</Text>
             </View>
             {quotedDiscount > 0 && (
@@ -410,7 +410,7 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
               <Text style={styles.totalLabel}>{currentAttempt ? 'Final total' : fulfillment === 'delivery' && supabaseCheckoutEnabled ? 'Delivery total' : 'Estimated total'}</Text>
               <Text style={styles.totalValue}>{currentAttempt
                 ? `₹${(currentAttempt.quote.totalPaise / 100).toFixed(2)}`
-                : fulfillment === 'delivery' && supabaseCheckoutEnabled ? locating ? 'Calculating…' : locationError ? 'Unavailable' : hasValidDeliveryAddress(account) ? 'Calculating…' : 'Select address'
+                : fulfillment === 'delivery' && supabaseCheckoutEnabled ? locating ? 'Calculating…' : locationError ? 'Unavailable' : hasValidDeliveryAddress(account) ? 'Calculating…' : account.selectedAddress ? 'Complete address' : 'Add address'
                 : `₹${grandTotal.toFixed(2)}`}</Text>
             </View>
           </View>
@@ -419,13 +419,15 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
             <View style={styles.billCard}>
               <Text style={styles.addressTitle}>Delivery address (required)</Text>
               <SavedAddresses />
-              {!hasValidDeliveryAddress(account) && <Text style={styles.errorText}>Select a valid saved delivery address to review checkout.</Text>}
+              {!hasValidDeliveryAddress(account) && <Text style={styles.errorText}>{account.selectedAddress
+                ? 'Complete the street address, area, PIN code and contact phone. Set the delivery pin with current location or place search.'
+                : 'Add a delivery address to continue. You can save it before filling every detail.'}</Text>}
               {supabaseCheckoutEnabled && locating ? <Text style={styles.timeText}>Calculating delivery and total for this address…</Text> : null}
               {supabaseCheckoutEnabled && hasValidDeliveryAddress(account) ? <>
                 <TouchableOpacity accessibilityRole="button" accessibilityState={{ disabled: locating || orders.phase === 'uncertain' || orders.phase === 'quoting' }} disabled={locating || orders.phase === 'uncertain' || orders.phase === 'quoting'} onPress={() => void calculateDeliveryQuote()} style={styles.fulfillmentOption}>
                   <Text style={styles.billLabel}>{locating ? 'Calculating…' : currentAttempt ? 'Refresh total' : 'Retry total calculation'}</Text>
                 </TouchableOpacity>
-                <Text style={styles.timeText}>Delivery is ₹30 below ₹200 and free at ₹200 or more. The final server quote confirms the total for this address.</Text>
+                <Text style={styles.timeText}>Delivery is a flat ₹30 for every order. The final server quote confirms the total for this address.</Text>
                 {locationError ? <Text accessibilityRole="alert" style={styles.errorText}>{locationError}</Text> : null}
               </> : null}
             </View>

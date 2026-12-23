@@ -79,7 +79,7 @@ function reviewButton(html) {
   assert.ok(button, 'Checkout review button must be present before checking its state');
   return button;
 }
-const saved = { id: 'home', data: { label: 'Home', addressLine: 'Room 12', area: 'Campus', city: 'Patna', pincode: '800001', deliveryInstructions: '', phoneNumber: '+919876543210', createdAt: { seconds: 0, nanoseconds: 0 }, updatedAt: { seconds: 0, nanoseconds: 0 } } };
+const saved = { id: 'home', data: { label: 'Home', addressLine: 'Room 12', area: 'Campus', city: 'Patna', pincode: '800001', deliveryInstructions: '', phoneNumber: '+919876543210', latitude: 25.6, longitude: 85.1, createdAt: { seconds: 0, nanoseconds: 0 }, updatedAt: { seconds: 0, nanoseconds: 0 } } };
 
 test('review button state assertions fail if the review button is missing', () => {
   for (const html of ['', '<div aria-disabled="true">Another action</div>']) {
@@ -115,7 +115,7 @@ test('delivery off blocks delivery checkout while pickup remains reviewable', ()
 test('delivery requires a valid selected saved address rather than an independent text draft', () => {
   const values = { cart: [fixture], cartSubtotal: 240, deliveryFee: 35, finalTotal: 275 };
   const blank = render({ ...values, deliveryAddressDraft: '   ' });
-  assert.match(blank, /Select a valid saved delivery address/);
+  assert.match(blank, /Add a delivery address to continue/);
   assert.match(reviewButton(blank), /aria-disabled="true"/);
   const entered = render(values, { addresses: [saved], selectedAddressId: 'home' });
   assert.match(entered, /Room 12, Campus - 800001/);

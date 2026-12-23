@@ -35,7 +35,10 @@ export function hasValidDeliveryAddress(state: AccountSnapshot): boolean {
   if (!accountReady(state)) return false;
   const selected = selectedCustomerAddress(state);
   if (!selected) return false;
-  try { validateAddress(addressInput(selected.data), true); return true; } catch { return false; }
+  try {
+    validateAddress(addressInput(selected.data), true);
+    return typeof selected.data.latitude === 'number' && typeof selected.data.longitude === 'number';
+  } catch { return false; }
 }
 
 // An external store shared by Profile, Home and Checkout; all persistence goes
@@ -144,7 +147,7 @@ export function createCustomerAccountSession(
       await mutate(repository => repository.profile.save(input), addressId);
     },
     async saveAddress(addressId: string, input: AddressInput, mustExist = false) {
-      ready(); id(addressId); const validated = validateAddress(input);
+      ready(); id(addressId); const validated = validateAddress(input, false);
       const exists = state.addresses.some(address => address.id === addressId);
       if (mustExist && !exists) throw new Error('This address is no longer available. Close the edit form and select a saved address.');
       const preferred = exists ? selectionIntent : addressId;

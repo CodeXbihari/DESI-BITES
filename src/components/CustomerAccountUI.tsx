@@ -146,12 +146,11 @@ export function SavedAddressEditor({ editingId, formId, initialDraft, onClose }:
     const compactPhone = draft.phoneNumber.replace(/[\s()-]/g, '');
     const phoneNumber = /^\d{10}$/.test(compactPhone) ? `+91${compactPhone}` : compactPhone;
     const input = { ...draft, addressLine: draft.addressLine.trim(), area: draft.area.trim(), city: draft.city.trim() || draft.area.trim(), pincode: draft.pincode.trim(), deliveryInstructions: draft.deliveryInstructions.trim(), phoneNumber };
-    if (!input.addressLine || !input.area || !/^[1-9][0-9]{5}$/.test(input.pincode) || !/^\+[1-9][0-9]{7,14}$/.test(input.phoneNumber)) {
-      setError('Enter the street address, area, valid six-digit PIN code and a phone number with country code.'); return;
+    if (!input.addressLine && !input.area && !input.pincode && !input.phoneNumber) {
+      setError('Add at least one address detail before saving.'); return;
     }
-    if (!validCoordinates({ latitude: input.latitude ?? NaN, longitude: input.longitude ?? NaN }) || !pinConfirmed) {
-      setError('Use current location, adjust the pin if needed, and confirm the exact delivery entrance.'); return;
-    }
+    if (input.pincode && !/^[1-9][0-9]{5}$/.test(input.pincode)) { setError('Enter a valid six-digit PIN code or leave it blank for now.'); return; }
+    if (input.phoneNumber && !/^\+[1-9][0-9]{7,14}$/.test(input.phoneNumber)) { setError('Enter a valid phone number, or leave it blank for now.'); return; }
     try {
       await account.saveAddress(editingId ?? formId, input, editingId !== null);
       onClose();
@@ -173,12 +172,12 @@ export function SavedAddressEditor({ editingId, formId, initialDraft, onClose }:
     </> : null}
     {fields.map(([field, label]) => <TextInput key={field} accessibilityLabel={label} placeholder={label} placeholderTextColor={theme.muted} value={draft[field]} editable={ready} onChangeText={value => setDraft(previous => ({ ...previous, [field]: value }))} keyboardType={field === 'pincode' ? 'number-pad' : field === 'phoneNumber' ? 'phone-pad' : 'default'} maxLength={field === 'pincode' ? 6 : field === 'addressLine' ? 400 : field === 'deliveryInstructions' ? 500 : 120} style={styles.input} />)}
     {draft.latitude != null && draft.longitude != null && validCoordinates({ latitude: draft.latitude, longitude: draft.longitude }) ? <>
-      <Text>Move the pin to your building entrance or delivery gate, then confirm it.</Text>
+      <Text>Optional: move the pin to your building entrance for accurate delivery.</Text>
       <LocationMap markers={[{ id: 'delivery-entrance', latitude: draft.latitude, longitude: draft.longitude, title: 'Exact delivery entrance' }]} height={300}
         onMoveMarker={point => { setDraft(previous => ({ ...previous, ...point })); setPinConfirmed(false); }} />
       <Text>Pin: {draft.latitude.toFixed(6)}, {draft.longitude.toFixed(6)}</Text>
-      <Action label={pinConfirmed ? 'Delivery pin confirmed' : 'Confirm exact delivery pin'} disabled={!ready || pinConfirmed} onPress={() => setPinConfirmed(true)} />
-    </> : <Text>Use current location to set a delivery pin. Manual address search will be available after a maps provider is configured.</Text>}
+      <Action label={pinConfirmed ? 'Delivery pin confirmed' : 'Confirm delivery pin (optional)'} disabled={!ready || pinConfirmed} onPress={() => setPinConfirmed(true)} />
+    </> : <Text>Save your address details now. Add a delivery PIN and contact number before placing a delivery order.</Text>}
     <View style={styles.row}><Action label="Save address" disabled={!ready} onPress={() => void save()} /><Action label="Cancel address edit" disabled={account.busy} onPress={() => onClose()} /></View>
     {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
   </View>;

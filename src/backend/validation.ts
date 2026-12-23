@@ -38,8 +38,10 @@ export function validateAddress(value: unknown, requirePhoneNumber = true): Addr
     throw new Error('Unexpected or missing address fields.');
   }
   if (typeof d.label !== 'string' || !['Home', 'Work', 'Other'].includes(d.label)) throw new Error('Invalid address label.');
-  text(d.addressLine, 1, 400); text(d.area, 1, 120); text(d.city, 1, 120); text(d.deliveryInstructions, 0, 500);
-  if (typeof d.pincode !== 'string' || !/^[1-9][0-9]{5}$/.test(d.pincode)) throw new Error('Invalid postal code.');
+  text(d.addressLine, requirePhoneNumber ? 1 : 0, 400); text(d.area, requirePhoneNumber ? 1 : 0, 120);
+  text(d.city, requirePhoneNumber ? 1 : 0, 120); text(d.deliveryInstructions, 0, 500);
+  if (typeof d.pincode !== 'string' || (d.pincode !== '' && !/^[1-9][0-9]{5}$/.test(d.pincode))
+    || (requirePhoneNumber && !/^[1-9][0-9]{5}$/.test(d.pincode))) throw new Error('Enter a valid six-digit PIN code.');
   const phoneNumber = typeof d.phoneNumber === 'string' ? d.phoneNumber : '';
   if ((requirePhoneNumber || phoneNumber) && !/^\+[1-9][0-9]{7,14}$/.test(phoneNumber)) throw new Error('Enter a valid phone number with country code.');
   if (d.latitude !== undefined && d.latitude !== null && (typeof d.latitude !== 'number' || !Number.isFinite(d.latitude) || d.latitude < -90 || d.latitude > 90)) throw new Error('Invalid address latitude.');

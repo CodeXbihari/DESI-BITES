@@ -31,15 +31,10 @@ test('cart operations synchronize matching IDs without merging similarly named i
   assert.equal(setCartQuantity(cart, grocery.id, 1.5), cart);
 });
 
-test('delivery costs ₹30 below ₹200, becomes free at ₹200, and pickup is free', () => {
-  for (const price of [1, 199]) {
+test('delivery has a flat ₹30 charge for every non-empty order and pickup is free', () => {
+  for (const price of [1, 199, 200, 499, 500]) {
     const cart = addCartItem([], { ...grocery, price });
     assert.equal(calculateCartEstimate(cart, null, 'delivery').deliveryFeePaise, 3000);
-    assert.equal(calculateCartEstimate(cart, null, 'pickup').deliveryFeePaise, 0);
-  }
-  for (const price of [200, 499, 500]) {
-    const cart = addCartItem([], { ...grocery, price });
-    assert.equal(calculateCartEstimate(cart, null, 'delivery').deliveryFeePaise, 0);
     assert.equal(calculateCartEstimate(cart, null, 'pickup').deliveryFeePaise, 0);
   }
   const cart = addCartItem([], grocery);

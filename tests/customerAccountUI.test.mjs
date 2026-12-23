@@ -120,15 +120,15 @@ for (const origin of ['this view', 'another address view']) {
   });
 }
 
-test('address editor requires explicit delivery-pin confirmation before saving', async () => {
+test('address editor saves a valid address without requiring a delivery pin', async () => {
   const { session, repository } = await addressSession();
   const methods = { saveAddress: session.saveAddress };
   let closes = 0;
   render(SavedAddressEditor, session.getSnapshot(), { editingId: null, formId: 'added', initialDraft: { ...address, latitude: 25.6, longitude: 85.1, addressLine: 'Added room' }, onClose: () => { closes++; } }, methods);
-  assert.ok(buttons.some(button => button.accessibilityLabel === 'Confirm exact delivery pin'));
+  assert.ok(buttons.some(button => button.accessibilityLabel === 'Confirm delivery pin (optional)'));
   buttons.find(button => button.accessibilityLabel === 'Save address').onPress(); await setImmediate();
-  assert.equal(closes, 0);
-  assert.equal((await repository.addresses.list()).length, 1);
+  assert.equal(closes, 1);
+  assert.equal((await repository.addresses.list()).length, 2);
   session.dispose();
 });
 

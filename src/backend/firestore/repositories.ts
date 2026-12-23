@@ -81,7 +81,7 @@ export function buildRepositories(store: StorePort, kind: Repositories['kind'] =
         return readList(actor, `users/${actor}/addresses`, { limit: 100 }, (documentId, data) => mapped<CustomerAddress>(documentId, data, validateAddressDocument));
       },
       async save(addressId, value) {
-        const input = validateAddress(value), actor = uid(), path = `users/${actor}/addresses/${id(addressId)}`;
+        const input = validateAddress(value, false), actor = uid(), path = `users/${actor}/addresses/${id(addressId)}`;
         await store.transaction(async tx => {
           if (uid() !== actor) throw new Error('Authentication changed during request.');
           const current = await tx.get(path), time = store.serverTimestamp();

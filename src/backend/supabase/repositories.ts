@@ -144,12 +144,12 @@ export function createSupabaseRepositories(client: SupabaseClient, uid: string, 
       async list() {
         const rows = await request(client.from('customer_addresses').select('*').eq('uid', uid).order('id').limit(100));
         return (rows ?? []).map(row => entity<CustomerAddress>(row.id, { label: row.label, addressLine: row.address_line, area: row.area,
-          city: row.city, pincode: row.pincode, deliveryInstructions: row.delivery_instructions,
+          city: row.city, pincode: row.pincode ?? '', deliveryInstructions: row.delivery_instructions,
           phoneNumber: row.phone_number ?? undefined, latitude: row.latitude ?? null, longitude: row.longitude ?? null,
           ...audit(row) }, validateAddressDocument));
       },
       async save(addressId, input) {
-        const value = validateAddress(input);
+        const value = validateAddress(input, false);
         await request(client.rpc('desii_save_address', { address_id: id(addressId), address_label: value.label, line: value.addressLine,
           address_area: value.area, address_city: value.city, postal_code: value.pincode, instructions: value.deliveryInstructions,
           contact_phone: value.phoneNumber, address_latitude: value.latitude ?? null, address_longitude: value.longitude ?? null }));

@@ -5,7 +5,7 @@ import { createRepositories } from '../src/backend/createRepositories.ts';
 import { buildRepositories } from '../src/backend/firestore/repositories.ts';
 import { createCustomerAccountSession, selectedCustomerAddress, formatCustomerAddress, hasValidDeliveryAddress } from '../src/services/customerAccount.ts';
 
-const address = { label: 'Home', addressLine: 'Room 12', area: 'College campus', city: 'Patna', pincode: '800001', deliveryInstructions: 'Call at the gate', phoneNumber: '+919876543210' };
+const address = { label: 'Home', addressLine: 'Room 12', area: 'College campus', city: 'Patna', pincode: '800001', deliveryInstructions: 'Call at the gate', phoneNumber: '+919876543210', latitude: 25.6, longitude: 85.1 };
 const deferred = () => { let resolve, reject; const promise = new Promise((yes, no) => { resolve = yes; reject = no; }); return { promise, resolve, reject }; };
 async function fixture(uid = 'customer-a') {
   let currentUid = uid;
@@ -78,15 +78,17 @@ test('addresses add/edit/default/delete persist through the actual demo reposito
   restored.dispose();
 });
 
-test('address validation rejects incomplete fields, invalid PIN, path injection and extra ownership fields', async () => {
+test('addresses may be saved before delivery details are complete; invalid PIN, path injection and ownership fields are rejected', async () => {
   const f = await fixture(), session = await started(f);
-  for (const invalid of [{ ...address, addressLine: ' ' }, { ...address, area: '' }, { ...address, city: '' }, { ...address, pincode: '000000' }, { ...address, uid: 'customer-b' }]) {
+  await session.saveAddress('partial', { ...address, addressLine: '', area: '', city: '', pincode: '', phoneNumber: '', latitude: null, longitude: null });
+  assert.equal(hasValidDeliveryAddress(session.getSnapshot()), false);
+  for (const invalid of [{ ...address, pincode: '000000' }, { ...address, uid: 'customer-b' }]) {
     await assert.rejects(() => session.saveAddress('home', invalid));
   }
   await assert.rejects(() => session.saveAddress('../other', address));
   await assert.rejects(() => session.removeAddress('unknown'));
   assert.throws(() => session.selectAddress('unknown'));
-  assert.deepEqual(await f.repository.addresses.list(), []);
+  assert.equal((await f.repository.addresses.list()).length, 1);
   session.dispose();
 });
 
