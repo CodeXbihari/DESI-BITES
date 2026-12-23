@@ -34,7 +34,8 @@ function credentials() {
   const publicKey = env('RAZORPAY_KEY_ID');
   const apiSecret = env('RAZORPAY_KEY_SECRET');
   const webhookSecret = env('RAZORPAY_WEBHOOK_SECRET');
-  if (!razorpayKeyMatchesProject(env('SUPABASE_URL'), publicKey) || !apiSecret || !webhookSecret) {
+  const mode = env('RAZORPAY_MODE');
+  if (!razorpayKeyMatchesProject(env('SUPABASE_URL'), publicKey, mode) || !apiSecret || !webhookSecret) {
     throw new RequestError(503, 'Razorpay is not configured for this environment.');
   }
   return { publicKey, apiSecret, webhookSecret };
