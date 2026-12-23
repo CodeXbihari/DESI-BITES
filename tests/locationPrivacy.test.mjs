@@ -5,7 +5,7 @@ import { LOCATION_MAP_PROVIDER_NOTICE } from '../src/features/location/locationC
 
 test('location sharing consent discloses the map providers that may process shared coordinates', async () => {
   const component = await readFile(new URL('../src/features/location/ForegroundLocationShare.tsx', import.meta.url), 'utf8');
-  assert.match(LOCATION_MAP_PROVIDER_NOTICE, /Tracking maps use Mappls on Android, Apple Maps on iOS, and Google Maps on web/);
+  assert.match(LOCATION_MAP_PROVIDER_NOTICE, /Tracking maps use Mappls on configured Android and web builds, and Apple Maps on iOS/);
   assert.match(LOCATION_MAP_PROVIDER_NOTICE, /external directions sends the destination/);
   assert.match(component, /<Text style=\{styles\.body\}>\{LOCATION_MAP_PROVIDER_NOTICE\}<\/Text>/);
   assert.match(component, /requestBackgroundPermissionsAsync\(\)/);

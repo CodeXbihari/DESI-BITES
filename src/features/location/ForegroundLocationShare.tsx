@@ -11,6 +11,7 @@ export function ForegroundLocationShare({ uid, orderId, kind, enabled = true, es
 }) {
   const api = useRef<LocationApi | null>(null), subscription = useRef<Location.LocationSubscription | null>(null);
   const generation = useRef(0), active = useRef(false), updating = useRef(false), background = useRef(false);
+  const lastSent = useRef<{ latitude: number; longitude: number; timestamp: number } | null>(null);
   const canShareDuringNavigation = kind === 'delivery' && canUseDeliveryLocationService;
   const [shared, setShared] = useState(false), [running, setRunning] = useState(false), [working, setWorking] = useState(false), [message, setMessage] = useState('');
   const [backgroundUnavailable, setBackgroundUnavailable] = useState(false);
@@ -77,24 +78,34 @@ export function ForegroundLocationShare({ uid, orderId, kind, enabled = true, es
         setMessage('Sharing continues while you use navigation. Stop it here or complete the delivery.');
         return;
       }
-      const watcher = await Location.watchPositionAsync({ accuracy: Location.Accuracy.Balanced, timeInterval: 8_000, distanceInterval: 10 }, position => {
+      const watcher = await Location.watchPositionAsync({ accuracy: kind === 'delivery' ? Location.Accuracy.High : Location.Accuracy.Balanced, timeInterval: kind === 'delivery' ? 5_000 : 8_000, distanceInterval: kind === 'delivery' ? 5 : 10 }, position => {
         if (generation.current !== current || !active.current || updating.current) return;
         const { latitude, longitude, accuracy } = position.coords;
         if (accuracy == null || !Number.isFinite(accuracy) || accuracy < 0 || accuracy > 100) {
           setMessage('Waiting for a more accurate location. Move outdoors if you can.');
           return;
         }
+        const previous = lastSent.current;
+        if (previous && (position.timestamp <= previous.timestamp || position.timestamp - previous.timestamp < 3_000)) return;
+        if (previous) {
+          const latRadians = latitude * Math.PI / 180, previousRadians = previous.latitude * Math.PI / 180;
+          const latDelta = (latitude - previous.latitude) * Math.PI / 180;
+          const longitudeDelta = (longitude - previous.longitude) * Math.PI / 180;
+          const arc = Math.sin(latDelta / 2) ** 2 + Math.cos(latRadians) * Math.cos(previousRadians) * Math.sin(longitudeDelta / 2) ** 2;
+          const metres = 12_742_000 * Math.asin(Math.min(1, Math.sqrt(arc)));
+          if (metres / ((position.timestamp - previous.timestamp) / 1000) > 45) {
+            setMessage('Ignoring an implausible GPS jump. Waiting for the next position.');
+            return;
+          }
+        }
         updating.current = true;
         void client.update(orderId, kind, { latitude, longitude, accuracyM: accuracy }).then(() => {
+          lastSent.current = { latitude, longitude, timestamp: position.timestamp };
           if (generation.current === current) setMessage(backgroundUnavailable
             ? 'Location updates are active only while this screen is open. Background access is off.'
             : 'Sharing your current location while this screen is open.');
         }).catch(() => {
-          if (generation.current === current) {
-            void stop().then(() => {
-              if (generation.current === current + 1) setMessage('Location updates paused. Check your connection and try sharing again.');
-            });
-          }
+          if (generation.current === current) setMessage('Location update failed. Sharing will retry with the next GPS reading; check your connection.');
         }).finally(() => { updating.current = false; });
       });
       if (generation.current !== current) { watcher.remove(); return; }

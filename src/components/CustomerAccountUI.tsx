@@ -1,11 +1,14 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useCustomerAccount } from '../context/CustomerAccountContext';
 import { useAuth } from '../context/AuthContext';
 import type { AddressInput } from '../backend/types';
 import { accountReady, addressInput, formatCustomerAddress } from '../services/customerAccount';
 import { homeTheme as theme } from '../theme/homeTheme';
 import { readCurrentAddressFields } from '../features/maps/currentLocation';
+import { LocationMap } from '../features/location/LocationMap';
+import { validCoordinates } from '../features/maps/coordinates';
+import { locateMapplsSuggestion, searchMapplsPlaces, type MapplsSuggestion } from '../features/maps/mapplsSearch';
 
 export function CustomerAccountStatus() {
   const account = useCustomerAccount();
@@ -66,7 +69,7 @@ export function SavedAddresses() {
       setEditingId(null);
       setFormId(newId());
       setShowForm(true);
-      setLocationNotice('Location found. Check the address and PIN code, then save it.');
+      setLocationNotice(`GPS accuracy: about ${Math.round(fields.accuracyM)} m. Check the address and move the pin to your exact entrance before saving.`);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Could not get your current location. Enter the address manually.');
     } finally {
@@ -122,6 +125,17 @@ export function SavedAddressEditor({ editingId, formId, initialDraft, onClose }:
   const account = useCustomerAccount();
   const ready = accountReady(account);
   const [draft, setDraft] = useState(() => ({ ...initialDraft })), [error, setError] = useState('');
+  const [pinConfirmed, setPinConfirmed] = useState(false);
+  const [placeQuery, setPlaceQuery] = useState(''), [suggestions, setSuggestions] = useState<MapplsSuggestion[]>([]);
+  const [searching, setSearching] = useState(false);
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !process.env.EXPO_PUBLIC_MAPPLS_WEB_STATIC_KEY || placeQuery.trim().length < 3) { setSuggestions([]); return; }
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      void searchMapplsPlaces(placeQuery, controller.signal).then(setSuggestions).catch(() => { if (!controller.signal.aborted) setSuggestions([]); });
+    }, 350);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [placeQuery]);
   const stale = ready && editingId !== null && !account.addresses.some(address => address.id === editingId);
   const missingMessage = 'This address was deleted or is no longer available. Choose another saved address.';
   useEffect(() => { if (stale) onClose(missingMessage); }, [stale, onClose]);
@@ -135,6 +149,9 @@ export function SavedAddressEditor({ editingId, formId, initialDraft, onClose }:
     if (!input.addressLine || !input.area || !/^[1-9][0-9]{5}$/.test(input.pincode) || !/^\+[1-9][0-9]{7,14}$/.test(input.phoneNumber)) {
       setError('Enter the street address, area, valid six-digit PIN code and a phone number with country code.'); return;
     }
+    if (!validCoordinates({ latitude: input.latitude ?? NaN, longitude: input.longitude ?? NaN }) || !pinConfirmed) {
+      setError('Use current location, adjust the pin if needed, and confirm the exact delivery entrance.'); return;
+    }
     try {
       await account.saveAddress(editingId ?? formId, input, editingId !== null);
       onClose();
@@ -144,7 +161,24 @@ export function SavedAddressEditor({ editingId, formId, initialDraft, onClose }:
   return <View style={styles.card}>
     <Text style={styles.title}>{editingId ? 'Edit saved address' : 'Add saved address'}</Text>
     <View style={styles.row}>{(['Home', 'Work', 'Other'] as const).map(label => <TouchableOpacity key={label} accessibilityRole="radio" accessibilityLabel={`Address label ${label}`} accessibilityState={{ checked: draft.label === label, disabled: !ready }} disabled={!ready} onPress={() => setDraft(value => ({ ...value, label }))}><Text style={styles.link}>{draft.label === label ? '● ' : '○ '}{label}</Text></TouchableOpacity>)}</View>
+    {Platform.OS === 'web' && process.env.EXPO_PUBLIC_MAPPLS_WEB_STATIC_KEY ? <>
+      <TextInput accessibilityLabel="Search for a place or street" placeholder="Search for a place or street" placeholderTextColor={theme.muted}
+        value={placeQuery} onChangeText={setPlaceQuery} editable={ready && !searching} style={styles.input} />
+      {suggestions.map(suggestion => <Action key={suggestion.eLoc} label={`Use ${suggestion.name}, ${suggestion.address}`} disabled={!ready || searching}
+        onPress={() => { setSearching(true); setError(''); void locateMapplsSuggestion(suggestion).then(point => {
+          setDraft(previous => ({ ...previous, addressLine: previous.addressLine || suggestion.name, area: previous.area || suggestion.address, ...point }));
+          setPinConfirmed(false); setPlaceQuery(''); setSuggestions([]);
+        }).catch(() => setError('This place could not be located precisely. Use current GPS and adjust the pin.'))
+          .finally(() => setSearching(false)); }} />)}
+    </> : null}
     {fields.map(([field, label]) => <TextInput key={field} accessibilityLabel={label} placeholder={label} placeholderTextColor={theme.muted} value={draft[field]} editable={ready} onChangeText={value => setDraft(previous => ({ ...previous, [field]: value }))} keyboardType={field === 'pincode' ? 'number-pad' : field === 'phoneNumber' ? 'phone-pad' : 'default'} maxLength={field === 'pincode' ? 6 : field === 'addressLine' ? 400 : field === 'deliveryInstructions' ? 500 : 120} style={styles.input} />)}
+    {draft.latitude != null && draft.longitude != null && validCoordinates({ latitude: draft.latitude, longitude: draft.longitude }) ? <>
+      <Text>Move the pin to your building entrance or delivery gate, then confirm it.</Text>
+      <LocationMap markers={[{ id: 'delivery-entrance', latitude: draft.latitude, longitude: draft.longitude, title: 'Exact delivery entrance' }]} height={300}
+        onMoveMarker={point => { setDraft(previous => ({ ...previous, ...point })); setPinConfirmed(false); }} />
+      <Text>Pin: {draft.latitude.toFixed(6)}, {draft.longitude.toFixed(6)}</Text>
+      <Action label={pinConfirmed ? 'Delivery pin confirmed' : 'Confirm exact delivery pin'} disabled={!ready || pinConfirmed} onPress={() => setPinConfirmed(true)} />
+    </> : <Text>Use current location to set a delivery pin. Manual address search will be available after a maps provider is configured.</Text>}
     <View style={styles.row}><Action label="Save address" disabled={!ready} onPress={() => void save()} /><Action label="Cancel address edit" disabled={account.busy} onPress={() => onClose()} /></View>
     {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
   </View>;

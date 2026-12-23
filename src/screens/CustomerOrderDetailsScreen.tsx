@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ScrollView, Text, TouchableOpacity, View, StyleSheet, Platform, Linking } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { homeTheme } from '../theme/homeTheme';
@@ -9,12 +9,18 @@ import type { LocationMarker } from '../features/location/LocationMap.types';
 import type { GeoLocation } from '../backend/types';
 import { openDirectionsInMaps } from '../features/maps/coordinates';
 import { displayOrderNumber } from '../services/orderDisplay';
+import { readMapplsBikeRoute, type RoadRoute } from '../features/maps/mapplsRoute';
 
 export function CustomerOrderDetailsScreen({ orderId, confirmation = false, onBack, onHistory, onDetails }: {
   orderId: string; confirmation?: boolean; onBack: () => void; onHistory: () => void; onDetails?: () => void;
 }) {
   const orders = useCustomerOrders();
   const [tracking, setTracking] = useState<{ location: { latitude: number; longitude: number; stale: boolean; updatedAt: { seconds: number; nanoseconds: number } } | null; shopLocation: GeoLocation | null } | null>(null);
+  const [trackingInterrupted, setTrackingInterrupted] = useState(false);
+  const [roadRoute, setRoadRoute] = useState<RoadRoute | null>(null);
+  const [routeError, setRouteError] = useState('');
+  const lastRouteAt = useRef(0);
+  const routeRequest = useRef<AbortController | null>(null);
   const [mapsError, setMapsError] = useState('');
   useEffect(() => { void orders.loadOrder(orderId); }, [orderId, orders.loadOrder]);
   useEffect(() => {
@@ -23,6 +29,24 @@ export function CustomerOrderDetailsScreen({ orderId, confirmation = false, onBa
     return () => clearInterval(timer);
   }, [orderId, orders.enabled, orders.loadOrder]);
   const order = orders.detailId === orderId ? orders.detail : null;
+  const destination = order?.data.addressSnapshot;
+  const destinationPoint = destination?.latitude != null && destination.longitude != null
+    ? { latitude: destination.latitude, longitude: destination.longitude } : null;
+  useEffect(() => {
+    setRoadRoute(null); lastRouteAt.current = 0;
+    return () => { routeRequest.current?.abort(); routeRequest.current = null; };
+  }, [orderId]);
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !process.env.EXPO_PUBLIC_MAPPLS_WEB_STATIC_KEY || !destinationPoint || !tracking?.location || trackingInterrupted) return;
+    if (Date.now() - lastRouteAt.current < 30_000) return;
+    lastRouteAt.current = Date.now();
+    routeRequest.current?.abort();
+    const controller = new AbortController();
+    routeRequest.current = controller;
+    void readMapplsBikeRoute(tracking.location, destinationPoint, controller.signal).then(route => {
+      if (!controller.signal.aborted) { setRoadRoute(route); setRouteError(''); }
+    }).catch(() => { if (!controller.signal.aborted) setRouteError('Road route temporarily unavailable.'); });
+  }, [orderId, destinationPoint?.latitude, destinationPoint?.longitude, tracking?.location?.latitude, tracking?.location?.longitude, trackingInterrupted]);
   const trackingCustomerUid = order?.data.fulfillment === 'delivery'
     && !['rejected', 'cancelled', 'completed'].includes(order.data.status)
     ? order.data.customerUid : undefined;
@@ -44,17 +68,19 @@ export function CustomerOrderDetailsScreen({ orderId, confirmation = false, onBa
           unsubscribe = api.subscribe?.(() => { void refresh(); });
         }
         const result = await api.delivery(orderId);
-        if (alive) setTracking({ location: result.location, shopLocation: result.shopLocation });
+        if (alive) { setTracking({ location: result.location, shopLocation: result.shopLocation }); setTrackingInterrupted(false); }
       } catch {
-        if (alive) setTracking(null);
+        if (alive) setTrackingInterrupted(true);
       } finally {
         refreshing = false;
       }
     };
-    void refresh(); const timer = setInterval(() => { void refresh(); }, 10_000);
+    void refresh(); const timer = setInterval(() => { void refresh(); }, 5_000);
     return () => { alive = false; unsubscribe?.(); clearInterval(timer); };
   }, [trackingCustomerUid, orderId]);
   const trackingMarkers: LocationMarker[] = [
+    ...(order?.data.addressSnapshot?.latitude != null && order.data.addressSnapshot.longitude != null
+      ? [{ id: 'customer-destination', latitude: order.data.addressSnapshot.latitude, longitude: order.data.addressSnapshot.longitude, title: 'Your confirmed delivery entrance' }] : []),
     ...(tracking?.shopLocation ? [{ id: 'shop', ...tracking.shopLocation, title: 'Desi Bites shop' }] : []),
     ...(tracking?.location ? [{ id: 'delivery-partner', latitude: tracking.location.latitude, longitude: tracking.location.longitude,
       title: tracking.location.stale ? 'Delivery partner · STALE' : 'Assigned delivery partner', detail: `Updated ${new Date(tracking.location.updatedAt.seconds * 1000).toLocaleString()}` }] : []),
@@ -102,9 +128,10 @@ export function CustomerOrderDetailsScreen({ orderId, confirmation = false, onBa
     </View>}
     {trackingCustomerUid ? <View style={styles.card}>
       <Text style={styles.statusTitle}>Delivery tracking</Text>
-      <LocationMap markers={trackingMarkers} height={300} emptyMessage="Shop coordinates and partner GPS are not available yet." />
+      <LocationMap markers={trackingMarkers} routePath={roadRoute?.path} height={300} emptyMessage="Shop coordinates and partner GPS are not available yet." />
       {!tracking?.shopLocation ? <Text style={styles.muted}>The shop has not configured map coordinates.</Text> : null}
-      {tracking?.location ? <Text style={tracking.location.stale ? styles.stale : styles.muted}>{tracking.location.stale ? 'STALE PARTNER LOCATION' : 'Partner location'} · last update {new Date(tracking.location.updatedAt.seconds * 1000).toLocaleString()}</Text> : <Text style={styles.muted}>Live location appears after the agent marks the order picked up and taps “Share live location”.</Text>}
+      {tracking?.location ? <Text style={tracking.location.stale || trackingInterrupted ? styles.stale : styles.muted}>{tracking.location.stale || trackingInterrupted ? 'LAST KNOWN PARTNER LOCATION' : 'Partner location'} · last update {new Date(tracking.location.updatedAt.seconds * 1000).toLocaleString()}</Text> : <Text style={styles.muted}>Live location appears after the agent marks the order picked up and taps “Share live location”.</Text>}
+      {trackingInterrupted ? <Text accessibilityRole="alert" style={styles.stale}>Tracking connection interrupted. Retrying automatically.</Text> : null}
       {tracking?.location ? <TouchableOpacity accessibilityRole="button" onPress={() => {
         setMapsError('');
         const platform = Platform.OS === 'android' ? 'android' : Platform.OS === 'ios' ? 'ios' : 'web';
@@ -113,7 +140,8 @@ export function CustomerOrderDetailsScreen({ orderId, confirmation = false, onBa
         });
       }}><Text style={styles.mapAction}>Open latest rider location in Maps</Text></TouchableOpacity> : null}
       {!!mapsError && <Text accessibilityRole="alert" style={styles.stale}>{mapsError}</Text>}
-      <Text style={styles.muted}>No route or ETA is available.</Text>
+      {roadRoute ? <Text style={styles.muted}>Road distance: {(roadRoute.distanceM / 1000).toFixed(1)} km · estimated bike travel: {Math.max(1, Math.ceil(roadRoute.durationSeconds / 60))} min · calculated {new Date(roadRoute.updatedAt).toLocaleTimeString()}</Text>
+        : <Text style={styles.muted}>{routeError || 'Road route and ETA will appear when the delivery partner shares a location.'}</Text>}
     </View> : null}
     {order?.data.fulfillment === 'pickup' && !['collected', 'cancelled'].includes(order.data.pickupStatus ?? 'awaiting_collection') ? <ForegroundLocationShare uid={order.data.customerUid} orderId={orderId} kind="pickup" estimatedPickupAt={order.data.estimatedPickupAt} /> : null}
     {!!onDetails && <TouchableOpacity accessibilityRole="button" onPress={onDetails}><Text>View order details</Text></TouchableOpacity>}

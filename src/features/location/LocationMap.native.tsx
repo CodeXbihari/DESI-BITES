@@ -22,7 +22,7 @@ export function LocationMap({ markers, height = 280, emptyMessage = 'No authoriz
 type MapplsViews = {
   MapView: React.ComponentType<React.PropsWithChildren<{ style: StyleProp<ViewStyle>; onMapError: () => void; onDidFinishLoadingMap: () => void }>>;
   Camera: React.ComponentType<{ centerCoordinate: number[]; zoomLevel: number }>;
-  PointAnnotation: React.ComponentType<{ id: string; coordinate: number[]; anchor: { x: number; y: number }; children: React.ReactElement }>;
+  PointAnnotation: React.ComponentType<{ id: string; coordinate: number[]; anchor: { x: number; y: number }; draggable?: boolean; onDragEnd?: (event: { geometry: { coordinates: number[] } }) => void; children: React.ReactElement }>;
 };
 
 class MapRenderBoundary extends Component<{ children: ReactNode; fallback: ReactNode }, { failed: boolean }> {
@@ -32,7 +32,7 @@ class MapRenderBoundary extends Component<{ children: ReactNode; fallback: React
   render() { return this.state.failed ? this.props.fallback : this.props.children; }
 }
 
-function AndroidMapplsLocationMap({ markers, height, emptyMessage }: LocationMapProps) {
+function AndroidMapplsLocationMap({ markers, height, emptyMessage, onMoveMarker }: LocationMapProps) {
   const [loading, setLoading] = useState(true), [failed, setFailed] = useState(false), [mapViews, setMapViews] = useState<MapplsViews | null>(null);
   const enabled = process.env.EXPO_PUBLIC_MAPPLS_ANDROID_ENABLED === '1';
   useEffect(() => {
@@ -59,7 +59,8 @@ function AndroidMapplsLocationMap({ markers, height, emptyMessage }: LocationMap
     <MapRenderBoundary fallback={<View style={[styles.empty, { height }]}><Text>Mappls could not load. Open the destination in Maps or check Mappls app registration.</Text></View>}>
       <MapView style={StyleSheet.absoluteFill} onMapError={() => setFailed(true)} onDidFinishLoadingMap={() => setLoading(false)}>
         <Camera centerCoordinate={center} zoomLevel={markers.length > 1 ? 12 : 15} />
-        {markers.map(marker => <PointAnnotation key={marker.id} id={marker.id} coordinate={[marker.longitude, marker.latitude]} anchor={{ x: 0.5, y: 0.5 }}>
+        {markers.map(marker => <PointAnnotation key={marker.id} id={marker.id} coordinate={[marker.longitude, marker.latitude]} anchor={{ x: 0.5, y: 0.5 }} draggable={Boolean(onMoveMarker)}
+          onDragEnd={event => { const [longitude, latitude] = event.geometry.coordinates; if (Number.isFinite(latitude) && Number.isFinite(longitude)) onMoveMarker?.({ latitude, longitude }); }}>
           <View style={styles.marker}><View style={styles.markerDot} /></View>
         </PointAnnotation>)}
       </MapView>

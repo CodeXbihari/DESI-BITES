@@ -29,7 +29,6 @@ import { useCustomerMenu } from '../context/CustomerMenuContext';
 import { openRazorpayCheckout } from '../services/razorpayCheckout';
 import { supportContactMessage } from '../services/supportContact';
 import { RusticPaymentScreen } from './RusticPaymentScreen';
-import { geocodeDeliveryAddress } from '../features/maps/currentLocation';
 import { validCoordinates, type Coordinates } from '../features/maps/coordinates';
 
 interface CheckoutScreenProps {
@@ -114,7 +113,8 @@ export const CheckoutScreen: React.FC<CheckoutScreenProps> = ({ onBack, onConfir
     try {
       const savedPoint = address.data.latitude != null && address.data.longitude != null
         ? { latitude: address.data.latitude, longitude: address.data.longitude } : undefined;
-      const point = savedPoint && validCoordinates(savedPoint) ? savedPoint : await geocodeDeliveryAddress(address.data);
+      if (!savedPoint || !validCoordinates(savedPoint)) throw new Error('Confirm the exact delivery pin in your saved address before ordering.');
+      const point = savedPoint;
       const deliveryPoint = { point, addressKey, capturedAt: Date.now() };
       const quoteDraft = makeDraft(deliveryPoint);
       setDropoff(deliveryPoint);

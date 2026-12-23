@@ -51,8 +51,8 @@ export async function startDeliveryLocationService(uid: string, orderId: string)
     try {
       await Location.startLocationUpdatesAsync(taskName, {
         accuracy: Location.Accuracy.High,
-        timeInterval: 8000,
-        distanceInterval: 10,
+        timeInterval: 5000,
+        distanceInterval: 5,
         foregroundService: {
           notificationTitle: 'Desi Bites delivery location',
           notificationBody: 'Your location is shared during this active delivery.',

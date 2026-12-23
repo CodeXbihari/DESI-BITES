@@ -1,7 +1,7 @@
 import { Platform } from 'react-native';
 import { validCoordinates, type Coordinates } from './coordinates';
 
-export async function readDeliveryLocation(): Promise<Coordinates> {
+export async function readDeliveryLocation(): Promise<Coordinates & { accuracyM: number }> {
   const location = await import('expo-location');
   const permission = await location.requestForegroundPermissionsAsync();
   if (!permission.granted) throw new Error('Allow location access or continue with the saved address.');
@@ -14,14 +14,14 @@ export async function readDeliveryLocation(): Promise<Coordinates> {
       new Promise<never>((_, reject) => { timeout = setTimeout(() => reject(new Error('Location timed out. Try again or use the saved address.')), 15_000); }),
     ]);
     if (!isFreshFix(firstFix)) throw new Error('A precise location is unavailable. Try again outdoors or use the saved address.');
-    if (firstFix.coords.accuracy! <= 25) return { latitude: firstFix.coords.latitude, longitude: firstFix.coords.longitude };
+    if (firstFix.coords.accuracy! <= 10) return { latitude: firstFix.coords.latitude, longitude: firstFix.coords.longitude, accuracyM: firstFix.coords.accuracy! };
   } finally { clearTimeout(timeout); }
 
   let best = firstFix;
   let subscription: Awaited<ReturnType<typeof location.watchPositionAsync>> | undefined;
-  return new Promise<Coordinates>((resolve, reject) => {
+  return new Promise<Coordinates & { accuracyM: number }>((resolve, reject) => {
     let settled = false;
-    const finish = (point?: Coordinates, error?: Error) => {
+    const finish = (point?: Coordinates & { accuracyM: number }, error?: Error) => {
       if (settled) return;
       settled = true;
       clearTimeout(refineTimeout);
@@ -30,12 +30,12 @@ export async function readDeliveryLocation(): Promise<Coordinates> {
       else reject(error ?? new Error('A precise location is unavailable. Try again outdoors or use the saved address.'));
     };
     const refineTimeout = setTimeout(() => {
-      finish(isFreshFix(best) && best.coords.accuracy! <= 50 ? { latitude: best.coords.latitude, longitude: best.coords.longitude } : undefined);
+      finish(isFreshFix(best) && best.coords.accuracy! <= 50 ? { latitude: best.coords.latitude, longitude: best.coords.longitude, accuracyM: best.coords.accuracy! } : undefined);
     }, 15_000);
     void location.watchPositionAsync({ accuracy: location.Accuracy.BestForNavigation, timeInterval: 1000, distanceInterval: 0 }, fix => {
       if (!isFreshFix(fix)) return;
       if (!isFreshFix(best) || fix.coords.accuracy! < best.coords.accuracy!) best = fix;
-      if (fix.coords.accuracy! <= 25) finish({ latitude: fix.coords.latitude, longitude: fix.coords.longitude });
+      if (fix.coords.accuracy! <= 10) finish({ latitude: fix.coords.latitude, longitude: fix.coords.longitude, accuracyM: fix.coords.accuracy! });
     }, error => finish(undefined, new Error(error || 'Precise GPS could not be read.')))
       .then(value => { subscription = value; if (settled) value.remove(); })
       .catch(reason => finish(undefined, reason instanceof Error ? reason : new Error('Precise GPS could not be read.')));
@@ -86,5 +86,5 @@ export async function readCurrentAddressFields() {
   const city = result.city?.trim() || result.district?.trim() || result.region?.trim() || '';
   const addressLine = street || result.name?.trim() || '';
   const pincode = result.postalCode?.replace(/\D/g, '').slice(0, 6) || '';
-  return { addressLine, area, city, pincode, latitude: point.latitude, longitude: point.longitude };
+  return { addressLine, area, city, pincode, latitude: point.latitude, longitude: point.longitude, accuracyM: point.accuracyM };
 }

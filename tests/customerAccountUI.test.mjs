@@ -120,19 +120,15 @@ for (const origin of ['this view', 'another address view']) {
   });
 }
 
-test('address editor still adds and edits using the intended document IDs', async () => {
+test('address editor requires explicit delivery-pin confirmation before saving', async () => {
   const { session, repository } = await addressSession();
   const methods = { saveAddress: session.saveAddress };
   let closes = 0;
-  render(SavedAddressEditor, session.getSnapshot(), { editingId: null, formId: 'added', initialDraft: { ...address, addressLine: 'Added room' }, onClose: () => { closes++; } }, methods);
+  render(SavedAddressEditor, session.getSnapshot(), { editingId: null, formId: 'added', initialDraft: { ...address, latitude: 25.6, longitude: 85.1, addressLine: 'Added room' }, onClose: () => { closes++; } }, methods);
+  assert.ok(buttons.some(button => button.accessibilityLabel === 'Confirm exact delivery pin'));
   buttons.find(button => button.accessibilityLabel === 'Save address').onPress(); await setImmediate();
-  assert.equal(closes, 1);
-  render(SavedAddressEditor, session.getSnapshot(), { editingId: 'added', formId: 'unused', initialDraft: { ...address, addressLine: 'Edited room' }, onClose: () => { closes++; } }, methods);
-  buttons.find(button => button.accessibilityLabel === 'Save address').onPress(); await setImmediate();
-  const saved = await repository.addresses.list();
-  assert.equal(saved.length, 2);
-  assert.equal(saved.find(address => address.id === 'added').data.addressLine, 'Edited room');
-  assert.equal(closes, 2);
+  assert.equal(closes, 0);
+  assert.equal((await repository.addresses.list()).length, 1);
   session.dispose();
 });
 
